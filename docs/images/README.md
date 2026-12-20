@@ -11,8 +11,15 @@ Five 4K (3840 × 2160) promotional images, each in a **dark** and a **light** va
 | 4 | `privacy-*.png` | **Privacy & security** | Connects to Kick only, zero telemetry, secrets in Credential Manager, the privacy test run |
 | 5 | `themes-*.png` | **Themes & languages** | AMOLED Black / Dark / Light, 70–130 % scale, six languages |
 
-All channel names, chat lines and stream art are fictional. Kick's logo and branding are intentionally not used;
+All channel names, chat lines and stream art in these five images are fictional. Kick's logo and branding are intentionally not used;
 the hero carries the line *"Independent open-source project, not affiliated with Kick."*
+
+## In-app screenshots
+
+[`screenshots/`](screenshots/) holds real captures of the app, shown in the *Screenshots* section of every README. They are
+taken with the English interface, a fresh data folder and no account, at 2880 × 1620 (settings tabs: 2560 × 1440), and saved
+as WebP (quality 95). Streams, names and chat messages in them belong to their owners; avoid streams with gambling sponsors,
+offensive chat or private details when retaking them.
 
 ## Regenerate
 

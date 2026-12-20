@@ -11,7 +11,7 @@
 ![Lisans](https://img.shields.io/badge/lisans-MIT-green)
 ![Telemetri](https://img.shields.io/badge/telemetri-yok-brightgreen)
 
-[Özellikler](#özellikler) · [Kurulum](#kurulum) · [Hesap seçenekleri](#hesap-seçenekleri-isteğe-bağlı) ·
+[Özellikler](#özellikler) · [Ekran görüntüleri](#ekran-görüntüleri) · [Kurulum](#kurulum) · [Hesap seçenekleri](#hesap-seçenekleri-isteğe-bağlı) ·
 [Gizlilik ve güvenlik](#gizlilik-ve-güvenlik) · [Derleme](#kaynaktan-derleme)
 
 </div>
@@ -43,7 +43,10 @@
 | Alan | Neler var | Hesap gerekir mi? |
 |---|---|---|
 | **Gözat** | Canlı yayınlar ve kategoriler, kanal arama, dil filtresi, sıralama, kart üzerinde canlı önizleme | Hayır |
-| **İzle** | Kalite seçimi, tiyatro modu, tam ekran, Kararlı / Düşük gecikme modu, yalnızca ses modu | Hayır |
+| **İzle** | Kalite seçimi, tiyatro modu, tam ekran, Kararlı / Düşük gecikme modu, yalnızca ses modu, takipçi ve izleyici sayısıyla kanal bilgisi | Hayır |
+| **Sinematik ışıklandırma** | Videonun çevresinde, yayının renklerini izleyen yumuşak bir ışık; sol panele, sohbete ve üst menüye de yayılır. Açık gelir; Ayarlar → Görünüm'den ya da oynatıcı menüsünden kapatılabilir | Hayır |
+| **Önerilen kanallar** | Sol paneldeki öneriler bölgenize ve dilinize göre gelir. Bölge Windows ayarlarınızdan okunur ve hiçbir yere gönderilmez | Hayır |
+| **Üst menü** | Ortada Ana Sayfa, Takip Edilenler, Gözat ve Ara; dar pencerede yazılar simgeye iner | Hayır |
 | **Sohbet okuma** | Rozetler, emote'lar, sohbet kuralları; sohbet kapatılınca bağlantı tamamen kesilir | Hayır |
 | **Yerel favoriler** | Kanalları yıldızla kaydedin; liste yalnızca bu bilgisayarda tutulur | Hayır |
 | **Sohbete yazma** | Kick hesabınızla mesaj gönderme | Evet ([isteğe bağlı](#hesap-seçenekleri-isteğe-bağlı)) |
@@ -57,17 +60,59 @@
   <img alt="Temalar ve diller: AMOLED Siyah, Siyah ve Beyaz tema, %70–%130 arayüz boyutu, altı dil." src="docs/images/themes-dark.png" width="100%">
 </picture>
 
+## Ekran görüntüleri
+
+Uygulamanın İngilizce arayüzle alınmış gerçek görüntüleri. Tam boyut için görüntüye tıklayın. Yayınlar, adlar ve sohbet mesajları sahiplerine aittir.
+
+<p align="center">
+  <a href="docs/images/screenshots/watch.webp"><img src="docs/images/screenshots/watch.webp" alt="Sinematik ışıklandırmayla izleme" width="100%"></a><br>
+  <sub><b>Sinematik ışıklandırmayla izleme</b></sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/home.webp"><img src="docs/images/screenshots/home.webp" alt="Ana Sayfa" width="100%"></a><br><sub><b>Ana Sayfa</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/categories.webp"><img src="docs/images/screenshots/categories.webp" alt="Gözat: kategoriler" width="100%"></a><br><sub><b>Gözat: kategoriler</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/category.webp"><img src="docs/images/screenshots/category.webp" alt="Kategori sayfası" width="100%"></a><br><sub><b>Kategori sayfası</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/following.webp"><img src="docs/images/screenshots/following.webp" alt="Takip Edilenler" width="100%"></a><br><sub><b>Takip Edilenler</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/player-menu.webp"><img src="docs/images/screenshots/player-menu.webp" alt="Oynatıcı menüsü: kalite, ses modu, sinematik ışıklandırma" width="100%"></a><br><sub><b>Oynatıcı menüsü: kalite, ses modu, sinematik ışıklandırma</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theater.webp"><img src="docs/images/screenshots/theater.webp" alt="Tiyatro modu" width="100%"></a><br><sub><b>Tiyatro modu</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theme-dark.webp"><img src="docs/images/screenshots/theme-dark.webp" alt="Siyah tema" width="100%"></a><br><sub><b>Siyah tema</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theme-light.webp"><img src="docs/images/screenshots/theme-light.webp" alt="Beyaz tema" width="100%"></a><br><sub><b>Beyaz tema</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-general.webp"><img src="docs/images/screenshots/settings-general.webp" alt="Ayarlar: Genel" width="100%"></a><br><sub><b>Ayarlar: Genel</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-appearance.webp"><img src="docs/images/screenshots/settings-appearance.webp" alt="Ayarlar: Görünüm" width="100%"></a><br><sub><b>Ayarlar: Görünüm</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-video.webp"><img src="docs/images/screenshots/settings-video.webp" alt="Ayarlar: Video" width="100%"></a><br><sub><b>Ayarlar: Video</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="Ayarlar: Hesap" width="100%"></a><br><sub><b>Ayarlar: Hesap</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-about.webp"><img src="docs/images/screenshots/settings-about.webp" alt="Ayarlar: Hakkında" width="100%"></a><br><sub><b>Ayarlar: Hakkında</b></sub></td>
+  </tr>
+</table>
+
 ## Kurulum
 
 **Gereksinimler:** Windows 10 veya 11 (64 bit). Kick hesabıyla giriş için ayrıca Microsoft Edge WebView2 gerekir;
 Windows 11'de hazır gelir.
 
-1. [Releases](../../releases) sayfasından `RustKicket-<sürüm>-windows-x64.zip` dosyasını indirin.
-2. Zip'i istediğiniz bir klasöre çıkarın.
-3. `rustkicket.exe` dosyasını çalıştırın.
+1. [Releases](../../releases) sayfasından `RustKicket-<sürüm>-setup.exe` dosyasını indirin.
+2. Çalıştırın. Yönetici izni gerekmez; kullanıcı klasörünüze kurulur, Masaüstü ve Başlat menüsü kısayolları eklenir.
 
-Kurulum sihirbazı yoktur. Video için gereken GStreamer bileşenleri paketin içindedir. Kaldırmak için klasörü
-silmeniz yeterlidir. Kişisel verilerinizi de silmek isterseniz [Veriler nerede saklanır?](#veriler-nerede-saklanır)
+**Taşınabilir sürüm:** bunun yerine `RustKicket-<sürüm>-windows-x64.zip` dosyasını indirin, istediğiniz klasöre çıkarın ve
+`rustkicket.exe` dosyasını çalıştırın.
+
+Video için gereken GStreamer bileşenleri ikisinde de vardır. Kaldırmak için Windows Ayarlar → Uygulamalar'ı kullanın;
+taşınabilir sürümde klasörü silmeniz yeterlidir. Kişisel verilerinizi de silmek isterseniz
+[Veriler nerede saklanır?](#veriler-nerede-saklanır)
 bölümüne bakın.
 
 ## Hesap seçenekleri (isteğe bağlı)

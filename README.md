@@ -11,7 +11,7 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Telemetry](https://img.shields.io/badge/telemetry-none-brightgreen)
 
-[Features](#features) · [Installation](#installation) · [Account options](#account-options-optional) ·
+[Features](#features) · [Screenshots](#screenshots) · [Installation](#installation) · [Account options](#account-options-optional) ·
 [Privacy & security](#privacy--security) · [Building](#building-from-source)
 
 </div>
@@ -43,7 +43,10 @@
 | Area | What you get | Account needed? |
 |---|---|---|
 | **Browse** | Live streams and categories, channel search, language filter, sorting, live preview on cards | No |
-| **Watch** | Quality selection, theater mode, fullscreen, Stable / Low latency mode, audio-only mode | No |
+| **Watch** | Quality selection, theater mode, fullscreen, Stable / Low latency mode, audio-only mode, channel info with followers and viewers | No |
+| **Cinematic lighting** | A soft glow around the video that follows the colors of the stream and reaches the left panel, the chat and the top menu. On by default; switch it off in Settings → Appearance or in the player menu | No |
+| **Recommended channels** | Suggestions in the left panel follow your region and language. The region is read from your Windows settings and is never sent anywhere | No |
+| **Top menu** | Home, Following, Browse and Search in the center; labels collapse to icons in narrow windows | No |
 | **Read chat** | Badges, emotes, chat rules; closing chat fully disconnects it | No |
 | **Local favorites** | Save channels with the star button; the list is kept only on this computer | No |
 | **Send chat messages** | Chat with your Kick account | Yes ([optional](#account-options-optional)) |
@@ -57,17 +60,60 @@
   <img alt="Themes and languages: AMOLED Black, Dark and Light themes, 70–130% interface size, six languages." src="docs/images/themes-dark.png" width="100%">
 </picture>
 
+## Screenshots
+
+Real screenshots of the app with the English interface. Click an image to see it in full size. Streams, names and chat messages belong to their owners.
+
+<p align="center">
+  <a href="docs/images/screenshots/watch.webp"><img src="docs/images/screenshots/watch.webp" alt="Watching with cinematic lighting" width="100%"></a><br>
+  <sub><b>Watching with cinematic lighting</b></sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/home.webp"><img src="docs/images/screenshots/home.webp" alt="Home" width="100%"></a><br><sub><b>Home</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/categories.webp"><img src="docs/images/screenshots/categories.webp" alt="Browse: categories" width="100%"></a><br><sub><b>Browse: categories</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/category.webp"><img src="docs/images/screenshots/category.webp" alt="Category page" width="100%"></a><br><sub><b>Category page</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/following.webp"><img src="docs/images/screenshots/following.webp" alt="Following" width="100%"></a><br><sub><b>Following</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/player-menu.webp"><img src="docs/images/screenshots/player-menu.webp" alt="Player menu: quality, audio mode, cinematic lighting" width="100%"></a><br><sub><b>Player menu: quality, audio mode, cinematic lighting</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theater.webp"><img src="docs/images/screenshots/theater.webp" alt="Theater mode" width="100%"></a><br><sub><b>Theater mode</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theme-dark.webp"><img src="docs/images/screenshots/theme-dark.webp" alt="Dark theme" width="100%"></a><br><sub><b>Dark theme</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theme-light.webp"><img src="docs/images/screenshots/theme-light.webp" alt="Light theme" width="100%"></a><br><sub><b>Light theme</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-general.webp"><img src="docs/images/screenshots/settings-general.webp" alt="Settings: General" width="100%"></a><br><sub><b>Settings: General</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-appearance.webp"><img src="docs/images/screenshots/settings-appearance.webp" alt="Settings: Appearance" width="100%"></a><br><sub><b>Settings: Appearance</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-video.webp"><img src="docs/images/screenshots/settings-video.webp" alt="Settings: Video" width="100%"></a><br><sub><b>Settings: Video</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="Settings: Account" width="100%"></a><br><sub><b>Settings: Account</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-about.webp"><img src="docs/images/screenshots/settings-about.webp" alt="Settings: About" width="100%"></a><br><sub><b>Settings: About</b></sub></td>
+  </tr>
+</table>
+
 ## Installation
 
 **Requirements:** Windows 10 or 11 (64-bit). Signing in with a Kick account also needs Microsoft Edge WebView2,
 which comes preinstalled on Windows 11.
 
-1. Download `RustKicket-<version>-windows-x64.zip` from the [Releases](../../releases) page.
-2. Extract the zip to any folder.
-3. Run `rustkicket.exe`.
+1. Download `RustKicket-<version>-setup.exe` from the [Releases](../../releases) page.
+2. Run it. No administrator rights are needed; it installs to your user folder and adds Desktop and Start menu
+   shortcuts.
 
-There is no installer. The GStreamer components needed for video are included in the package. To uninstall, simply
-delete the folder. To remove your personal data as well, see [Where is data stored?](#where-is-data-stored)
+**Portable version:** download `RustKicket-<version>-windows-x64.zip` instead, extract it to any folder and run
+`rustkicket.exe`.
+
+The GStreamer components needed for video are included in both. To uninstall, use Windows Settings → Apps; for the
+portable version, simply delete the folder. To remove your personal data as well, see
+[Where is data stored?](#where-is-data-stored)
 
 ## Account options (optional)
 

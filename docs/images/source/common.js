@@ -8,6 +8,7 @@ if (ACIK) document.body.classList.add('acik');
 // Tek çizgili simgeler (24×24)
 const KALKAN = '<path d="M12 2.8l8 3v6.1c0 4.9-3.3 8.4-8 9.9-4.7-1.5-8-5-8-9.9V5.8z"/>';
 const YOLLAR = {
+  ev: '<path d="M4 10.5 12 4l8 6.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9.5 15.5h5"/>',
   izgara: '<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/>',
   oynat: '<rect x="2" y="4" width="20" height="14" rx="2.5"/><path d="M10 8.3v5.4l4.6-2.7z" fill="currentColor"/><path d="M8 21h8"/>',
   oynatDolu: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>',
@@ -160,9 +161,9 @@ function uygulamaPenceresi(tema = 'siyah', kimlik = 'p') {
     <div class="p-baslik"><span class="logo">R</span>RustKicket<span class="bosluk"></span>
       <span class="dugme">${ikon('eksi')}</span><span class="dugme">${ikon('kare')}</span><span class="dugme">${ikon('carpi')}</span></div>
     <div class="p-ust">
-      <span class="p-sekme aktif">${ikon('izgara')}Browse</span>
-      <span class="p-sekme">${ikon('yildiz')}Favorites</span>
+      <span class="p-sekme aktif">${ikon('ev')}Home</span>
       <span class="p-sekme">${ikon('kalp')}Following</span>
+      <span class="p-sekme">${ikon('izgara')}Browse</span>
       <span class="p-arama">${ikon('arama')}Search channels…</span>
       <span class="bosluk"></span>
       <span class="p-ikon">${ikon('ayar')}</span>

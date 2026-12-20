@@ -11,7 +11,7 @@
 ![Licencia](https://img.shields.io/badge/licencia-MIT-green)
 ![Telemetría](https://img.shields.io/badge/telemetr%C3%ADa-ninguna-brightgreen)
 
-[Características](#características) · [Instalación](#instalación) · [Opciones de cuenta](#opciones-de-cuenta-opcional) ·
+[Características](#características) · [Capturas](#capturas-de-pantalla) · [Instalación](#instalación) · [Opciones de cuenta](#opciones-de-cuenta-opcional) ·
 [Privacidad y seguridad](#privacidad-y-seguridad) · [Compilar](#compilar-desde-el-código-fuente)
 
 </div>
@@ -43,7 +43,10 @@
 | Área | Qué incluye | ¿Requiere cuenta? |
 |---|---|---|
 | **Explorar** | Directos y categorías, búsqueda de canales, filtro de idioma, orden, vista previa en directo en las tarjetas | No |
-| **Ver** | Selección de calidad, modo cine, pantalla completa, modo Estable / Baja latencia, modo solo audio | No |
+| **Ver** | Selección de calidad, modo cine, pantalla completa, modo Estable / Baja latencia, modo solo audio, información del canal con seguidores y espectadores | No |
+| **Iluminación cinematográfica** | Un brillo suave alrededor del vídeo que sigue los colores del directo y llega al panel izquierdo, al chat y al menú superior. Activada de forma predeterminada; se desactiva en Ajustes → Apariencia o en el menú del reproductor | No |
+| **Canales recomendados** | Las sugerencias del panel izquierdo siguen tu región y tu idioma. La región se lee de los ajustes de Windows y nunca se envía a ningún sitio | No |
+| **Menú superior** | Inicio, Siguiendo, Explorar y Buscar en el centro; en ventanas estrechas los textos se reducen a iconos | No |
 | **Leer el chat** | Insignias, emotes, reglas del chat; al cerrar el chat se desconecta por completo | No |
 | **Favoritos locales** | Guarda canales con el botón de estrella; la lista se guarda solo en este equipo | No |
 | **Escribir en el chat** | Chatea con tu cuenta de Kick | Sí ([opcional](#opciones-de-cuenta-opcional)) |
@@ -57,17 +60,60 @@
   <img alt="Temas e idiomas: temas Negro AMOLED, Oscuro y Claro, tamaño de la interfaz del 70 al 130 %, seis idiomas." src="docs/images/themes-dark.png" width="100%">
 </picture>
 
+## Capturas de pantalla
+
+Capturas reales de la aplicación con la interfaz en inglés. Haz clic en una imagen para verla a tamaño completo. Los directos, nombres y mensajes del chat pertenecen a sus autores.
+
+<p align="center">
+  <a href="docs/images/screenshots/watch.webp"><img src="docs/images/screenshots/watch.webp" alt="Directo con iluminación cinematográfica" width="100%"></a><br>
+  <sub><b>Directo con iluminación cinematográfica</b></sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/home.webp"><img src="docs/images/screenshots/home.webp" alt="Inicio" width="100%"></a><br><sub><b>Inicio</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/categories.webp"><img src="docs/images/screenshots/categories.webp" alt="Explorar: categorías" width="100%"></a><br><sub><b>Explorar: categorías</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/category.webp"><img src="docs/images/screenshots/category.webp" alt="Página de categoría" width="100%"></a><br><sub><b>Página de categoría</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/following.webp"><img src="docs/images/screenshots/following.webp" alt="Siguiendo" width="100%"></a><br><sub><b>Siguiendo</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/player-menu.webp"><img src="docs/images/screenshots/player-menu.webp" alt="Menú del reproductor: calidad, modo audio, iluminación cinematográfica" width="100%"></a><br><sub><b>Menú del reproductor: calidad, modo audio, iluminación cinematográfica</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theater.webp"><img src="docs/images/screenshots/theater.webp" alt="Modo cine" width="100%"></a><br><sub><b>Modo cine</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theme-dark.webp"><img src="docs/images/screenshots/theme-dark.webp" alt="Tema oscuro" width="100%"></a><br><sub><b>Tema oscuro</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theme-light.webp"><img src="docs/images/screenshots/theme-light.webp" alt="Tema claro" width="100%"></a><br><sub><b>Tema claro</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-general.webp"><img src="docs/images/screenshots/settings-general.webp" alt="Ajustes: General" width="100%"></a><br><sub><b>Ajustes: General</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-appearance.webp"><img src="docs/images/screenshots/settings-appearance.webp" alt="Ajustes: Apariencia" width="100%"></a><br><sub><b>Ajustes: Apariencia</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-video.webp"><img src="docs/images/screenshots/settings-video.webp" alt="Ajustes: Vídeo" width="100%"></a><br><sub><b>Ajustes: Vídeo</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="Ajustes: Cuenta" width="100%"></a><br><sub><b>Ajustes: Cuenta</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-about.webp"><img src="docs/images/screenshots/settings-about.webp" alt="Ajustes: Acerca de" width="100%"></a><br><sub><b>Ajustes: Acerca de</b></sub></td>
+  </tr>
+</table>
+
 ## Instalación
 
 **Requisitos:** Windows 10 u 11 (64 bits). Para iniciar sesión con una cuenta de Kick también se necesita Microsoft
 Edge WebView2, que viene preinstalado en Windows 11.
 
-1. Descarga `RustKicket-<versión>-windows-x64.zip` desde la página de [Releases](../../releases).
-2. Descomprime el zip en cualquier carpeta.
-3. Ejecuta `rustkicket.exe`.
+1. Descarga `RustKicket-<versión>-setup.exe` desde la página de [Releases](../../releases).
+2. Ejecútalo. No hacen falta permisos de administrador; se instala en tu carpeta de usuario y añade accesos directos en el
+   escritorio y en el menú Inicio.
 
-No hay instalador. Los componentes de GStreamer necesarios para el vídeo vienen incluidos en el paquete. Para
-desinstalar, basta con borrar la carpeta. Si también quieres eliminar tus datos personales, consulta
+**Versión portátil:** descarga `RustKicket-<versión>-windows-x64.zip`, descomprímelo en cualquier carpeta y ejecuta
+`rustkicket.exe`.
+
+Los componentes de GStreamer necesarios para el vídeo vienen incluidos en ambas. Para desinstalar, usa Configuración de
+Windows → Aplicaciones; en la versión portátil basta con borrar la carpeta. Si también quieres eliminar tus datos
+personales, consulta
 [¿Dónde se guardan los datos?](#dónde-se-guardan-los-datos)
 
 ## Opciones de cuenta (opcional)

@@ -11,7 +11,7 @@
 ![Лицензия](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-green)
 ![Телеметрия](https://img.shields.io/badge/%D1%82%D0%B5%D0%BB%D0%B5%D0%BC%D0%B5%D1%82%D1%80%D0%B8%D1%8F-%D0%BD%D0%B5%D1%82-brightgreen)
 
-[Возможности](#возможности) · [Установка](#установка) · [Варианты аккаунта](#варианты-аккаунта-необязательно) ·
+[Возможности](#возможности) · [Скриншоты](#скриншоты) · [Установка](#установка) · [Варианты аккаунта](#варианты-аккаунта-необязательно) ·
 [Конфиденциальность и безопасность](#конфиденциальность-и-безопасность) · [Сборка](#сборка-из-исходного-кода)
 
 </div>
@@ -43,7 +43,10 @@
 | Раздел | Что есть | Нужен аккаунт? |
 |---|---|---|
 | **Обзор** | Трансляции и категории, поиск каналов, фильтр по языку, сортировка, живой предпросмотр на карточках | Нет |
-| **Просмотр** | Выбор качества, режим кинотеатра, полноэкранный режим, режим «Стабильный» / «Низкая задержка», только звук | Нет |
+| **Просмотр** | Выбор качества, режим кинотеатра, полноэкранный режим, режим «Стабильный» / «Низкая задержка», только звук, сведения о канале с числом подписчиков и зрителей | Нет |
+| **Кинематографическая подсветка** | Мягкое свечение вокруг видео, которое повторяет цвета трансляции и доходит до левой панели, чата и верхнего меню. Включена по умолчанию; отключается в «Настройки → Внешний вид» или в меню плеера | Нет |
+| **Рекомендуемые каналы** | Рекомендации в левой панели зависят от вашего региона и языка. Регион берётся из настроек Windows и никуда не отправляется | Нет |
+| **Верхнее меню** | Главная, Подписки, Обзор и Поиск по центру; в узком окне подписи сворачиваются до значков | Нет |
 | **Чтение чата** | Значки, эмоуты, правила чата; при закрытии чата соединение полностью разрывается | Нет |
 | **Локальное избранное** | Сохраняйте каналы кнопкой со звездой; список хранится только на этом компьютере | Нет |
 | **Сообщения в чат** | Общайтесь в чате через аккаунт Kick | Да ([необязательно](#варианты-аккаунта-необязательно)) |
@@ -57,17 +60,60 @@
   <img alt="Темы и языки: темы Чёрная AMOLED, Тёмная и Светлая, масштаб интерфейса от 70 до 130%, шесть языков." src="docs/images/themes-dark.png" width="100%">
 </picture>
 
+## Скриншоты
+
+Настоящие снимки приложения с английским интерфейсом. Нажмите на изображение, чтобы открыть его в полном размере. Трансляции, имена и сообщения чата принадлежат их авторам.
+
+<p align="center">
+  <a href="docs/images/screenshots/watch.webp"><img src="docs/images/screenshots/watch.webp" alt="Просмотр с кинематографической подсветкой" width="100%"></a><br>
+  <sub><b>Просмотр с кинематографической подсветкой</b></sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/home.webp"><img src="docs/images/screenshots/home.webp" alt="Главная" width="100%"></a><br><sub><b>Главная</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/categories.webp"><img src="docs/images/screenshots/categories.webp" alt="Обзор: категории" width="100%"></a><br><sub><b>Обзор: категории</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/category.webp"><img src="docs/images/screenshots/category.webp" alt="Страница категории" width="100%"></a><br><sub><b>Страница категории</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/following.webp"><img src="docs/images/screenshots/following.webp" alt="Подписки" width="100%"></a><br><sub><b>Подписки</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/player-menu.webp"><img src="docs/images/screenshots/player-menu.webp" alt="Меню плеера: качество, режим звука, подсветка" width="100%"></a><br><sub><b>Меню плеера: качество, режим звука, подсветка</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theater.webp"><img src="docs/images/screenshots/theater.webp" alt="Режим кинотеатра" width="100%"></a><br><sub><b>Режим кинотеатра</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theme-dark.webp"><img src="docs/images/screenshots/theme-dark.webp" alt="Тёмная тема" width="100%"></a><br><sub><b>Тёмная тема</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theme-light.webp"><img src="docs/images/screenshots/theme-light.webp" alt="Светлая тема" width="100%"></a><br><sub><b>Светлая тема</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-general.webp"><img src="docs/images/screenshots/settings-general.webp" alt="Настройки: Общие" width="100%"></a><br><sub><b>Настройки: Общие</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-appearance.webp"><img src="docs/images/screenshots/settings-appearance.webp" alt="Настройки: Внешний вид" width="100%"></a><br><sub><b>Настройки: Внешний вид</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-video.webp"><img src="docs/images/screenshots/settings-video.webp" alt="Настройки: Видео" width="100%"></a><br><sub><b>Настройки: Видео</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="Настройки: Аккаунт" width="100%"></a><br><sub><b>Настройки: Аккаунт</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-about.webp"><img src="docs/images/screenshots/settings-about.webp" alt="Настройки: О программе" width="100%"></a><br><sub><b>Настройки: О программе</b></sub></td>
+  </tr>
+</table>
+
 ## Установка
 
 **Требования:** Windows 10 или 11 (64 бит). Для входа через аккаунт Kick также нужен Microsoft Edge WebView2; в
 Windows 11 он уже установлен.
 
-1. Скачайте `RustKicket-<версия>-windows-x64.zip` со страницы [Releases](../../releases).
-2. Распакуйте архив в любую папку.
-3. Запустите `rustkicket.exe`.
+1. Скачайте `RustKicket-<версия>-setup.exe` со страницы [Releases](../../releases).
+2. Запустите его. Права администратора не нужны: приложение устанавливается в папку пользователя и создаёт ярлыки на
+   рабочем столе и в меню «Пуск».
 
-Установщика нет. Компоненты GStreamer, нужные для видео, уже входят в пакет. Чтобы удалить приложение, просто удалите
-папку. Если хотите удалить и личные данные, см. [Где хранятся данные?](#где-хранятся-данные)
+**Портативная версия:** скачайте `RustKicket-<версия>-windows-x64.zip`, распакуйте в любую папку и запустите
+`rustkicket.exe`.
+
+Компоненты GStreamer, нужные для видео, входят в оба варианта. Удалить приложение можно в «Параметры Windows →
+Приложения»; портативную версию — просто удалив папку. Если хотите удалить и личные данные, см.
+[Где хранятся данные?](#где-хранятся-данные)
 
 ## Варианты аккаунта (необязательно)
 

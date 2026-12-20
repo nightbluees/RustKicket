@@ -13,7 +13,7 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Telemetry](https://img.shields.io/badge/telemetry-none-brightgreen)
 
-[الميزات](#الميزات) · [التثبيت](#التثبيت) · [خيارات الحساب](#خيارات-الحساب-اختياري) ·
+[الميزات](#الميزات) · [لقطات الشاشة](#لقطات-الشاشة) · [التثبيت](#التثبيت) · [خيارات الحساب](#خيارات-الحساب-اختياري) ·
 [الخصوصية والأمان](#الخصوصية-والأمان) · [البناء](#البناء-من-الشفرة-المصدرية)
 
 </div>
@@ -45,7 +45,10 @@
 | المجال | ما يقدّمه | هل يلزم حساب؟ |
 |---|---|---|
 | **التصفح** | البثوث المباشرة والفئات، البحث عن القنوات، تصفية حسب اللغة، الترتيب، معاينة مباشرة على البطاقات | لا |
-| **المشاهدة** | اختيار الجودة، وضع المسرح، ملء الشاشة، وضع «مستقر» / «تأخير منخفض»، وضع الصوت فقط | لا |
+| **المشاهدة** | اختيار الجودة، وضع المسرح، ملء الشاشة، وضع «مستقر» / «تأخير منخفض»، وضع الصوت فقط، معلومات القناة مع عدد المتابعين والمشاهدين | لا |
+| **إضاءة سينمائية** | توهّج ناعم حول الفيديو يتبع ألوان البث ويصل إلى اللوحة اليسرى والدردشة والقائمة العلوية. مفعّلة افتراضيًا؛ ويمكن إيقافها من الإعدادات ← المظهر أو من قائمة المشغّل | لا |
+| **القنوات المقترحة** | الاقتراحات في اللوحة الجانبية تتبع منطقتك ولغتك. تُقرأ المنطقة من إعدادات Windows ولا تُرسل إلى أي مكان | لا |
+| **القائمة العلوية** | الرئيسية والمتابَعة وتصفّح وبحث في الوسط؛ وفي النوافذ الضيقة تتحوّل النصوص إلى أيقونات | لا |
 | **قراءة الدردشة** | الشارات، الرموز التعبيرية، قواعد الدردشة؛ عند إغلاق الدردشة ينقطع الاتصال تمامًا | لا |
 | **المفضلة المحلية** | احفظ القنوات بزر النجمة؛ تُحفظ القائمة على هذا الحاسوب فقط | لا |
 | **الكتابة في الدردشة** | الدردشة بحساب Kick الخاص بك | نعم ([اختياري](#خيارات-الحساب-اختياري)) |
@@ -59,17 +62,59 @@
   <img alt="السمات واللغات: سمات أسود AMOLED وداكن وفاتح، حجم الواجهة من 70٪ إلى 130٪، ست لغات." src="docs/images/themes-dark.png" width="100%">
 </picture>
 
+## لقطات الشاشة
+
+لقطات حقيقية من التطبيق بالواجهة الإنجليزية. انقر على الصورة لعرضها بالحجم الكامل. البثوث والأسماء ورسائل الدردشة ملك لأصحابها.
+
+<p align="center">
+  <a href="docs/images/screenshots/watch.webp"><img src="docs/images/screenshots/watch.webp" alt="المشاهدة مع الإضاءة السينمائية" width="100%"></a><br>
+  <sub><b>المشاهدة مع الإضاءة السينمائية</b></sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/home.webp"><img src="docs/images/screenshots/home.webp" alt="الرئيسية" width="100%"></a><br><sub><b>الرئيسية</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/categories.webp"><img src="docs/images/screenshots/categories.webp" alt="التصفح: الفئات" width="100%"></a><br><sub><b>التصفح: الفئات</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/category.webp"><img src="docs/images/screenshots/category.webp" alt="صفحة فئة" width="100%"></a><br><sub><b>صفحة فئة</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/following.webp"><img src="docs/images/screenshots/following.webp" alt="المتابَعة" width="100%"></a><br><sub><b>المتابَعة</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/player-menu.webp"><img src="docs/images/screenshots/player-menu.webp" alt="قائمة المشغّل: الجودة ووضع الصوت والإضاءة السينمائية" width="100%"></a><br><sub><b>قائمة المشغّل: الجودة ووضع الصوت والإضاءة السينمائية</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theater.webp"><img src="docs/images/screenshots/theater.webp" alt="وضع المسرح" width="100%"></a><br><sub><b>وضع المسرح</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theme-dark.webp"><img src="docs/images/screenshots/theme-dark.webp" alt="السمة الداكنة" width="100%"></a><br><sub><b>السمة الداكنة</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/theme-light.webp"><img src="docs/images/screenshots/theme-light.webp" alt="السمة الفاتحة" width="100%"></a><br><sub><b>السمة الفاتحة</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-general.webp"><img src="docs/images/screenshots/settings-general.webp" alt="الإعدادات: عام" width="100%"></a><br><sub><b>الإعدادات: عام</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-appearance.webp"><img src="docs/images/screenshots/settings-appearance.webp" alt="الإعدادات: المظهر" width="100%"></a><br><sub><b>الإعدادات: المظهر</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-video.webp"><img src="docs/images/screenshots/settings-video.webp" alt="الإعدادات: الفيديو" width="100%"></a><br><sub><b>الإعدادات: الفيديو</b></sub></td>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="الإعدادات: الحساب" width="100%"></a><br><sub><b>الإعدادات: الحساب</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-about.webp"><img src="docs/images/screenshots/settings-about.webp" alt="الإعدادات: حول" width="100%"></a><br><sub><b>الإعدادات: حول</b></sub></td>
+  </tr>
+</table>
+
 ## التثبيت
 
 **المتطلبات:** Windows 10 أو 11 (64 بت). يتطلب تسجيل الدخول بحساب Kick أيضًا Microsoft Edge WebView2، وهو مثبّت
 مسبقًا في Windows 11.
 
-1. نزّل الملف `RustKicket-<version>-windows-x64.zip` من صفحة [Releases](../../releases).
-2. فك ضغط الملف في أي مجلد.
-3. شغّل `rustkicket.exe`.
+1. نزّل الملف `RustKicket-<version>-setup.exe` من صفحة [Releases](../../releases).
+2. شغّله. لا يحتاج إلى صلاحيات المسؤول؛ يُثبَّت في مجلد المستخدم ويضيف اختصارات إلى سطح المكتب وقائمة ابدأ.
 
-لا يوجد معالج تثبيت. مكوّنات GStreamer اللازمة للفيديو مضمّنة في الحزمة. لإزالة التطبيق يكفي حذف المجلد. وإذا أردت
-حذف بياناتك الشخصية أيضًا، فراجع [أين تخزن البيانات؟](#أين-تخزن-البيانات)
+**النسخة المحمولة:** نزّل `RustKicket-<version>-windows-x64.zip` بدلًا من ذلك، وفك ضغطه في أي مجلد، ثم شغّل
+`rustkicket.exe`.
+
+مكوّنات GStreamer اللازمة للفيديو مضمّنة في النسختين. لإزالة التطبيق استخدم إعدادات Windows ← التطبيقات؛ وفي النسخة
+المحمولة يكفي حذف المجلد. وإذا أردت حذف بياناتك الشخصية أيضًا، فراجع
+[أين تخزن البيانات؟](#أين-تخزن-البيانات)
 
 ## خيارات الحساب (اختياري)
 
