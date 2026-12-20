@@ -22,8 +22,10 @@ pub enum Komut {
         sorgu: crate::kick::resmi::YayinSorgusu,
         no: u64,
     },
-    /// Sol paneldeki önerilen kanallar (tüm dillerde en çok izlenen)
-    Onerilen,
+    /// Sol paneldeki önerilen kanallar; `diller` öncelik sırasıyla (bölgeye ve dile göre, `bolge.rs`)
+    Onerilen {
+        diller: Vec<String>,
+    },
     /// Kategoriler sekmesinin bir sayfası (1'den) ya da arama sonucu
     Kategoriler {
         sayfa: u32,
@@ -180,7 +182,11 @@ pub enum Olay {
         no: u64,
         sonuc: Result<Vec<Yayin>, Hata>,
     },
-    Onerilen(Vec<Yayin>),
+    /// `diller`: isteğin dilleri (arada dil değiştiyse eski yanıt yok sayılır)
+    Onerilen {
+        diller: Vec<String>,
+        liste: Vec<Yayin>,
+    },
     Kategoriler {
         no: u64,
         sayfa: u32,
@@ -337,14 +343,19 @@ impl Isci {
                                     Some(Olay::Yayinlar { no, sonuc: r })
                                 });
                             }
-                            Komut::Onerilen => {
+                            Komut::Onerilen { diller } => {
                                 let ist = istemci.clone();
                                 arkada!(async move {
-                                    let s = crate::kick::resmi::YayinSorgusu::default();
-                                    ist.canli_yayinlar(&s).await.ok().map(|mut l| {
-                                        l.truncate(24);
-                                        Olay::Onerilen(l)
-                                    })
+                                    match ist.onerilenler(&diller).await {
+                                        Ok(liste) => {
+                                            tracing::info!("önerilen kanallar: {} yayın (dil sırası: {})", liste.len(), diller.join(", "));
+                                            Some(Olay::Onerilen { diller, liste })
+                                        }
+                                        Err(e) => {
+                                            tracing::warn!("önerilen kanallar alınamadı: {e:?}");
+                                            None
+                                        }
+                                    }
                                 });
                             }
                             Komut::Kategoriler { sayfa, arama, no } => {

@@ -12,6 +12,7 @@ RustKicket iki programdan oluşan bir Cargo çalışma alanıdır:
 app/src/
   main.rs, app.rs      giriş noktası, uygulama durumu, sayfa akışı
   arkaplan.rs          ağ/sohbet/resim işçisi (tokio; arayüzden ayrı iş parçacığı)
+  bolge.rs             Windows bölgesi ve dilinden önerilen kanalların dilleri (ağ isteği yok)
   config.rs            ayarlar (%APPDATA%\RustKicket\ayarlar.json), veri klasörü
   guncelleme.rs        GitHub Releases ile güncelleme denetimi, doğrulanmış indirme ve kurulum
   logging.rs           günlük dosyası ve çökme kaydı

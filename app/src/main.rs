@@ -5,6 +5,7 @@
 
 mod app;
 mod arkaplan;
+mod bolge;
 mod config;
 mod database;
 mod guncelleme;

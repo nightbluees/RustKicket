@@ -115,14 +115,8 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
             satir
         })
         .collect();
-    let onerilen_kaynak: &[Yayin] = if !app.onerilen.is_empty() {
-        &app.onerilen
-    } else if let Liste::Hazir(l) = &app.liste {
-        l
-    } else {
-        &[]
-    };
-    let onerilen: Vec<Satir> = onerilen_kaynak
+    let onerilen: Vec<Satir> = app
+        .onerilen
         .iter()
         .filter(|y| {
             !app.favoriler.iter().any(|f| f.slug == y.slug) && !app.yerel.iceriyor(y.yayinci_id, &y.slug) && !app.ayarlar.son_izlenenler.contains(&y.slug)

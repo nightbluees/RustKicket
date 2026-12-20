@@ -132,6 +132,61 @@ pub async fn canli_yayinlar(http: &reqwest::Client, s: &YayinSorgusu) -> Result<
     Ok(liste)
 }
 
+/// Önerilen kanallar listesinin hedef uzunluğu (panel 10 gösterir; takip edilenler ve son izlenenler oradan düşülür)
+const ONERI_SAYISI: usize = 24;
+
+/// Sol paneldeki önerilen kanallar. `diller` öncelik sırasıyla (`bolge.rs`): her dil için önce Kick'in kendi sol
+/// menüsündeki öneriler (aynı sırayla), sonra o dilin en çok izlenenleri; liste dolunca sonraki dile geçilmez.
+/// Bir dilin iki kaynağı da alınamazsa durulur: geçici bir hata yüzünden yabancı dilde öneri gösterilmez.
+pub async fn onerilenler(http: &reqwest::Client, diller: &[String]) -> Result<Vec<Yayin>, Hata> {
+    let adres = uclar().web_adresi(&uclar().one_cikanlar);
+    let mut liste: Vec<Yayin> = Vec::new();
+    for dil in diller {
+        let tek = std::slice::from_ref(dil);
+        let sorgu = [("language", dil.clone())];
+        let populer = async {
+            match bellekteki_liste(&liste_anahtari(tek, None), TAZE) {
+                Some(v) => Ok(v),
+                None => yayin_sayfalari(http, tek, None, 1).await,
+            }
+        };
+        let (one_cikan, populer) = futures_util::future::join(json_al(http, &adres, &sorgu), populer).await;
+        match (one_cikan, populer) {
+            (Err(e), Err(_)) if liste.is_empty() => return Err(e),
+            (Err(_), Err(_)) => break,
+            (o, p) => {
+                if let Err(e) = &o {
+                    tracing::info!("Kick önerileri alınamadı ({dil}): {e:?}; en çok izlenenler kullanılıyor");
+                }
+                oneri_ekle(&mut liste, dil, o.map(|v| web_sayfasi(&v).0).unwrap_or_default());
+                oneri_ekle(&mut liste, dil, p.unwrap_or_default());
+            }
+        }
+        if oneri_doldu(&liste) {
+            break;
+        }
+    }
+    Ok(liste)
+}
+
+pub fn oneri_doldu(liste: &[Yayin]) -> bool {
+    liste.len() >= ONERI_SAYISI
+}
+
+/// Kick bir dilde yeterli yayın bulamazsa öneri listesini İngilizce kanallarla doldurur: başka dildekiler alınmaz
+/// (bölge kodu yok sayılır: `en` istenince `en-IN` de uyar)
+pub fn oneri_ekle(liste: &mut Vec<Yayin>, dil: &str, gelen: Vec<Yayin>) {
+    let kok = |d: &str| d.split('-').next().unwrap_or_default().to_ascii_lowercase();
+    for y in gelen {
+        if oneri_doldu(liste) {
+            return;
+        }
+        if kok(&y.dil) == kok(dil) && !liste.iter().any(|v| v.slug == y.slug) {
+            liste.push(y);
+        }
+    }
+}
+
 async fn yayin_sayfalari(http: &reqwest::Client, diller: &[String], kategori: Option<u64>, sayfa: usize) -> Result<Vec<Yayin>, Hata> {
     let mut q: Vec<(&str, String)> = vec![("limit", "100".into()), ("sort", "viewer_count_desc".into())];
     q.extend(diller.iter().take(25).map(|d| ("language", d.clone())));
@@ -436,6 +491,21 @@ mod testler {
         assert_eq!(y.baslik, "IRL");
         assert!(y.kucuk_resim.as_deref().unwrap().ends_with("height=360"));
         assert!(y.baslangic.is_some());
+    }
+
+    #[test]
+    fn oneriler_yalnizca_istenen_dilde() {
+        let y = |slug: &str, dil: &str| Yayin { dil: dil.into(), ..web_yayin(&json!({"channel":{"slug":slug}})).unwrap() };
+        let mut l = Vec::new();
+        // Kick'in sırası korunur; dolgu olarak gelen İngilizce kanal ve tekrar alınmaz
+        oneri_ekle(&mut l, "tr", vec![y("a", "tr"), y("ing", "en"), y("b", "tr")]);
+        oneri_ekle(&mut l, "tr", vec![y("b", "tr"), y("c", "tr")]);
+        assert_eq!(l.iter().map(|y| y.slug.as_str()).collect::<Vec<_>>(), ["a", "b", "c"]);
+        // Bölgeli kod aynı dil sayılır
+        oneri_ekle(&mut l, "en", vec![y("hint", "en-IN")]);
+        assert_eq!(l.len(), 4);
+        oneri_ekle(&mut l, "en", (0..50).map(|i| y(&format!("k{i}"), "en")).collect());
+        assert_eq!(l.len(), ONERI_SAYISI);
     }
 
     #[test]

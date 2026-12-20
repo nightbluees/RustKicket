@@ -154,8 +154,10 @@ pub struct Uygulama {
     pub kategoriler: KategoriListesi,
     /// Gözat'ta gösterilen yayınlar (seçili sekme/kategori/filtreye göre)
     pub liste: Liste,
-    /// Sol paneldeki önerilen kanallar (filtreden bağımsız)
+    /// Sol paneldeki önerilen kanallar (bölgeye ve dile göre; Gözat filtresinden bağımsız)
     pub onerilen: Vec<Yayin>,
+    /// Son istenen önerilerin dilleri (öncelik sırasıyla)
+    oneri_dilleri: Vec<String>,
     istek_no: u64,
     pub dil_menusu: bool,
     pub dil_arama: String,
@@ -363,6 +365,7 @@ impl Uygulama {
             kategoriler: KategoriListesi::Bos,
             liste: Liste::Bos,
             onerilen: Vec::new(),
+            oneri_dilleri: Vec::new(),
             istek_no: 0,
             dil_menusu: false,
             dil_arama: String::new(),
@@ -644,10 +647,7 @@ impl Uygulama {
 
     pub fn yayinlari_yenile(&mut self) {
         self.gozat_iste();
-        // Gözat zaten "tüm diller, en çok izlenen" listesini istiyorsa önerilenler ondan alınır (tekrar istek yok)
-        if !self.gozat_varsayilan_mi() {
-            self.isci.gonder(Komut::Onerilen);
-        }
+        self.onerilenleri_iste();
         self.favori_durumu_iste();
     }
 
@@ -656,9 +656,10 @@ impl Uygulama {
         matches!(self.liste, Liste::Yukleniyor) || matches!(self.kategoriler, KategoriListesi::Yukleniyor)
     }
 
-    /// Gözat'ın o anki sorgusu, sol paneldeki önerilenlerle aynı mı
-    fn gozat_varsayilan_mi(&self) -> bool {
-        self.ayarlar.gozat_diller.is_empty() && self.siralama == Siralama::Populer && self.kategori_secili.is_none() && self.sekme == GozatSekme::Canli
+    /// Önerilen kanalları Windows'un bölgesine ve arayüz diline göre iste (her seferinde yeniden okunur: değişebilirler)
+    fn onerilenleri_iste(&mut self) {
+        self.oneri_dilleri = crate::bolge::oneri_dilleri(self.ayarlar.dil);
+        self.isci.gonder(Komut::Onerilen { diller: self.oneri_dilleri.clone() });
     }
 
     /// Gözat'ın o anki görünümü için veri iste (sekme, kategori, dil, sıralama)
@@ -2080,6 +2081,10 @@ impl Uygulama {
         self.ayarlar.dil = dil;
         crate::localization::dil_ayarla(dil);
         self.ayarlari_kaydet_sessiz();
+        // Öneriler dile göre: sıra değiştiyse hemen yenilenir
+        if crate::bolge::oneri_dilleri(dil) != self.oneri_dilleri {
+            self.onerilenleri_iste();
+        }
     }
 
     /// Arayüz boyutunu değiştir (%5 adımlarla, standarda göre %70–%130) ve kaydet
@@ -2244,7 +2249,11 @@ impl Uygulama {
         while let Ok(o) = self.isci.al.try_recv() {
             match o {
                 Olay::Yayinlar { no, .. } | Olay::Kategoriler { no, .. } if no != self.istek_no => {}
-                Olay::Onerilen(l) => self.onerilen = l,
+                Olay::Onerilen { diller, liste } => {
+                    if diller == self.oneri_dilleri {
+                        self.onerilen = liste;
+                    }
+                }
                 Olay::Kategoriler { sayfa, sonuc, .. } => self.kategori_sayfasi_geldi(sayfa, sonuc),
                 Olay::KategoriAyrintisi(Ok(yeni)) => {
                     if let Some(k) = self.kategori_secili.as_mut().filter(|k| k.id == yeni.id) {
@@ -2340,9 +2349,6 @@ impl Uygulama {
                         gecerli.insert(a);
                     }
                     self.resimler.retain(|k, _| gecerli.contains(k));
-                    if self.gozat_varsayilan_mi() {
-                        self.onerilen = liste.iter().take(24).cloned().collect();
-                    }
                     self.liste = Liste::Hazir(liste);
                 }
                 Olay::Yayinlar { sonuc: Err(h), .. } => self.liste = Liste::Hata(h),

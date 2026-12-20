@@ -86,6 +86,7 @@ Yalnızca geliştirme içindir; ortam değişkeniyle açılır.
 |---|---|
 | `RUSTKICKET_TEST_PERF=1` | 10 sn'de bir kare hızı günlüğü; oynatıcı sessiz |
 | `RUSTKICKET_TEST_KANAL=<ad>` ya da `ilk` | Açılışta kanalı açar |
+| `RUSTKICKET_TEST_BOLGE=DE` | Önerilen kanallar için Windows bölgesi yerine bu ülke kodu |
 | `RUSTKICKET_TEST_AYAR=gorunum` | Ayarları o sekmede açar |
 | `RUSTKICKET_TEST_CPU_DONUSTUR=1` | Görüntü dönüşümünü işlemcide yapar |
 | `RUSTKICKET_TEST_COKME=panik` ya da `yerel` | Çökme kaydını denemek için bilerek çöker |

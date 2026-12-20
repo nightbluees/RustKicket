@@ -35,6 +35,8 @@ pub struct Uclar {
     pub canli: String,
     /// Canlı yayın listesi (hesapsız Gözat)
     pub yayinlar: String,
+    /// Kick'in sol menüsündeki önerilen kanallar (`language` TEK değer alır; hesap gerekmez)
+    pub one_cikanlar: String,
     /// web.kick.com: kanalın o anki yayın kaydı (yayın uuid'si, başlık, kategori; çevrimdışıysa `data: {}`)
     pub canli_kayit: String,
     /// web.kick.com: yayının izleyici sayısı (Kick kanal sayfasının 60 sn'de bir sorduğu uç). `{id}` = yayın uuid'si
@@ -65,6 +67,7 @@ impl Default for Uclar {
             kanal: "/api/v2/channels/{slug}".into(),
             canli: "/api/v2/channels/{slug}/livestream".into(),
             yayinlar: "/api/v1/livestreams".into(),
+            one_cikanlar: "/api/v1/livestreams/featured".into(),
             canli_kayit: "/api/v1/channels/{slug}/livestream".into(),
             izleyici_sayisi: "/api/v1/livestreams/{id}/viewer-count".into(),
             kategoriler: "/api/v1/subcategories".into(),

@@ -382,6 +382,27 @@ impl Istemci {
         Ok(liste)
     }
 
+    /// Sol paneldeki önerilen kanallar (`anonim::onerilenler`). O uçlar alınamazsa ve kimlik varsa resmî API'den aynı
+    /// dillerin en çok izlenenleri.
+    pub async fn onerilenler(&self, diller: &[String]) -> Result<Vec<Yayin>, Hata> {
+        use crate::kick::anonim;
+        let hata = match anonim::onerilenler(&self.http, diller).await {
+            Err(e) if self.kimlikli() => e,
+            r => return r,
+        };
+        tracing::info!("öneriler web ucundan alınamadı ({hata:?}); resmî API kullanılıyor");
+        let mut liste = Vec::new();
+        for dil in diller {
+            let mut v = self.v2_yayinlar(std::slice::from_ref(dil), None).await?;
+            sirala(&mut v, Siralama::Populer);
+            anonim::oneri_ekle(&mut liste, dil, v);
+            if anonim::oneri_doldu(&liste) {
+                break;
+            }
+        }
+        Ok(liste)
+    }
+
     /// Kategoriler sekmesi: Kick'in kendi kategori listesi (kick.com/browse/categories ile aynı sıra ve sayılar),
     /// `sayfa` 1'den başlar; `arama` doluysa Kick'in aramasından. Resmî API kategori izleyici sayısını vermediği için
     /// hesaplı kullanımda da Kick'in herkese açık listesi kullanılır.

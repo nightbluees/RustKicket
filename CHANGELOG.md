@@ -17,6 +17,9 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ### Changed
 
+- Recommended channels now follow your region and language, like on Kick: someone in Turkey sees the Turkish channels that
+  Kick features, instead of the most watched streams worldwide. The region comes from your Windows settings and is never
+  sent anywhere; Kick is only asked for streams in that language.
 - New top menu with its own icon set: Home, Following, Browse and Search in the center. Labels collapse to icons in
   narrow windows, and the same links were removed from the left panel.
 - Channel info under the video: followers and viewers now sit next to each other below the channel name, and the stream
