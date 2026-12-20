@@ -89,6 +89,7 @@ Name: "masaustu"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:
 Type: filesandordirs; Name: "{app}\lib"
 Type: filesandordirs; Name: "{app}\lisanslar"
 Type: files; Name: "{app}\*.eski"
+Type: files; Name: "{app}\*.yeni"
 
 [Files]
 Source: "{#Kaynak}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -105,6 +106,7 @@ Filename: "{app}\{#Exe}"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{
 Type: filesandordirs; Name: "{app}\lib"
 Type: filesandordirs; Name: "{app}\lisanslar"
 Type: files; Name: "{app}\*.eski"
+Type: files; Name: "{app}\*.yeni"
 Type: files; Name: "{app}\{#Exe}"
 Type: dirifempty; Name: "{app}"
 

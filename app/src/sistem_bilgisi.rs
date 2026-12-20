@@ -30,7 +30,7 @@ pub fn metin(app: &Uygulama, ctx: &eframe::egui::Context) -> String {
         ),
         ("Compiler", env!("RUSTKICKET_RUSTC").to_string()),
         ("Install type", kurulum_turu().into()),
-        ("Self-update", if app.guncelleme.kurulum.is_some() { "available" } else { "not available" }.into()),
+        ("Self-update", if matches!(app.guncelleme.kurulum, crate::guncelleme::Kurulum::Hazir(_)) { "available" } else { "not available" }.into()),
         ("Uptime", sure(crate::BASLANGIC.get().map(|b| b.elapsed().as_secs()).unwrap_or(0))),
     ];
     let ekran = ctx.input(|i| (i.viewport().monitor_size, i.pixels_per_point));
@@ -95,7 +95,6 @@ pub fn metin(app: &Uygulama, ctx: &eframe::egui::Context) -> String {
         ("Interface scale", format!("{}%", (a.arayuz_boyutu * 100.0).round() as i32)),
         ("Latency mode", if a.dusuk_gecikme { "low latency" } else { "stable" }.into()),
         ("Audio only", if a.ses_modu { "yes" } else { "no" }.into()),
-        ("Automatic update check", if a.guncelleme_denetle { "on" } else { "off" }.into()),
     ];
     bicimle(&[("App", uygulama), ("System", sistem), ("Components", bilesenler), ("Connection", baglanti), ("Settings", ayarlar)])
 }
@@ -147,15 +146,15 @@ fn guncelleme_durumu(d: &crate::guncelleme::Durum) -> String {
         Durum::Denetleniyor => "checking".into(),
         Durum::Guncel => "up to date".into(),
         Durum::Yeni(y) => format!("new version available: {}", y.surum),
-        Durum::Indiriliyor { yeni, .. } => format!("downloading {}", yeni.surum),
+        Durum::Suruyor { yeni, .. } => format!("installing {}", yeni.surum),
         Durum::Hazir { yeni, .. } => format!("{} downloaded, waiting for restart", yeni.surum),
-        Durum::Hata(h) => format!("error: {h:?}"),
+        Durum::Hata { hata, .. } => format!("error: {hata:?}"),
     }
 }
 
 /// Kurulum türü: kurulum dosyasıyla (setup), zip'ten (taşınabilir) ya da geliştirme derlemesi
 fn kurulum_turu() -> &'static str {
-    if crate::guncelleme::kurulum_klasoru().is_none() {
+    if crate::guncelleme::kurulum_turu() == crate::guncelleme::Kurulum::Gelistirme {
         return "development build";
     }
     #[cfg(windows)]

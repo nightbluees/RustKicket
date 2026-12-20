@@ -34,6 +34,8 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 getrandom = "0.4"
 # OAuth PKCE
 sha2 = "0.11"
+# Güncelleme: sürüm karşılaştırma (zaten bağımlılık ağacında var)
+semver = "1"
 base64 = "0.23"
 # Yerel veri (favoriler): SQLite, uygulamaya gömülü derlenir
 rusqlite = { version = "0.43", features = ["bundled"] }

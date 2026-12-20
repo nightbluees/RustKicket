@@ -12,9 +12,8 @@ GEREKSİNİMLER
   Windows 10 veya 11 (64 bit). Kick hesabıyla giriş için Microsoft Edge WebView2 (Windows 11'de hazır gelir).
 
 GÜNCELLEME
-  Ayarlar -> Hakkında -> Güncellemeler: yeni sürüm varsa "İndir ve kur" ile uygulama kendini günceller;
-  ayarlarınız ve oturumunuz korunur. Uygulama günde en çok bir kez GitHub'a son sürümü sorar (hakkınızda
-  hiçbir bilgi gönderilmez); bu denetim aynı yerden kapatılabilir.
+  Uygulama her açılışta GitHub'a son sürümü sorar (hakkınızda hiçbir bilgi gönderilmez). Yeni sürüm varsa
+  indirir, doğrular, kurar ve yeniden açılır; ayarlarınız ve oturumunuz korunur. Güncelleme zorunludur.
 
 AYARLAR VE GÜNLÜKLER
   Ayarlar ve veriler : %APPDATA%\RustKicket

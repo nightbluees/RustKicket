@@ -39,6 +39,10 @@ fn simge() -> egui::IconData {
 pub static BASLANGIC: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
 fn main() -> eframe::Result {
+    // Güncelleyici yeni sürümü kurmadan önce bu bilgisayarda çalışıp çalışmadığını dener: pencere açmadan çık
+    if let Some(kod) = guncelleme::sina_kipi() {
+        std::process::exit(kod);
+    }
     BASLANGIC.get_or_init(std::time::Instant::now);
     config::eski_addan_tasi();
     let _gunluk = logging::baslat();
@@ -95,7 +99,7 @@ fn main() -> eframe::Result {
     // Giriş penceresi açıkken uygulama kapatıldıysa onu da kapat (arkada WebView kalmasın)
     yardimci::iptal();
     logging::oturum_bitti();
-    // "Yeniden başlat ve güncelle" seçildiyse yeni sürümün kurucusu bu süreç kapanınca dosyaları yeniler
+    // Güncelleme hazırsa yeni sürümün kurucusu bu süreç kapanınca dosyaları yeniler
     guncelleme::bekleyeni_baslat();
     tracing::info!("RustKicket kapandı");
     sonuc

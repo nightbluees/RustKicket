@@ -159,6 +159,15 @@ foreach ($l in 'gstreamer-1.0', 'gst-plugins-base-1.0', 'gst-plugins-bad-1.0', '
     else { Write-Host "  lisans klasörü yok: $l" -ForegroundColor Yellow }
 }
 
+# Güncelleyicinin kurmadan önce yaptığı deneme: paketteki exe yalnızca yanındaki kitaplıklarla açılıyor ve doğru sürümü
+# bildiriyor mu. Geçmeyen paket yayımlanırsa hiçbir kullanıcı o sürüme güncellenemez.
+$eskiPath = $env:Path
+try {
+    $env:Path = "$env:windir\System32;$env:windir"
+    $deneme = Start-Process "$Hedef\rustkicket.exe" -ArgumentList '--surum-denetle', $Surum -Wait -PassThru
+} finally { $env:Path = $eskiPath }
+if ($deneme.ExitCode -ne 0) { throw "Paketteki rustkicket.exe kendini denetleyemedi (çıkış kodu $($deneme.ExitCode)); dağıtılmamalı." }
+
 $zip = Join-Path $Dagitim "$Ad.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path $Hedef -DestinationPath $zip

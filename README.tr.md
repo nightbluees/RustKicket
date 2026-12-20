@@ -29,7 +29,7 @@
 
 - **Hesap gerekmez.** Yayınları açın ve izleyin; kayıt, giriş ya da ayar zorunlu değildir.
 - **Hafif.** Tamamen Rust ile yazıldı; tarayıcı motoru ana uygulamada çalışmaz.
-- **Reklamsız ve telemetrisiz.** Uygulama yalnızca Kick'in sunucularıyla (ve isteğe bağlı güncelleme denetimi için GitHub'la) konuşur. Bunu her test çalıştırması otomatik denetler.
+- **Reklamsız ve telemetrisiz.** Uygulama yalnızca Kick'in sunucularıyla (ve güncellemeler için GitHub'la) konuşur. Bunu her test çalıştırması otomatik denetler.
 - **Şifreniz uygulamaya girmez.** İsterseniz giriş, Kick'in kendi sayfasında, ayrı bir pencerede yapılır.
 
 ## Özellikler
@@ -172,7 +172,7 @@ Bu bilgileri **Ayarlar → Hesap** sekmesinden istediğiniz zaman silebilirsiniz
 
 - **Telemetri yok.** Analitik, hata raporlama, reklam ya da izleme kodu yoktur. `cargo test` her çalıştığında
   bağımlılıkları ve kaynak koddaki tüm ağ adreslerini denetler ([app/tests/gizlilik.rs](app/tests/gizlilik.rs)).
-- **Tek muhatap Kick.** Uygulama yalnızca Kick'in sunucularına (video ve görsel sunucuları dahil) bağlanır. Tek istisna güncelleme denetimidir: GitHub'dan son sürümün numarasını ve notlarını alır, hakkınızda hiçbir şey göndermez, günde en çok bir kez çalışır ve Ayarlar → Hakkında'dan kapatılabilir.
+- **Tek muhatap Kick.** Uygulama yalnızca Kick'in sunucularına (video ve görsel sunucuları dahil) bağlanır. Tek istisna güncellemelerdir: uygulama her açılışta GitHub'dan son sürümü sorar, yeni sürüm varsa indirip kurar. Hakkınızda hiçbir şey gönderilmez.
 - **Şifre alınmaz.** Giriş, Kick'in kendi sayfasında ve ayrı bir süreçte yapılır.
 - **Gizli bilgiler korunur.** Oturum anahtarları ve Client Secret yalnızca Windows Kimlik Bilgisi Yöneticisi'nde
   saklanır; ayar dosyasına, günlüklere ve hata iletilerine yazılmaz.

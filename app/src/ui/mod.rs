@@ -1,5 +1,6 @@
 pub mod baslik_cubugu;
 pub mod chat;
+pub mod guncelleme;
 pub mod ikon;
 pub mod kesfet;
 pub mod player;

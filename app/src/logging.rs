@@ -66,7 +66,7 @@ fn cokme_yaz(metin: &str) {
 }
 
 /// Unix saniyesi → "YYYY-MM-DDTHH:MM:SSZ" (günlük dosyasıyla aynı UTC biçimi; ek bağımlılık yok)
-fn utc_metin(t: i64) -> String {
+pub(crate) fn utc_metin(t: i64) -> String {
     let (gun, sn) = (t.div_euclid(86_400), t.rem_euclid(86_400));
     // Howard Hinnant, civil_from_days
     let z = gun + 719_468;

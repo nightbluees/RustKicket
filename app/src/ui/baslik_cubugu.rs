@@ -59,6 +59,8 @@ pub fn goster(app: &Uygulama, ui: &mut egui::Ui) {
         p.rect_filled(isaret, 1.5, VURGU());
         let ad_r = p.text(pos2(sol + 11.0, r.center().y), egui::Align2::LEFT_CENTER, app.m(M::UygulamaAdi), yazi.clone(), METIN());
         let yer = match app.sayfa {
+            // Güncelleme ekranında bulunulan sayfa yok
+            _ if app.guncelleme.ekran() != crate::guncelleme::Ekran::Yok => "",
             Sayfa::Kesfet if app.sekme == crate::app::GozatSekme::Canli && app.kategori_secili.is_none() => app.m(M::AnaSayfa),
             Sayfa::Kesfet => app.m(M::Gozat),
             Sayfa::Takip => app.m(M::TakipEdilenler),

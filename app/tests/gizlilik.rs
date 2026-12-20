@@ -80,11 +80,12 @@ const YASAKLI_SUNUCULAR: &[&str] = &[
 const IZINLI_SUNUCULAR: &[&str] = &[
     "kick.com",       // Kick: resmî API, id, web API, resimler, sohbet
     "live-video.net", // Kick'in video sunucusu (Amazon IVS)
-    // Güncelleme denetimi (guncelleme.rs): api.github.com yalnızca son sürümün numarası/notları; github.com sürüm
-    // sayfası ve paket indirme (GitHub indirmeyi githubusercontent.com'a yönlendirir). Kişisel veri gönderilmez,
-    // otomatik denetim Ayarlar → Hakkında'dan kapatılabilir. Hakkında → Bağlantılar (depo, sürüm notları, sorun
-    // bildir) yalnızca kullanıcı TIKLARSA kendi tarayıcısında açılır; uygulama istek atmaz.
+    // Güncelleme (guncelleme/): her açılışta github.com'dan son sürümün numarası; yeni sürüm varsa api.github.com'dan
+    // notları ve github.com'dan paketi (GitHub indirmeyi githubusercontent.com'a yönlendirir). Kişisel veri gönderilmez.
+    // Hakkında → Bağlantılar (depo, sürüm notları, sorun bildir) yalnızca kullanıcı TIKLARSA kendi tarayıcısında
+    // açılır; uygulama istek atmaz.
     "github.com",
+    "githubusercontent.com",
     "localhost", // OAuth geri dönüşü
     "127.0.0.1", // yerel HLS aracısı
     // Yalnızca kullanıcı kanal sayfasındaki bağlantıya TIKLARSA kendi tarayıcısında açılır; uygulama istek atmaz

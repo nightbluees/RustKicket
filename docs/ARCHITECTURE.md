@@ -14,7 +14,13 @@ app/src/
   arkaplan.rs          ağ/sohbet/resim işçisi (tokio; arayüzden ayrı iş parçacığı)
   bolge.rs             Windows bölgesi ve dilinden önerilen kanalların dilleri (ağ isteği yok)
   config.rs            ayarlar (%APPDATA%\RustKicket\ayarlar.json), veri klasörü
-  guncelleme.rs        GitHub Releases ile güncelleme denetimi, doğrulanmış indirme ve kurulum
+  guncelleme/          zorunlu otomatik güncelleme (GitHub Releases)
+    mod.rs               durum makinesi: hangi ekran gösterilecek, ne zaman yeniden başlatılacak
+    surum.rs             SemVer karşılaştırma, platforma göre paket adı
+    denetim.rs           son sürümü sorma, SHA-256 özetini alma
+    indirme.rs           indirme, yeniden deneme, doğrulama, açma, yeni sürümü sınama
+    kurulum.rs           dosya değiştirme (geri alınabilir), yeniden açma, süreçler arası kilit
+    gunluk.rs            updater.log
   logging.rs           günlük dosyası ve çökme kaydı
   onbellek.rs          disk resim önbelleği
   onizleme.rs          Gözat kartı canlı önizlemesi
@@ -39,6 +45,7 @@ app/tests/gizlilik.rs  telemetri ve izinsiz sunucu denetimi
 `%APPDATA%\RustKicket\gunlukler\`
 
 - `rustkicket.YYYY-MM-DD.log`: günlük kayıt; son 7 dosya tutulur. Giriş yardımcısının hataları da buraya yazılır.
+- `updater.log`: güncellemenin her adımı (uygulama ve kurucu süreç aynı dosyaya yazar).
 - `cokme.log`: panik ve yerel çökmeler anında yazılır; temiz kapanmayan oturum sonraki açılışta günlüğe düşer.
 
 Geliştirme derlemesinde (`cargo run`) aynı kayıtlar konsolda da görünür. Son kullanıcı sürümünde konsol açılmaz.
