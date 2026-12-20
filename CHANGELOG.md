@@ -10,6 +10,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-20
+
 ### Added
 
 - Cinematic lighting: a soft glow around the video that follows the colors of the stream and reaches the left panel, the
