@@ -7,7 +7,9 @@ pub fn ceviri(m: M) -> &'static str {
     match m {
         M::UygulamaAdi => "RustKicket",
         M::AramaIpucu => "اسم القناة الدقيق (مثال: xqc)",
-        M::Kesfet => "تصفّح",
+        M::AnaSayfa => "الرئيسية",
+        M::OrtamModu => "الإضاءة السينمائية",
+        M::OrtamModuAciklama => "تنتشر ألوان البث من الفيديو إلى الصفحة كضوء ناعم. لا تظهر في وضع ملء الشاشة أو وضع الصوت.",
         M::Onerilen => "قنوات مقترحة",
         M::Tiyatro => "وضع المسرح (T)",
         M::Oynat => "تشغيل (مسافة)",
@@ -178,7 +180,6 @@ pub fn ceviri(m: M) -> &'static str {
         M::SonIzlenenler => "شوهدت مؤخرًا",
         M::KisiIzliyor => "يشاهدون",
         M::Hakkinda => "حول",
-        M::Takipciler => "المتابعون",
         M::TakipYukleniyor => "جارٍ تحميل حالة البث…",
         M::Bin => "ألف",
         M::Milyon => "مليون",

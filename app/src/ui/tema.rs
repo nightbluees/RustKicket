@@ -281,6 +281,14 @@ pub fn kaydirma<R>(ui: &mut egui::Ui, alan: egui::ScrollArea, icerik: impl FnOnc
     cikti
 }
 
+/// Aç/kapat anahtarının kapsülü (34×20): açıkken yeşil, kapalıyken `kapali` renginde
+pub fn anahtar_ciz(ui: &egui::Ui, cevap: &egui::Response, merkez: egui::Pos2, acik: bool, kapali: Color32) {
+    let k = egui::Rect::from_center_size(merkez, egui::vec2(34.0, 20.0));
+    let t = ui.ctx().animate_bool(cevap.id, acik);
+    ui.painter().rect_filled(k, 10.0, kapali.lerp_to_gamma(VURGU(), t));
+    ui.painter().circle_filled(egui::pos2(egui::lerp(k.left() + 10.0..=k.right() - 10.0, t), k.center().y), 7.0, Color32::WHITE);
+}
+
 /// Birincil (yeşil) düğme
 pub fn birincil(ui: &mut egui::Ui, metin: &str) -> egui::Response {
     ui.add(egui::Button::new(y(metin, 14.0).color(Color32::BLACK)).fill(VURGU()).corner_radius(8.0))
@@ -293,20 +301,6 @@ pub fn ikincil(ui: &mut egui::Ui, metin: &str) -> egui::Response {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     c
-}
-
-/// Rozetin boyutu (çizmeden)
-pub fn rozet_boyutu(painter: &egui::Painter, metin: &str) -> egui::Vec2 {
-    painter.layout_no_wrap(metin.to_string(), FontId::new(11.0, kalin()), Color32::WHITE).size() + egui::vec2(10.0, 4.0)
-}
-
-/// Küçük renkli rozet (CANLI vb.); kalın, büyük harf
-pub fn rozet(painter: &egui::Painter, sol_ust: egui::Pos2, metin: &str, renk: Color32) -> egui::Rect {
-    let gal = painter.layout_no_wrap(metin.to_string(), FontId::new(11.0, kalin()), Color32::WHITE);
-    let rect = egui::Rect::from_min_size(sol_ust, gal.size() + egui::vec2(10.0, 4.0));
-    painter.rect_filled(rect, 4.0, renk);
-    painter.galley(rect.min + egui::vec2(5.0, 2.0), gal, Color32::WHITE);
-    rect
 }
 
 /// Yuvarlak avatar (doku yoksa baş harfli renkli daire)

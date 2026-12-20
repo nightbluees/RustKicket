@@ -10,6 +10,22 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+### Added
+
+- Cinematic lighting: a soft glow around the video that follows the colors of the stream and reaches the left panel, the
+  chat and the top menu. On by default; the switch is in Settings → Appearance and in the player's settings menu.
+
+### Changed
+
+- New top menu with its own icon set: Home, Following, Browse and Search in the center. Labels collapse to icons in
+  narrow windows, and the same links were removed from the left panel.
+- Channel info under the video: followers and viewers now sit next to each other below the channel name, and the stream
+  title, category and tags have their own card. Long titles are shown in full.
+
+### Fixed
+
+- The follower count of a channel was missing because Kick changed how it sends the number.
+
 ## [0.5.0] — 2026-12-17
 
 ### Changed

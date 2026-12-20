@@ -1,4 +1,4 @@
-//! Gözat: Kick'in web sitesindeki gözat deneyimine benzer.
+//! Gözat: canlı yayınlar ve kategoriler.
 //! Sekmeler: Canlı Yayınlar ve Kategoriler (klipler bilinçli olarak yok).
 //! Canlı Yayınlar: dil filtresi (çoklu, aramalı), sıralama, kart ızgarası.
 //! Kategoriler: Kick'in kendi kategori listesi (sayfa sayfa, aramalı); tıklayınca kategori sayfası (dil filtresi orada).
@@ -33,7 +33,9 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
 }
 
 fn baslik_ve_sekmeler(app: &mut Uygulama, ui: &mut egui::Ui) {
-    ui.label(tema::k(app.m(M::Gozat), 28.0));
+    // Başlık, üst menüde seçili görünen öğeyle aynı
+    let baslik = if app.sekme == GozatSekme::Canli { M::AnaSayfa } else { M::Gozat };
+    ui.label(tema::k(app.m(baslik), 28.0));
     ui.add_space(10.0);
     let mut secim = None;
     let alt = ui
@@ -69,7 +71,7 @@ fn baslik_ve_sekmeler(app: &mut Uygulama, ui: &mut egui::Ui) {
     }
 }
 
-/// Kategori sayfasının başlığı (Kick'teki gibi): kapak, ad, "375,9 B kişi izliyor  4,1 Mn takipçi", etiketler.
+/// Kategori sayfasının başlığı: kapak, ad, "375,9 B kişi izliyor  4,1 Mn takipçi", etiketler.
 /// Takipçi ve etiketler sayfa açılınca Kick'ten gelir (`Komut::KategoriAyrintisi`).
 fn kategori_basligi(app: &mut Uygulama, ui: &mut egui::Ui) {
     let Some(k) = app.kategori_secili.clone() else { return };
@@ -162,7 +164,7 @@ fn filtre_satiri(app: &mut Uygulama, ui: &mut egui::Ui, siralama: bool) {
     }
 }
 
-/// Aramalı, çok seçimli dil listesi (Kick'teki gibi)
+/// Aramalı, çok seçimli dil listesi
 fn dil_menusu(app: &mut Uygulama, ctx: &egui::Context, dugme: egui::Rect) {
     let arayuz = app.ayarlar.dil;
     // Seçililer önce, sonra yaygın diller ve listede görülen diğer diller
@@ -351,7 +353,7 @@ enum KartTiklama {
     Kategori,
 }
 
-/// Resmin sol üstünde "● 374 B" (Kick'teki gibi)
+/// Resmin sol üstünde "● 374 B"
 fn izleyici_rozeti(p: &egui::Painter, sol_ust: egui::Pos2, izleyici: u64) {
     let gal = p.layout_no_wrap(tema::kisa_sayi(izleyici), egui::FontId::new(13.0, tema::kalin()), egui::Color32::WHITE);
     let r = egui::Rect::from_min_size(sol_ust, gal.size() + egui::vec2(24.0, 6.0));
@@ -508,7 +510,7 @@ fn kart(app: &mut Uygulama, ui: &mut egui::Ui, y: &Yayin, g: f32) -> KartTiklama
 
 // ------------------------------------------------------------ Takip Edilenler
 
-/// Takip Edilenler sayfası (Kick'teki gibi): takip edilen kanallardan yalnızca şu an canlı olanlar, Gözat'la aynı
+/// Takip Edilenler sayfası: takip edilen kanallardan yalnızca şu an canlı olanlar, Gözat'la aynı
 /// kart ızgarasında (önizleme dahil), izleyiciye göre. Veri sol paneldeki takip listesiyle aynı (`favori_canli`).
 pub fn takip_goster(app: &mut Uygulama, ui: &mut egui::Ui) {
     egui::CentralPanel::default().frame(egui::Frame::new().fill(ARKA_PLAN()).inner_margin(egui::Margin { left: 28, right: 20, top: 20, bottom: 0 })).show(
@@ -629,7 +631,7 @@ fn bilgi_karti(ui: &mut egui::Ui, icerik: impl FnOnce(&mut egui::Ui)) {
 
 // ------------------------------------------------------------ Kategoriler
 
-/// Kick'teki gibi: dil filtresi YOK (Kick'in sayıları tüm dillerin toplamı; dil filtresi kategori sayfasında).
+/// Dil filtresi YOK (Kick'in sayıları tüm dillerin toplamı; dil filtresi kategori sayfasında).
 /// Liste Kick'in kendi sırası; aşağı kaydırdıkça sonraki sayfa gelir. Arama Kick'e sorulur (yazmayı bitirince).
 fn kategoriler(app: &mut Uygulama, ui: &mut egui::Ui) {
     let c = ui.add(egui::TextEdit::singleline(&mut app.kat_arama).hint_text(localization::m(M::KategoriAra)).desired_width(280.0));

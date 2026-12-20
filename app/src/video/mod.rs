@@ -8,6 +8,8 @@ use std::sync::{mpsc, Arc, Mutex};
 
 pub mod kalite;
 #[cfg_attr(not(feature = "video"), allow(dead_code))]
+pub mod ortam;
+#[cfg_attr(not(feature = "video"), allow(dead_code))]
 pub mod vekil;
 
 /// Canlı gecikme modu
@@ -254,6 +256,10 @@ mod gst_oynatici {
         gpu: bool,
         genislik: u32,
         pub kare: Arc<Mutex<Option<egui::ColorImage>>>,
+        /// Sinematik ışıklandırma: hazır ışık dokusu (arayüz alınca boşalır)
+        pub isik: Arc<Mutex<Option<egui::ColorImage>>>,
+        /// Işık hesaplansın mı (kapalıyken hiç iş yapılmaz)
+        isik_gerekli: Arc<AtomicBool>,
         pub olaylar: mpsc::Receiver<VideoOlayi>,
         /// Çözülüp görüntü hattının sonuna ulaşan kare sayısı (pencere gizliyken işlenmeyenler dahil)
         kare_sayaci: Arc<AtomicU64>,
@@ -371,6 +377,7 @@ mod gst_oynatici {
         kare: Arc<Mutex<Option<egui::ColorImage>>>,
         sayac: Arc<AtomicU64>,
         gorunur: Arc<AtomicBool>,
+        (isik, isik_gerekli): (Arc<Mutex<Option<egui::ColorImage>>>, Arc<AtomicBool>),
     ) -> Result<(gst::Element, bool), String> {
         let w = genislik.max(160);
         let gpu_tanimi = format!(
@@ -396,6 +403,7 @@ mod gst_oynatici {
 
         let kare2 = kare;
         let ctx2 = ctx.clone();
+        let mut ortam = super::ortam::Isik::default();
         hedef.set_callbacks(
             gst_app::AppSinkCallbacks::builder()
                 .new_sample(move |s| {
@@ -435,6 +443,12 @@ mod gst_oynatici {
                         egui::ColorImage::new([w, h], pikseller)
                     };
                     crate::app::test_kancasi::uretilen_kare();
+                    // Sinematik ışık burada, GStreamer iş parçacığında hesaplanır (arayüz yalnızca küçük dokuyu yükler)
+                    if isik_gerekli.load(Ordering::Relaxed) {
+                        if let (Some(i), Ok(mut hedef)) = (ortam.guncelle(&img), isik.lock()) {
+                            *hedef = Some(i);
+                        }
+                    }
                     if let Ok(mut k) = kare2.lock() {
                         *k = Some(img);
                     }
@@ -507,6 +521,8 @@ mod gst_oynatici {
             let kare: Arc<Mutex<Option<egui::ColorImage>>> = Arc::new(Mutex::new(None));
             let kare_sayaci = Arc::new(AtomicU64::new(0));
             let goruntu_gerekli = Arc::new(AtomicBool::new(true));
+            let isik: Arc<Mutex<Option<egui::ColorImage>>> = Arc::new(Mutex::new(None));
+            let isik_gerekli = Arc::new(AtomicBool::new(false));
             let olcek = if yalniz_ses {
                 // video/text bayrakları kaldırılır: görüntü akışı seçilmez, çözülmez
                 playbin.set_property_from_str("flags", "audio+soft-volume");
@@ -516,7 +532,8 @@ mod gst_oynatici {
                 // videonun üstüne kendi yazı tipiyle çiziyor ve eksik glifler "06 29" gibi kutucuklar olarak
                 // görünüyordu. Metin izi seçilmez, çözülmez, çizilmez (biraz da işlemci tasarrufu).
                 playbin.set_property_from_str("flags", "video+audio+soft-volume");
-                Some(goruntu_hatti(&ctx, &playbin, genislik, kare.clone(), kare_sayaci.clone(), goruntu_gerekli.clone())?)
+                let isik = (isik.clone(), isik_gerekli.clone());
+                Some(goruntu_hatti(&ctx, &playbin, genislik, kare.clone(), kare_sayaci.clone(), goruntu_gerekli.clone(), isik)?)
             };
             let (olcek, gpu) = match olcek {
                 Some((o, g)) => (Some(o), g),
@@ -688,6 +705,8 @@ mod gst_oynatici {
                 gpu,
                 genislik,
                 kare,
+                isik,
+                isik_gerekli,
                 olaylar,
                 kare_sayaci,
                 goruntu_gerekli,
@@ -712,6 +731,11 @@ mod gst_oynatici {
         /// Pencere görünür mü: değilse kareler dönüştürülüp arayüze gönderilmez (ses ve çözme sürer)
         pub fn goruntu_gerekli(&self, gerekli: bool) {
             self.goruntu_gerekli.store(gerekli, Ordering::Relaxed);
+        }
+
+        /// Sinematik ışık hesaplansın mı (kapalıyken kare başına hiç ek iş yok)
+        pub fn isik_gerekli(&self, gerekli: bool) {
+            self.isik_gerekli.store(gerekli, Ordering::Relaxed);
         }
 
         /// Şimdiye kadar gelen kare sayısı: değiştiyse görüntü akıyor (pencere gizliyken de artar)
@@ -897,6 +921,7 @@ mod gst_oynatici {
     }
     pub struct Oynatici {
         pub kare: Arc<Mutex<Option<egui::ColorImage>>>,
+        pub isik: Arc<Mutex<Option<egui::ColorImage>>>,
         pub olaylar: mpsc::Receiver<VideoOlayi>,
     }
     impl Oynatici {
@@ -913,6 +938,7 @@ mod gst_oynatici {
         }
         pub fn ses_ayarla(&self, _: f64, _: bool) {}
         pub fn goruntu_gerekli(&self, _: bool) {}
+        pub fn isik_gerekli(&self, _: bool) {}
         pub fn kare_sayisi(&self) -> u64 {
             0
         }

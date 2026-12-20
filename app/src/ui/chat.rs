@@ -54,6 +54,7 @@ fn resim_rozeti(ui: &mut egui::Ui, a: &Uygulama, url: &str, ipucu: &str) -> bool
 pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
     let cerceve = egui::Frame::new().fill(PANEL()).inner_margin(egui::Margin::symmetric(0, 0)).stroke(egui::Stroke::new(1.0, CIZGI()));
     egui::Panel::right("sohbet").resizable(true).default_size(340.0).size_range(280.0..=520.0).frame(cerceve).show(ui, |ui| {
+        app.isik_yeri_ayir(ui);
         // Başlık: solda daraltma düğmesi (sohbeti gizler) ve "Sohbet"; bağlantı durumu yalnızca bağlı değilken
         // görünür (bağlıyken yazı yok); sağda sohbet kuralları düğmesi
         egui::Panel::top("sohbet_baslik")
@@ -88,12 +89,7 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
         // düğmesi. Uzun mesaj en çok 4 satıra kadar büyür; Enter gönderir (Kick sohbeti tek satırlıdır,
         // satır sonları boşluğa çevrilir). Giriş yokken kutu kilitli, altında tek satır açıklama + giriş.
         egui::Panel::bottom("mesaj_alani")
-            .frame(
-                egui::Frame::new()
-                    .fill(PANEL())
-                    .inner_margin(egui::Margin { left: 12, right: 12, top: 10, bottom: 12 })
-                    .stroke(egui::Stroke::new(1.0, CIZGI())),
-            )
+            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 12, top: 10, bottom: 12 }).stroke(egui::Stroke::new(1.0, CIZGI())))
             .show(ui, |ui| {
                 mesaj_alani(app, ui);
             });

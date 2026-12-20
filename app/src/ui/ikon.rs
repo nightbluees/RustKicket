@@ -20,18 +20,16 @@ pub enum Ikon {
     /// Kalp (Kick'te takip et) / dolu kalp (takip ediliyor)
     Kalp,
     KalpDolu,
-    Ara,
     Kapat,
     SolOk,
     Sohbet,
-    Pusula,
-    /// İzleyiciler (iki kişi)
-    Izleyici,
+    /// Sinematik ışıklandırma: ışık yayan ekran
+    Ortam,
     /// Onaylı rozet (dolu daire içinde tik)
     Onay,
     /// Bağlantı (dış sayfa)
     Baglanti,
-    /// Yatay üç çizgi (yan paneli aç/kapat, Kick'teki gibi)
+    /// Yatay üç çizgi (yan paneli aç/kapat)
     Menu,
     /// Gönder (kâğıt uçak)
     Gonder,
@@ -198,10 +196,6 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
                 painter.add(Shape::closed_line(pts, st));
             }
         }
-        Ikon::Ara => {
-            painter.circle_stroke(p(r, 0.43, 0.43), r.width() * 0.26, st);
-            painter.line_segment([p(r, 0.62, 0.62), p(r, 0.86, 0.86)], st);
-        }
         Ikon::Kapat => {
             painter.line_segment([p(r, 0.24, 0.24), p(r, 0.76, 0.76)], st);
             painter.line_segment([p(r, 0.76, 0.24), p(r, 0.24, 0.76)], st);
@@ -212,17 +206,6 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
         Ikon::Sohbet => {
             painter.rect_stroke(Rect::from_min_max(p(r, 0.12, 0.18), p(r, 0.88, 0.7)), 3.0, st, egui::StrokeKind::Middle);
             painter.add(Shape::line(vec![p(r, 0.3, 0.7), p(r, 0.26, 0.86), p(r, 0.46, 0.7)], st));
-        }
-        Ikon::Izleyici => {
-            // Arkada küçük, önde büyük kişi
-            painter.circle_filled(p(r, 0.68, 0.32), r.width() * 0.12, renk.gamma_multiply(0.8));
-            painter.add(Shape::convex_polygon(
-                vec![p(r, 0.52, 0.8), p(r, 0.56, 0.55), p(r, 0.8, 0.55), p(r, 0.9, 0.8)],
-                renk.gamma_multiply(0.8),
-                Stroke::NONE,
-            ));
-            painter.circle_filled(p(r, 0.38, 0.34), r.width() * 0.15, renk);
-            painter.add(Shape::convex_polygon(vec![p(r, 0.1, 0.86), p(r, 0.16, 0.58), p(r, 0.6, 0.58), p(r, 0.66, 0.86)], renk, Stroke::NONE));
         }
         Ikon::Onay => {
             painter.circle_filled(r.center(), r.width() * 0.46, renk);
@@ -336,9 +319,21 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
             yay.push(p(r, 0.7, 0.48));
             painter.add(Shape::line(yay, st));
         }
-        Ikon::Pusula => {
-            painter.circle_stroke(r.center(), r.width() * 0.4, st);
-            painter.add(Shape::convex_polygon(vec![p(r, 0.66, 0.34), p(r, 0.56, 0.56), p(r, 0.34, 0.66), p(r, 0.44, 0.44)], renk, Stroke::NONE));
+        Ikon::Ortam => {
+            // Ortada dolu ekran, çevresinde dışa yayılan ışınlar
+            painter.rect_filled(Rect::from_min_max(p(r, 0.26, 0.34), p(r, 0.74, 0.66)), r.width() * 0.07, renk);
+            for (a, b) in [
+                ((0.5, 0.2), (0.5, 0.08)),
+                ((0.5, 0.8), (0.5, 0.92)),
+                ((0.14, 0.5), (0.03, 0.5)),
+                ((0.86, 0.5), (0.97, 0.5)),
+                ((0.2, 0.25), (0.12, 0.17)),
+                ((0.8, 0.25), (0.88, 0.17)),
+                ((0.2, 0.75), (0.12, 0.83)),
+                ((0.8, 0.75), (0.88, 0.83)),
+            ] {
+                painter.line_segment([p(r, a.0, a.1), p(r, b.0, b.1)], st);
+            }
         }
         Ikon::Yenile => {
             // Saat yönünde ~290°'lik yay (üstte boşluk); yayın sonunda, gidiş yönünü gösteren ok ucu
@@ -384,6 +379,88 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
             painter.line_segment([p(r, 0.14, 0.5), p(r, 0.66, 0.5)], st);
             painter.add(Shape::line(vec![p(r, 0.44, 0.28), p(r, 0.66, 0.5), p(r, 0.44, 0.72)], st));
             painter.line_segment([p(r, 0.84, 0.22), p(r, 0.84, 0.78)], st);
+        }
+    }
+}
+
+/// Üst menünün simgeleri. RustKicket'in kendi takımı: uygulamanın öteki simgeleriyle aynı ağırlıkta yuvarlak uçlu
+/// çizgi, her simgede tek bir vurgu renkli parça.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum MenuIkonu {
+    Ev,
+    Kalp,
+    Gozat,
+    Ara,
+}
+
+/// Uçları yuvarlak çizgi (egui çizgileri düz keser)
+fn yuvarlak_cizgi(painter: &egui::Painter, pts: Vec<Pos2>, st: Stroke) {
+    for uc in [pts.first(), pts.last()].into_iter().flatten() {
+        painter.circle_filled(*uc, st.width / 2.0, st.color);
+    }
+    painter.add(Shape::line(pts, st));
+}
+
+/// Çokgenin köşeleri yuvarlatılmış çevresi
+fn yuvarlak_cevre(koseler: &[Pos2], yaricap: f32) -> Vec<Pos2> {
+    let n = koseler.len();
+    let mut pts = Vec::with_capacity(n * 9);
+    for i in 0..n {
+        let (once, k, sonra) = (koseler[(i + n - 1) % n], koseler[i], koseler[(i + 1) % n]);
+        let uzak = |q: Pos2| yaricap.min((q - k).length() * 0.45);
+        let a = k + (once - k).normalized() * uzak(once);
+        let b = k + (sonra - k).normalized() * uzak(sonra);
+        pts.extend((0..=8).map(|j| {
+            let t = j as f32 / 8.0;
+            a.lerp(k, t).lerp(k.lerp(b, t), t)
+        }));
+    }
+    pts
+}
+
+/// Üst menü simgesi (20×20 ızgara). `vurgu`: simgenin tek renkli parçası.
+pub fn menu_ikonu(painter: &egui::Painter, r: Rect, ikon: MenuIkonu, renk: Color32, vurgu: Color32) {
+    let b = r.width() / 20.0;
+    let q = |x: f32, y: f32| pos2(r.left() + x * b, r.top() + y * b);
+    let st = Stroke::new(1.7 * b, renk);
+    match ikon {
+        MenuIkonu::Ev => {
+            // Ev çizgisi; içinde kapı yerine yatay ışık çizgisi
+            let cevre = yuvarlak_cevre(&[q(10.0, 1.9), q(17.6, 8.0), q(17.6, 17.7), q(2.4, 17.7), q(2.4, 8.0)], 2.8 * b);
+            painter.add(Shape::closed_line(cevre, st));
+            yuvarlak_cizgi(painter, vec![q(7.2, 13.4), q(12.8, 13.4)], Stroke::new(2.0 * b, vurgu));
+        }
+        MenuIkonu::Kalp => {
+            // Kalp çizgisi; sağ üstünde canlı noktası (çizgi noktanın çevresinde açılır)
+            let nokta = q(15.9, 4.7);
+            let egri = |a: (f32, f32), b: (f32, f32), c: (f32, f32), d: (f32, f32)| {
+                (0..=24).map(move |i| {
+                    let t = i as f32 / 24.0;
+                    let u = 1.0 - t;
+                    let k = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
+                    q(k[0] * a.0 + k[1] * b.0 + k[2] * c.0 + k[3] * d.0, k[0] * a.1 + k[1] * b.1 + k[2] * c.1 + k[3] * d.1)
+                })
+            };
+            let sol: Vec<Pos2> = egri((10.0, 17.8), (6.2, 15.2), (1.9, 11.8), (1.9, 7.6))
+                .chain(egri((1.9, 7.6), (1.9, 4.9), (3.8, 3.1), (6.2, 3.1)))
+                .chain(egri((6.2, 3.1), (7.9, 3.1), (9.2, 4.0), (10.0, 5.4)))
+                .collect();
+            let uzakta = |n: &Pos2| (*n - nokta).length() > 4.5 * b;
+            let sag: Vec<Pos2> = egri((10.0, 17.8), (13.8, 15.2), (18.1, 11.8), (18.1, 7.6)).filter(uzakta).collect();
+            yuvarlak_cizgi(painter, sol, st);
+            yuvarlak_cizgi(painter, sag, st);
+            painter.circle_filled(nokta, 2.5 * b, vurgu);
+        }
+        MenuIkonu::Gozat => {
+            // Kategori karoları; biri dolu
+            for (x, y) in [(2.0, 2.0), (11.2, 2.0), (2.0, 11.2)] {
+                painter.rect_stroke(Rect::from_min_max(q(x, y), q(x + 6.8, y + 6.8)), 2.0 * b, st, egui::StrokeKind::Inside);
+            }
+            painter.rect_filled(Rect::from_min_max(q(11.2, 11.2), q(18.0, 18.0)), 2.0 * b, vurgu);
+        }
+        MenuIkonu::Ara => {
+            painter.circle_stroke(q(8.6, 8.6), 5.9 * b, st);
+            yuvarlak_cizgi(painter, vec![q(13.9, 13.9), q(17.2, 17.2)], Stroke::new(2.2 * b, vurgu));
         }
     }
 }

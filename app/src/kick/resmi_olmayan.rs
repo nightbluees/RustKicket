@@ -198,6 +198,11 @@ impl KanalV2 {
     }
 }
 
+/// Kick takipçi sayısını kanal yanıtında metin ("270089"), kategori yanıtında sayı olarak veriyor (20 Ara): ikisi de okunur
+pub fn sayi_ya_da_metin(v: &Value) -> Option<u64> {
+    v.as_u64().or_else(|| v.as_str()?.trim().parse().ok())
+}
+
 pub fn ayristir(slug: &str, v: &Value) -> KanalV2 {
     let ls = v.get("livestream").filter(|l| !l.is_null());
     KanalV2 {
@@ -213,7 +218,7 @@ pub fn ayristir(slug: &str, v: &Value) -> KanalV2 {
         baslangic: ls.and_then(|l| l.get("start_time").or(l.get("created_at"))).and_then(|x| x.as_str()).and_then(crate::zaman::iso_unix),
         kategori: ls.and_then(|l| l.pointer("/categories/0/name")).and_then(|x| x.as_str()).unwrap_or_default().to_string(),
         ad: v.pointer("/user/username").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
-        takipci: v.get("followers_count").or(v.get("followersCount")).and_then(|x| x.as_u64()),
+        takipci: v.get("followers_count").or(v.get("followersCount")).and_then(sayi_ya_da_metin),
         // "verified" Kick'te ya true/false ya da bir nesne (onaylıysa null değil)
         onayli: v.get("verified").is_some_and(|x| x.as_bool().unwrap_or(!x.is_null())),
         biyografi: crate::localization::rtl::duzelt(v.pointer("/user/bio").and_then(|x| x.as_str()).unwrap_or_default().trim().to_string()),
@@ -314,6 +319,9 @@ mod testler {
         assert_eq!(sosyal_adres("discord", "invite/r7UvkPt"), "https://discord.gg/r7UvkPt");
         assert_eq!(sosyal_adres("twitter", "@burhimum"), "https://x.com/burhimum");
         assert!(!ayristir("x", &json!({"verified": null})).onayli);
+        // Takipçi sayısı metin olarak da gelir
+        assert_eq!(ayristir("x", &json!({"followers_count": "270089"})).takipci, Some(270089));
+        assert_eq!(ayristir("x", &json!({"followers_count": ""})).takipci, None);
         // Abone rozetleri (kick.com yanıtının biçimi, 14 Ara): aya göre sıralanır, süreye göre seçilir
         let r = |id: u32| format!("https://files.kick.com/channel_subscriber_badges/{id}/conversion/original-fullsize.png");
         let k4 = ayristir(

@@ -277,7 +277,7 @@ fn kick_kategorisi(k: &Value) -> Option<KategoriOzet> {
         izleyici: k.get("viewers").and_then(|x| x.as_u64()).unwrap_or(0),
         yayin_sayisi: 0,
         etiketler,
-        takipci: k.get("followers_count").and_then(|x| x.as_u64()),
+        takipci: k.get("followers_count").and_then(crate::kick::resmi_olmayan::sayi_ya_da_metin),
     })
 }
 

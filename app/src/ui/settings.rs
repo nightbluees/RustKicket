@@ -91,6 +91,33 @@ fn secim_sirasi(ui: &mut egui::Ui, secenekler: &[(&str, bool)]) -> Option<usize>
     tiklanan
 }
 
+/// Aç/kapat ayarı: solda açıklama, sağda anahtar; kartın tamamı tıklanır (fare, Boşluk/Enter). `ad`: ekran okuyucu için.
+fn anahtar_karti(ui: &mut egui::Ui, ad: &str, metin: &str, acik: &mut bool) {
+    const ANAHTAR: f32 = 34.0 + 14.0;
+    let ic = f32::from(KART_IC);
+    let w = ui.available_width();
+    let galley = ui.painter().layout(metin.to_owned(), egui::FontId::proportional(12.5), ikincil_renk(), w - 2.0 * ic - ANAHTAR);
+    let (r, c) = ui.allocate_exact_size(egui::vec2(w, galley.size().y + 2.0 * ic), egui::Sense::click());
+    if c.clicked() {
+        *acik = !*acik;
+    }
+    let durum = *acik;
+    c.widget_info(|| egui::WidgetInfo::selected(egui::Role::Switch, true, durum, ad));
+    let kenar = if c.has_focus() {
+        egui::Stroke::new(2.0, VURGU())
+    } else if c.hovered() {
+        egui::Stroke::new(1.0, SOLUK())
+    } else {
+        egui::Stroke::new(1.0, CIZGI())
+    };
+    ui.painter().rect(r, f32::from(KART_R), YUZEY(), kenar, egui::StrokeKind::Inside);
+    ui.painter().galley(egui::pos2(r.left() + ic, r.center().y - galley.size().y / 2.0), galley, ikincil_renk());
+    crate::ui::tema::anahtar_ciz(ui, &c, egui::pos2(r.right() - ic - 17.0, r.center().y), durum, SOLUK().gamma_multiply(0.55));
+    if c.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+}
+
 /// Ayarlar kategorileri
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum AyarSekmesi {
@@ -717,6 +744,11 @@ pub fn goster(app: &mut Uygulama, ctx: &egui::Context) {
                                             });
                                         }
                                     });
+                                    // Sinematik ışıklandırma (oynatıcının çark menüsündeki anahtarla aynı ayar)
+                                    bolum(ui, Ikon::Ortam, app.m(M::OrtamModu));
+                                    let mut ortam = app.ayarlar.ortam_modu;
+                                    anahtar_karti(ui, app.m(M::OrtamModu), app.m(M::OrtamModuAciklama), &mut ortam);
+                                    app.ortam_modu_ayarla(ortam);
                                     // Arayüz boyutu: standart (%100 = eski %140) etrafında %70–%130
                                     bolum(ui, Ikon::Buyut, app.m(M::ArayuzOlcegi));
                                     olcek_karti(ui, app);

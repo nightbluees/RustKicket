@@ -106,7 +106,9 @@ macro_rules! metinler {
 metinler! {
     UygulamaAdi => ("RustKicket", "RustKicket"),
     AramaIpucu => ("Tam kanal adı (ör. xqc)", "Exact channel name (e.g. xqc)"),
-    Kesfet => ("Gözat", "Browse"),
+    AnaSayfa => ("Ana Sayfa", "Home"),
+    OrtamModu => ("Sinematik ışıklandırma", "Cinematic lighting"),
+    OrtamModuAciklama => ("Oynayan yayının renkleri videodan sayfaya yumuşak bir ışık olarak yayılır. Tam ekranda ve ses modunda görünmez.", "The colors of the stream spread from the video across the page as a soft glow. Not shown in full screen or audio mode."),
     Onerilen => ("Önerilen Kanallar", "Recommended Channels"),
     Tiyatro => ("Tiyatro modu (T)", "Theater mode (T)"),
     Oynat => ("Oynat (Boşluk)", "Play (Space)"),
@@ -363,7 +365,6 @@ metinler! {
     SonIzlenenler => ("Son İzlenenler", "Recently Watched"),
     KisiIzliyor => ("kişi izliyor", "watching"),
     Hakkinda => ("Hakkında", "About"),
-    Takipciler => ("Takipçiler", "Followers"),
     TakipYukleniyor => ("Canlı durumlar yükleniyor…", "Loading live status…"),
     Bin => ("B", "K"),
     Milyon => ("Mn", "M"),

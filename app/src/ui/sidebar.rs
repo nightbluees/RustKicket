@@ -133,17 +133,7 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
 
     let mut ac: Option<SeciliKanal> = None;
     egui::Panel::left("sol").resizable(false).exact_size(genislik).frame(cerceve).show(ui, |ui| {
-        // Gezinme: Keşfet
-        let kesfette = app.sayfa == Sayfa::Kesfet;
-        if gezinme(ui, crate::ui::ikon::Ikon::Pusula, app.m(M::Kesfet), kesfette, dar) {
-            app.sayfaya_git(Sayfa::Kesfet);
-        }
-        // Takip Edilenler: takip edilen kanallardan yalnızca canlı olanlar (sağda canlı sayısı)
-        let takipte = app.sayfa == Sayfa::Takip;
-        if gezinme(ui, crate::ui::ikon::Ikon::Kalp, app.m(M::TakipEdilenler), takipte, dar) {
-            app.sayfaya_git(Sayfa::Takip);
-        }
-        ui.add_space(6.0);
+        app.isik_yeri_ayir(ui);
         tema::kaydirma(ui, egui::ScrollArea::vertical().auto_shrink([false, false]), |ui| {
             // --- Takip edilen kanallar
             // Girişsiz: bu bölüm YALNIZCA yerel favorileri gösterir. Kick hesabıyla girişte Kick'teki takipler burada,
@@ -152,10 +142,12 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                 if let Some(k) = yerel_bolumu(app, ui, &yerel, yerel_toplam, app.m(M::Favoriler), dar, true) {
                     ac = Some(k);
                 }
-                ui.add_space(12.0);
-            } else {
-                bolum_basligi(ui, app.m(M::Favoriler), dar);
                 if !dar {
+                    ui.add_space(12.0);
+                }
+            } else {
+                if !dar {
+                    bolum_basligi(ui, app.m(M::Favoriler));
                     // Durum: yükleniyor / hata / boş
                     if app.takip_yukleniyor && !favoriler.is_empty() && app.favori_canli.is_empty() {
                         ui.horizontal(|ui| {
@@ -200,13 +192,20 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                         app.takip_hepsi = !app.takip_hepsi;
                     }
                 }
-                ui.add_space(12.0);
+                if !dar {
+                    ui.add_space(12.0);
+                }
                 // --- Yerel favoriler (girişliyken ayrı bölüm; boşsa gösterilmez)
                 if yerel_toplam > 0 {
+                    if dar && !favoriler.is_empty() {
+                        ayrac(ui);
+                    }
                     if let Some(k) = yerel_bolumu(app, ui, &yerel, yerel_toplam, app.m(M::YerelFavoriler), dar, false) {
                         ac = Some(k);
                     }
-                    ui.add_space(12.0);
+                    if !dar {
+                        ui.add_space(12.0);
+                    }
                 }
             }
             // --- Son izlenenler (takip listesinde olmayanlar); başlığın sağında "Temizle"
@@ -253,7 +252,10 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
             if !onerilen.is_empty() || app.ayarlar.onerilen_gizli {
                 let acik = !app.ayarlar.onerilen_gizli;
                 if dar {
-                    bolum_basligi(ui, app.m(M::Onerilen), dar);
+                    // Dar görünümde başlık yok; çizgi yalnızca üstte kanal varsa
+                    if !yerel.is_empty() || (app.kick_listesi_var() && !favoriler.is_empty()) {
+                        ayrac(ui);
+                    }
                 } else {
                     let eylem = if acik { app.m(M::Gizle) } else { app.m(M::Goster) };
                     if baslik_ve_eylem(ui, app.m(M::Onerilen), eylem, Some(acik)) {
@@ -282,9 +284,7 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
 /// Kanallar" başlığıyla gösterilir; boşsa giriş bağlantısı da çıkar). Tıklanan kanalı döndürür.
 fn yerel_bolumu(app: &mut Uygulama, ui: &mut egui::Ui, satirlar: &[Satir], toplam: usize, baslik: &str, dar: bool, misafir: bool) -> Option<SeciliKanal> {
     let mut ac = None;
-    if dar {
-        bolum_basligi(ui, baslik, dar);
-    } else {
+    if !dar {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.label(tema::k(baslik, 15.5));
@@ -400,41 +400,16 @@ fn baslik_ve_eylem(ui: &mut egui::Ui, baslik: &str, eylem: &str, acik: Option<bo
 /// Takip listesinde en başta gösterilen kanal sayısı ("Daha Fazla Göster" ile tümü)
 const TAKIP_ILK: usize = 5;
 
-fn bolum_basligi(ui: &mut egui::Ui, baslik: &str, dar: bool) {
-    if dar {
-        ui.add_space(4.0);
-        ui.separator();
-    } else {
-        ui.add_space(6.0);
-        ui.label(tema::k(baslik, 15.5));
-        ui.add_space(4.0);
-    }
+fn bolum_basligi(ui: &mut egui::Ui, baslik: &str) {
+    ui.add_space(6.0);
+    ui.label(tema::k(baslik, 15.5));
+    ui.add_space(4.0);
 }
 
-/// Sol menü gezinme düğmesi (seçiliyken yeşil vurgu)
-fn gezinme(ui: &mut egui::Ui, ikon: crate::ui::ikon::Ikon, ad: &str, secili: bool, dar: bool) -> bool {
-    let (rect, cevap) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 42.0), egui::Sense::click());
-    if !ui.is_rect_visible(rect) {
-        return false;
-    }
-    let p = ui.painter();
-    if secili {
-        p.rect_filled(rect, 8.0, YUZEY_UST());
-        p.rect_filled(egui::Rect::from_min_size(egui::pos2(rect.left(), rect.top() + 10.0), egui::vec2(3.0, rect.height() - 20.0)), 2.0, tema::VURGU());
-    } else if cevap.hovered() {
-        p.rect_filled(rect, 8.0, YUZEY_UST());
-    }
-    if cevap.hovered() {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-    }
-    let renk = if secili { tema::VURGU() } else { tema::METIN() };
-    let ikon_merkez = if dar { rect.center() } else { egui::pos2(rect.left() + 22.0, rect.center().y) };
-    crate::ui::ikon::ciz(p, egui::Rect::from_center_size(ikon_merkez, egui::vec2(20.0, 20.0)), ikon, renk);
-    if !dar {
-        p.text(egui::pos2(rect.left() + 46.0, rect.center().y), egui::Align2::LEFT_CENTER, ad, egui::FontId::new(14.5, tema::yari()), renk);
-    }
-    let cevap = if dar { cevap.on_hover_text(ad) } else { cevap };
-    cevap.clicked()
+/// Dar görünümde bölümler arası çizgi (başlıkların yerine)
+fn ayrac(ui: &mut egui::Ui) {
+    ui.add_space(8.0);
+    ui.separator();
 }
 
 fn satir(app: &mut Uygulama, ui: &mut egui::Ui, s: &Satir, dar: bool) -> egui::Response {

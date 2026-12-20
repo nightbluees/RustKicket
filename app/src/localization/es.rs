@@ -7,7 +7,9 @@ pub fn ceviri(m: M) -> &'static str {
     match m {
         M::UygulamaAdi => "RustKicket",
         M::AramaIpucu => "Nombre exacto del canal (p. ej. xqc)",
-        M::Kesfet => "Explorar",
+        M::AnaSayfa => "Inicio",
+        M::OrtamModu => "Iluminación cinematográfica",
+        M::OrtamModuAciklama => "Los colores de la emisión se extienden desde el vídeo por la página como una luz suave. No se muestra en pantalla completa ni en modo audio.",
         M::Onerilen => "Canales recomendados",
         M::Tiyatro => "Modo cine (T)",
         M::Oynat => "Reproducir (Espacio)",
@@ -178,7 +180,6 @@ pub fn ceviri(m: M) -> &'static str {
         M::SonIzlenenler => "Vistos recientemente",
         M::KisiIzliyor => "viendo",
         M::Hakkinda => "Acerca de",
-        M::Takipciler => "Seguidores",
         M::TakipYukleniyor => "Cargando estado en directo…",
         M::Bin => "mil",
         M::Milyon => "M",

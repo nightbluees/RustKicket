@@ -32,6 +32,9 @@ pub struct Ayarlar {
     /// gecikme 6 sn açılış verdi.) Eski kayıttaki `dusuk_gecikme: true` okunmasın diye ad değişti.
     #[serde(rename = "dusuk_gecikme_v2")]
     pub dusuk_gecikme: bool,
+    /// Sinematik ışıklandırma: videonun arkasında görüntünün renklerinde yumuşak ışık. İlk açılışta açık; eski ayar dosyalarında
+    /// bu alan olmadığı için onlarda da açık gelir.
+    pub ortam_modu: bool,
     /// Kullanıcının kendi Kick geliştirici uygulamasının Client ID'si (gizli değildir)
     pub client_id: String,
     pub tema: crate::ui::tema::TemaTuru,
@@ -76,6 +79,7 @@ impl Default for Ayarlar {
             kalite: String::new(),
             ses_modu: false,
             dusuk_gecikme: true,
+            ortam_modu: true,
             client_id: String::new(),
             tema: crate::ui::tema::TemaTuru::Amoled,
             arayuz_boyutu: 1.0,
@@ -293,6 +297,21 @@ mod testler {
         let a = Ayarlar { ses: 0.3, sohbet_paneli_acik: false, client_id: "abc".into(), ..Default::default() };
         a.kaydet(&yol).unwrap();
         assert_eq!(Ayarlar::yukle(&yol), a);
+    }
+
+    #[test]
+    fn ortam_modu_varsayilan_acik_secim_korunur() {
+        // İlk açılış ve bu ayarı tanımayan eski dosya: açık
+        let yol = gecici_yol("ortam");
+        assert!(Ayarlar::yukle(&yol).ortam_modu);
+        std::fs::create_dir_all(yol.parent().unwrap()).unwrap();
+        std::fs::write(&yol, r#"{"ses":0.5}"#).unwrap();
+        let mut a = Ayarlar::yukle(&yol);
+        assert!(a.ortam_modu);
+        // Kullanıcı kapatınca sonraki açılışta da kapalı
+        a.ortam_modu = false;
+        a.kaydet(&yol).unwrap();
+        assert!(!Ayarlar::yukle(&yol).ortam_modu);
     }
 
     #[test]

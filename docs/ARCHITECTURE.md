@@ -26,7 +26,8 @@ app/src/
     sohbet.rs, izleyici.rs   canlı sohbet ve izleyici sayısı (Centrifugo)
     uclar.rs             resmî olmayan tüm adresler tek yerde
     kimlik.rs            Windows Kimlik Bilgisi Yöneticisi
-  video/               GStreamer playbin3 → appsink → egui dokusu; vekil.rs yerel HLS liste aracısı
+  video/               GStreamer playbin3 → appsink → egui dokusu; vekil.rs yerel HLS liste aracısı;
+                       ortam.rs Sinematik ışık (kareden küçük bulanık doku)
   ui/                  arayüz parçaları
   localization/        6 dil (eksik çeviri derleme hatasıdır)
 app/tests/gizlilik.rs  telemetri ve izinsiz sunucu denetimi

@@ -7,7 +7,9 @@ pub fn ceviri(m: M) -> &'static str {
     match m {
         M::UygulamaAdi => "RustKicket",
         M::AramaIpucu => "Точное имя канала (напр. xqc)",
-        M::Kesfet => "Обзор",
+        M::AnaSayfa => "Главная",
+        M::OrtamModu => "Кинематографическая подсветка",
+        M::OrtamModuAciklama => "Цвета трансляции мягким светом расходятся от видео по странице. Не показывается в полноэкранном режиме и в режиме аудио.",
         M::Onerilen => "Рекомендуемые каналы",
         M::Tiyatro => "Режим кинотеатра (T)",
         M::Oynat => "Воспроизвести (Пробел)",
@@ -178,7 +180,6 @@ pub fn ceviri(m: M) -> &'static str {
         M::SonIzlenenler => "Недавно просмотренные",
         M::KisiIzliyor => "смотрят",
         M::Hakkinda => "О канале",
-        M::Takipciler => "Подписчики",
         M::TakipYukleniyor => "Загрузка статуса эфира…",
         M::Bin => "тыс.",
         M::Milyon => "млн",

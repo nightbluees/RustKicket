@@ -1,58 +1,35 @@
-//! Üst çubuk: logo, kanal arama, Keşfet ve Ayarlar.
+//! Üst menü: solda logo ve panel düğmesi, ortada Ana Sayfa · Takip Edilenler ·
+//! Gözat · Ara, sağda yenile, ayarlar ve hesap. Dar pencerede ortadaki öğelerin yazıları gizlenir,
+//! simgeleri kalır. "Ara"ya basınca arama kutusu menü öğelerinin yerine açılır.
 
-use crate::app::{Sayfa, Uygulama};
+use crate::app::{GozatSekme, Sayfa, Uygulama};
 use crate::localization::M;
-use crate::ui::ikon::{self, Ikon};
-use crate::ui::tema::{self, CIZGI, PANEL, SOLUK, VURGU, YUZEY};
+use crate::ui::ikon::{self, Ikon, MenuIkonu};
+use crate::ui::tema::{self, ARKA_PLAN, CIZGI, PANEL, SOLUK, VURGU, YUZEY};
 use eframe::egui;
 
 pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
-    let cerceve = egui::Frame::new().fill(PANEL()).inner_margin(egui::Margin::symmetric(12, 0)).stroke(egui::Stroke::new(1.0, CIZGI()));
-    egui::Panel::top("ust_bar").exact_size(56.0).frame(cerceve).show(ui, |ui| {
+    let cerceve = egui::Frame::new().fill(ARKA_PLAN()).inner_margin(egui::Margin { left: 18, right: 14, top: 0, bottom: 0 });
+    egui::Panel::top("ust_bar").exact_size(YUKSEKLIK).frame(cerceve).show(ui, |ui| {
+        app.isik_yeri_ayir(ui);
         let tam = ui.max_rect();
+        let (mut sol_son, mut sag_bas) = (tam.left(), tam.right());
         ui.horizontal_centered(|ui| {
-            let ipucu = if app.ayarlar.sol_panel_acik { app.m(M::PaneliDaralt) } else { app.m(M::PaneliGenislet) };
-            if ikon::dugme(ui, Ikon::Menu, 34.0, ipucu).clicked() {
-                app.ayarlar.sol_panel_acik = !app.ayarlar.sol_panel_acik;
-                app.ayarlari_kaydet_sessiz();
-            }
-            ui.add_space(4.0);
             let logo = ui.add(egui::Label::new(tema::k("Rust", 21.0)).sense(egui::Sense::click()));
             ui.add_space(-ui.spacing().item_spacing.x);
             let logo2 = ui.add(egui::Label::new(tema::k("Kicket", 21.0).color(VURGU())).sense(egui::Sense::click()));
-            if logo.clicked() || logo2.clicked() {
-                app.sayfaya_git(Sayfa::Kesfet);
+            if logo.hovered() || logo2.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
-
-            // Ortalanmış arama kutusu
-            let genislik = (tam.width() * 0.36).clamp(240.0, 480.0);
-            let kutu_rect = egui::Rect::from_center_size(egui::pos2(tam.center().x, tam.center().y), egui::vec2(genislik, 36.0));
-            let mut kutu_ui = ui.new_child(egui::UiBuilder::new().max_rect(kutu_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
-            egui::Frame::new().fill(YUZEY()).corner_radius(10.0).inner_margin(egui::Margin { left: 34, right: 10, top: 0, bottom: 0 }).show(
-                &mut kutu_ui,
-                |ui| {
-                    ui.set_min_size(egui::vec2(genislik - 44.0, 36.0));
-                    let ipucu = app.m(M::AramaIpucu);
-                    let cevap = ui.add(
-                        egui::TextEdit::singleline(&mut app.arama)
-                            .hint_text(egui::RichText::new(ipucu).color(SOLUK()))
-                            .frame(egui::Frame::NONE)
-                            .desired_width(f32::INFINITY)
-                            .align(egui::Align2::LEFT_CENTER),
-                    );
-                    if cevap.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                        app.kanal_ara();
-                    }
-                    if cevap.has_focus() {
-                        ui.painter().rect_stroke(kutu_rect, 10.0, egui::Stroke::new(1.0, VURGU().linear_multiply(0.7)), egui::StrokeKind::Inside);
-                    }
-                },
-            );
-            let ikon_r = egui::Rect::from_center_size(kutu_rect.left_center() + egui::vec2(18.0, 0.0), egui::vec2(16.0, 16.0));
-            if app.araniyor {
-                kutu_ui.put(ikon_r, egui::Spinner::new().size(14.0));
-            } else {
-                ikon::ciz(ui.painter(), ikon_r, Ikon::Ara, SOLUK());
+            if logo.clicked() || logo2.clicked() {
+                app.gozata_git(GozatSekme::Canli);
+            }
+            let ipucu = if app.ayarlar.sol_panel_acik { app.m(M::PaneliDaralt) } else { app.m(M::PaneliGenislet) };
+            let c = ikon::dugme(ui, Ikon::Menu, 34.0, ipucu);
+            sol_son = c.rect.right();
+            if c.clicked() {
+                app.ayarlar.sol_panel_acik = !app.ayarlar.sol_panel_acik;
+                app.ayarlari_kaydet_sessiz();
             }
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -105,9 +82,137 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                         app.yerel_yenile();
                     }
                 }
+                sag_bas = ui.min_rect().left();
             });
         });
+        let alan = egui::Rect::from_min_max(egui::pos2(sol_son + 16.0, tam.top()), egui::pos2(sag_bas - 16.0, tam.bottom()));
+        if app.arama_acik {
+            arama_kutusu(app, ui, tam.center(), alan);
+        } else {
+            menu_ogeleri(app, ui, tam.center(), alan);
+        }
     });
+}
+
+// Ölçüler: 14 pt yazı, 20'lik simge, öğe içi 12, öğeler arası 16 (yalnızca simgeyken 4)
+const YUKSEKLIK: f32 = 64.0;
+const OGE_H: f32 = 44.0;
+const OGE_IC: f32 = 12.0;
+const SIMGE: f32 = 20.0;
+const SIMGE_YAZI: f32 = 7.0;
+const KOSE: f32 = 12.0;
+
+/// Ortalanmış menü: yazılar yalnızca pencerenin ortasında, yandaki düğmelere değmeden sığıyorsa gösterilir
+fn menu_ogeleri(app: &mut Uygulama, ui: &mut egui::Ui, merkez: egui::Pos2, alan: egui::Rect) {
+    let gozatta = app.sayfa == Sayfa::Kesfet;
+    let canli = app.sekme == GozatSekme::Canli && app.kategori_secili.is_none();
+    let ogeler = [
+        (MenuIkonu::Ev, M::AnaSayfa, gozatta && canli),
+        (MenuIkonu::Kalp, M::TakipEdilenler, app.sayfa == Sayfa::Takip),
+        (MenuIkonu::Gozat, M::Gozat, gozatta && !canli),
+        (MenuIkonu::Ara, M::Ara, false),
+    ];
+    let yazi = egui::FontId::new(14.0, tema::yari());
+    let galeriler = ogeler.map(|(_, ad, _)| ui.painter().layout_no_wrap(app.m(ad).to_owned(), yazi.clone(), tema::METIN()));
+    // "Ara" her zaman yalnızca simgedir
+    let yazisi_var = |i: usize, yazili: bool| yazili && ogeler[i].0 != MenuIkonu::Ara;
+    let genislik = |i: usize, yazili: bool| if yazisi_var(i, yazili) { 2.0 * OGE_IC + SIMGE + SIMGE_YAZI + galeriler[i].size().x } else { OGE_H };
+    let toplam = |yazili: bool, ara: f32| (0..ogeler.len()).map(|i| genislik(i, yazili)).sum::<f32>() + ara * (ogeler.len() - 1) as f32;
+    let yari = toplam(true, 16.0) / 2.0;
+    let yazili = merkez.x - yari >= alan.left() && merkez.x + yari <= alan.right();
+    let ara = if yazili { 16.0 } else { 4.0 };
+    let g = toplam(yazili, ara);
+    // Yalnızca simgeler de ortaya sığmıyorsa (çok uzun hesap adı) yandaki düğmelere binmeyecek kadar kaydırılır
+    let mut x = (merkez.x - g / 2.0).min(alan.right() - g).max(alan.left());
+    let mut tiklanan = None;
+    for (i, (simge, ad, secili)) in ogeler.into_iter().enumerate() {
+        let r = egui::Rect::from_min_size(egui::pos2(x, merkez.y - OGE_H / 2.0), egui::vec2(genislik(i, yazili), OGE_H));
+        x = r.right() + ara;
+        let c = ui.interact(r, ui.scope_id().with(("ust_menu", i)), egui::Sense::click());
+        let ad = app.m(ad);
+        c.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, secili, ad));
+        let p = ui.painter();
+        // Seçili değilken kutu çizilmez: Sinematik ışık menünün arkasından kesintisiz geçer
+        if secili || c.hovered() {
+            p.rect_filled(r, KOSE, if secili { tema::YUZEY_UST() } else { YUZEY() });
+        }
+        if c.has_focus() {
+            p.rect_stroke(r, KOSE, egui::Stroke::new(2.0, VURGU()), egui::StrokeKind::Inside);
+        }
+        let simge_x = if yazisi_var(i, yazili) { r.left() + OGE_IC + SIMGE / 2.0 } else { r.center().x };
+        let simge_r = egui::Rect::from_center_size(egui::pos2(simge_x, r.center().y), egui::Vec2::splat(SIMGE));
+        ikon::menu_ikonu(p, simge_r, simge, tema::METIN(), VURGU());
+        if yazisi_var(i, yazili) {
+            let gal = galeriler[i].clone();
+            p.galley(egui::pos2(simge_r.right() + SIMGE_YAZI, r.center().y - gal.size().y / 2.0), gal, tema::METIN());
+        }
+        if c.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        if c.clicked() {
+            tiklanan = Some(simge);
+        }
+        if !yazisi_var(i, yazili) {
+            c.on_hover_text(ad);
+        }
+    }
+    match tiklanan {
+        Some(MenuIkonu::Ev) => app.gozata_git(GozatSekme::Canli),
+        Some(MenuIkonu::Kalp) => app.sayfaya_git(Sayfa::Takip),
+        Some(MenuIkonu::Gozat) => app.gozata_git(GozatSekme::Kategoriler),
+        Some(MenuIkonu::Ara) => {
+            app.arama_acik = true;
+            ui.memory_mut(|m| m.request_focus(arama_id()));
+        }
+        None => {}
+    }
+}
+
+fn arama_id() -> egui::Id {
+    egui::Id::unique("ust_menu_arama")
+}
+
+/// Menü öğelerinin yerinde arama kutusu ve kapatma düğmesi. Esc, çarpı ya da boşken dışarı tıklamak menüye döndürür.
+fn arama_kutusu(app: &mut Uygulama, ui: &mut egui::Ui, merkez: egui::Pos2, alan: egui::Rect) {
+    const KAPAT: f32 = 40.0;
+    let genislik = 520.0_f32.min(alan.width());
+    let x = (merkez.x - genislik / 2.0).min(alan.right() - genislik).max(alan.left());
+    let r = egui::Rect::from_min_size(egui::pos2(x, merkez.y - 20.0), egui::vec2(genislik, 40.0));
+    let kutu = egui::Rect::from_min_max(r.min, egui::pos2(r.right() - KAPAT - 6.0, r.bottom()));
+    ui.painter().rect_filled(kutu, KOSE, YUZEY());
+    let simge = egui::Rect::from_center_size(kutu.left_center() + egui::vec2(22.0, 0.0), egui::Vec2::splat(18.0));
+    if app.araniyor {
+        egui::Spinner::new().size(16.0).paint_at(ui, simge);
+    } else {
+        ikon::menu_ikonu(ui.painter(), simge, MenuIkonu::Ara, SOLUK(), SOLUK());
+    }
+    let yazi_r = egui::Rect::from_min_max(egui::pos2(kutu.left() + 42.0, kutu.top()), egui::pos2(kutu.right() - 12.0, kutu.bottom()));
+    let ipucu = app.m(M::AramaIpucu);
+    let mut yazi_ui = ui.new_child(egui::UiBuilder::new().max_rect(yazi_r).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    let cevap = yazi_ui.add(
+        egui::TextEdit::singleline(&mut app.arama)
+            .id(arama_id())
+            .hint_text(egui::RichText::new(ipucu).color(SOLUK()))
+            .frame(egui::Frame::NONE)
+            .desired_width(f32::INFINITY)
+            .align(egui::Align2::LEFT_CENTER),
+    );
+    let kenar = if cevap.has_focus() { VURGU().linear_multiply(0.7) } else { CIZGI() };
+    ui.painter().rect_stroke(kutu, KOSE, egui::Stroke::new(1.0, kenar), egui::StrokeKind::Inside);
+    let kapat_r = egui::Rect::from_min_size(egui::pos2(r.right() - KAPAT, r.top()), egui::Vec2::splat(KAPAT));
+    let mut kapat_ui = ui.new_child(egui::UiBuilder::new().max_rect(kapat_r));
+    let mut kapat = ikon::dugme(&mut kapat_ui, Ikon::Kapat, KAPAT, app.m(M::Iptal)).clicked();
+    if cevap.lost_focus() {
+        if ui.input(|i| i.key_pressed(egui::Key::Enter)) && !app.arama.trim().is_empty() {
+            app.kanal_ara();
+        } else if app.arama.trim().is_empty() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            kapat = true;
+        }
+    }
+    if kapat {
+        app.arama.clear();
+        app.arama_acik = false;
+    }
 }
 
 const CIKIS_RENGI: egui::Color32 = egui::Color32::from_rgb(240, 90, 90);

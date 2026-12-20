@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Sayfa {
     Kesfet,
-    /// Takip edilen kanallardan şu an canlı olanlar (Kick'teki "Takip Edilenler" sayfası gibi)
+    /// Takip edilen kanallardan şu an canlı olanlar ("Takip Edilenler" sayfası)
     Takip,
     Izle,
 }
@@ -33,7 +33,7 @@ impl Sayfa {
     }
 }
 
-/// Gözat sekmeleri (Kick'teki gibi; klipler bilinçli olarak yok)
+/// Gözat sekmeleri (klipler bilinçli olarak yok)
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum GozatSekme {
     Canli,
@@ -175,6 +175,8 @@ pub struct Uygulama {
     pub secili: Option<SeciliKanal>,
     pub arama: String,
     pub araniyor: bool,
+    /// Üst menüde arama kutusu açık (menü öğelerinin yerinde)
+    pub arama_acik: bool,
     pub mesaj: String,
     pub ayarlar_acik: bool,
     pub secret_girdisi: String,
@@ -196,6 +198,10 @@ pub struct Uygulama {
     pub v2: Option<std::sync::Arc<KanalV2>>,
     pub video: Option<Oynatici>,
     pub video_doku: Option<egui::TextureHandle>,
+    /// Sinematik ışığın küçük dokusu (`video::ortam`); görüntü yokken None
+    pub isik_doku: Option<egui::TextureHandle>,
+    /// Işığın bu karede çizileceği yerler: her panelin zemini ile içeriği arasında ayrılır
+    pub isik_yerleri: Vec<(egui::Painter, egui::layers::ShapeIdx)>,
     /// Gözat kartı önizlemesi (ana oynatıcıdan ayrı, en çok bir hat; `onizleme.rs`)
     pub onizleme: crate::onizleme::Onizleme,
     /// Kanal açma isteği anı: ilk video karesine kadar geçen süre günlüğe yazılır (açılış hızı ölçümü)
@@ -383,6 +389,7 @@ impl Uygulama {
             secili: None,
             arama: String::new(),
             araniyor: false,
+            arama_acik: false,
             mesaj: String::new(),
             ayarlar_acik: std::env::var_os("RUSTKICKET_TEST_AYAR").is_some(),
             secret_girdisi: String::new(),
@@ -398,6 +405,8 @@ impl Uygulama {
             v2: None,
             video: None,
             video_doku: None,
+            isik_doku: None,
+            isik_yerleri: Vec::new(),
             onizleme: Default::default(),
             izleme_istegi: None,
             video_durumu: VideoDurumu::Yok,
@@ -669,6 +678,12 @@ impl Uygulama {
             let sorgu = YayinSorgusu { diller, kategori: self.kategori_secili.as_ref().map(|k| k.id), siralama: self.siralama };
             self.isci.gonder(Komut::Yayinlar { sorgu, no });
         }
+    }
+
+    /// Üst menü: Ana Sayfa (canlı yayınlar, açılış sayfası) ya da Gözat (kategoriler)
+    pub fn gozata_git(&mut self, s: GozatSekme) {
+        self.sayfaya_git(Sayfa::Kesfet);
+        self.sekme_sec(s);
     }
 
     pub fn sekme_sec(&mut self, s: GozatSekme) {
@@ -1588,6 +1603,14 @@ impl Uygulama {
         }
     }
 
+    /// Sinematik ışıklandırma (kaydedilir). Ayarlar penceresi ve oynatıcının çark menüsü aynı ayarı gösterir.
+    pub fn ortam_modu_ayarla(&mut self, acik: bool) {
+        if self.ayarlar.ortam_modu != acik {
+            self.ayarlar.ortam_modu = acik;
+            self.ayarlari_kaydet_sessiz();
+        }
+    }
+
     /// Düşük gecikme / Kararlı mod (kaydedilir). İzleniyorsa oynatıcı yeni modda yeniden açılır.
     pub fn gecikme_modu_ayarla(&mut self, ctx: &egui::Context, dusuk: bool) {
         if self.ayarlar.dusuk_gecikme == dusuk {
@@ -1926,6 +1949,8 @@ impl Uygulama {
             }
             // Pencere gizliyken oynatıcı kareyi hiç hazırlamaz (kopya ve uyandırma yok); görününce yeniden başlar
             v.goruntu_gerekli(!self.pencere_gizli);
+            // Sinematik ışık tam ekranda görünmez: orada hesaplanmaz
+            v.isik_gerekli(self.ayarlar.ortam_modu && !self.tam_ekran);
             let kare = v.kare.lock().ok().and_then(|mut k| k.take());
             if let Some(img) = kare {
                 test_kancasi::video_karesi();
@@ -1933,6 +1958,10 @@ impl Uygulama {
                 if !self.pencere_gizli {
                     crate::video::doku_guncelle(ctx, &mut self.video_doku, "video", img);
                 }
+            }
+            let isik = v.isik.lock().ok().and_then(|mut i| i.take());
+            if let Some(img) = isik.filter(|_| !self.pencere_gizli) {
+                crate::video::doku_guncelle(ctx, &mut self.isik_doku, "ortam-isigi", img);
             }
             // Görüntü akıyor mu: kare sayacı (pencere gizliyken de artar; donma bekçisi gizliyken yanılmasın)
             let sayi = v.kare_sayisi();
@@ -1981,6 +2010,9 @@ impl Uygulama {
                     break;
                 }
             }
+        }
+        if self.video_doku.is_none() {
+            self.isik_doku = None;
         }
         self.donan_videoyu_onar(ctx);
         // Canlıya yetişme: takılmalarda biriken gecikme eşiği aşınca canlı uca yeniden bağlan
@@ -2319,6 +2351,7 @@ impl Uygulama {
                     match r {
                         Ok(k) => {
                             self.arama.clear();
+                            self.arama_acik = false;
                             self.yayini_ac(k.into());
                         }
                         Err(h) => {
@@ -2971,6 +3004,7 @@ impl eframe::App for Uygulama {
             ctx.request_repaint_after(Duration::from_secs(121));
         }
 
+        self.isik_yerleri.clear();
         self.guncelleme_yonet(&ctx);
         self.alt_cubuk(ui);
         if !self.tam_ekran {
@@ -3016,6 +3050,16 @@ impl Uygulama {
         }
         let sessiz = self.ayarlar.sessiz || test_kancasi::perf_acik();
         self.onizleme.guncelle(ctx, &self.isci, izin, self.ayarlar.ses, sessiz);
+    }
+
+    /// Panelin zeminiyle içeriği arasında sinematik ışığa yer ayır. Videonun konumu paneller çizildikten sonra
+    /// belli olur; o zaman doldurulur. Işık panelin kenar boşluklarına da düşsün diye kırpma tüm paneldir.
+    pub fn isik_yeri_ayir(&mut self, ui: &egui::Ui) {
+        if self.sayfa == Sayfa::Izle && self.isik_doku.is_some() {
+            let p = ui.painter().clone();
+            let yer = p.add(egui::Shape::Noop);
+            self.isik_yerleri.push((p, yer));
+        }
     }
 
     /// Test kancası RUSTKICKET_TEST_KANAL=<kanal adı> | "ilk": açılışta o kanalı (ya da Gözat listesinin ilkini) bir kez aç
