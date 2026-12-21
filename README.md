@@ -31,6 +31,7 @@
 - **Lightweight.** Written entirely in Rust; no browser engine runs inside the main app. Memory use is typically 130–170 MB and generally stays under 200 MB, depending on stream quality and your system.
 - **No ads, no telemetry.** The app only talks to Kick's servers (plus GitHub for updates), and every test run checks this automatically.
 - **Your password never enters the app.** If you choose to sign in, you do it on Kick's own page, in a separate window.
+- **Low latency.** By default you watch about 3–4 seconds behind the broadcast, close to Kick's own web player. [How it works](#live-latency)
 
 ## Features
 
@@ -59,6 +60,17 @@
   <source media="(prefers-color-scheme: light)" srcset="docs/images/themes-light.png">
   <img alt="Themes and languages: AMOLED Black, Dark and Light themes, 70–130% interface size, six languages." src="docs/images/themes-dark.png" width="100%">
 </picture>
+
+## Live latency
+
+In **Low latency** mode (the default), RustKicket usually plays about **3–4 seconds** behind the broadcast. A standard HLS player starts three target durations back, which is about 18 seconds on Kick.
+
+- **Starts at the live edge.** Kick's playlists announce upcoming video segments in advance (`EXT-X-PREFETCH`), and standard players ignore those lines. RustKicket uses them: playback starts in the segment that is still being produced, and the data is played as it arrives.
+- **A buffer that adapts.** It starts at 3 seconds. If your connection stalls, it grows in steps up to 8 seconds, then shrinks again and returns to the live edge.
+- **Measured, not estimated.** The delay is calculated from the broadcast timestamps in the stream and shown live in the player bar.
+- **Picture quality is not traded for speed.** Quality is never lowered automatically, and it is the same in both modes. **Stable** mode plays further back, for unreliable connections.
+
+**Compared with Kick's web player:** in a side-by-side test on one stream (December 2026), RustKicket ran about 1.5 seconds behind it. Much of that is deliberate: RustKicket keeps about 3 seconds of video ready, Kick's player about 2, which leaves more room to absorb short network hiccups. Results vary with the stream and your connection.
 
 ## Screenshots
 

@@ -31,6 +31,7 @@
 - **Ligero.** Escrito íntegramente en Rust; la app principal no ejecuta ningún motor de navegador. El uso de memoria suele ser de 130–170 MB y por lo general se mantiene por debajo de 200 MB, según la calidad del directo y tu equipo.
 - **Sin anuncios ni telemetría.** La app solo se comunica con los servidores de Kick (y con GitHub para las actualizaciones), y cada ejecución de las pruebas lo comprueba automáticamente.
 - **Tu contraseña nunca entra en la app.** Si decides iniciar sesión, lo haces en la propia página de Kick, en una ventana aparte.
+- **Baja latencia.** De forma predeterminada ves el directo con unos 3–4 segundos de retraso, cerca del reproductor web de Kick. [Cómo funciona](#latencia-en-directo)
 
 ## Características
 
@@ -59,6 +60,17 @@
   <source media="(prefers-color-scheme: light)" srcset="docs/images/themes-light.png">
   <img alt="Temas e idiomas: temas Negro AMOLED, Oscuro y Claro, tamaño de la interfaz del 70 al 130 %, seis idiomas." src="docs/images/themes-dark.png" width="100%">
 </picture>
+
+## Latencia en directo
+
+En el modo **Baja latencia** (el predeterminado), RustKicket suele reproducir con unos **3–4 segundos** de retraso respecto a la emisión. Un reproductor HLS estándar empieza tres duraciones objetivo más atrás, lo que en Kick son unos 18 segundos.
+
+- **Empieza en el borde del directo.** Las listas de reproducción de Kick anuncian por adelantado los próximos segmentos de vídeo (`EXT-X-PREFETCH`), y los reproductores estándar ignoran esas líneas. RustKicket las usa: la reproducción empieza en el segmento que aún se está produciendo y los datos se reproducen a medida que llegan.
+- **Un búfer que se adapta.** Empieza en 3 segundos. Si la conexión se corta, crece por pasos hasta 8 segundos; después vuelve a reducirse y regresa al borde del directo.
+- **Medida, no estimada.** El retraso se calcula con las marcas de tiempo de la propia emisión y se muestra en vivo en la barra del reproductor.
+- **La calidad de imagen no se sacrifica por velocidad.** La calidad nunca se reduce automáticamente y es la misma en ambos modos. El modo **Estable** reproduce con más retraso, para conexiones poco fiables.
+
+**Comparación con el reproductor web de Kick:** en una prueba en paralelo con un solo directo (diciembre de 2026), RustKicket fue unos 1,5 segundos por detrás. Gran parte de esa diferencia es deliberada: RustKicket mantiene listos unos 3 segundos de vídeo y el reproductor de Kick unos 2, lo que deja más margen para absorber pequeños cortes de red. El resultado varía según el directo y tu conexión.
 
 ## Capturas de pantalla
 

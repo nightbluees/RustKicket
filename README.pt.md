@@ -31,6 +31,7 @@
 - **Leve.** Escrito inteiramente em Rust; nenhum motor de navegador roda dentro do app principal. O uso de memória costuma ficar entre 130 e 170 MB e geralmente abaixo de 200 MB, dependendo da qualidade da live e do seu computador.
 - **Sem anúncios e sem telemetria.** O app só se comunica com os servidores do Kick (e com o GitHub para as atualizações), e cada execução dos testes verifica isso automaticamente.
 - **Sua senha nunca entra no app.** Se você decidir entrar, faz isso na própria página do Kick, numa janela separada.
+- **Baixa latência.** Por padrão, você assiste cerca de 3–4 segundos atrás da transmissão, perto do player web do próprio Kick. [Como funciona](#latência-ao-vivo)
 
 ## Recursos
 
@@ -59,6 +60,17 @@
   <source media="(prefers-color-scheme: light)" srcset="docs/images/themes-light.png">
   <img alt="Temas e idiomas: temas Preto AMOLED, Escuro e Claro, tamanho da interface de 70% a 130%, seis idiomas." src="docs/images/themes-dark.png" width="100%">
 </picture>
+
+## Latência ao vivo
+
+No modo **Baixa latência** (o padrão), o RustKicket costuma reproduzir cerca de **3–4 segundos** atrás da transmissão. Um player HLS padrão começa três durações-alvo atrás, o que no Kick dá cerca de 18 segundos.
+
+- **Começa na borda ao vivo.** As playlists do Kick anunciam com antecedência os próximos segmentos de vídeo (`EXT-X-PREFETCH`), e os players padrão ignoram essas linhas. O RustKicket as utiliza: a reprodução começa no segmento que ainda está sendo produzido, e os dados são reproduzidos conforme chegam.
+- **Um buffer que se adapta.** Começa em 3 segundos. Se a conexão travar, ele cresce em etapas até 8 segundos; depois volta a diminuir e retorna à borda ao vivo.
+- **Medida, não estimada.** O atraso é calculado pelas marcações de tempo da própria transmissão e exibido ao vivo na barra do player.
+- **A qualidade da imagem não é trocada por velocidade.** A qualidade nunca é reduzida automaticamente e é a mesma nos dois modos. O modo **Estável** reproduz mais atrás, para conexões instáveis.
+
+**Comparação com o player web do Kick:** em um teste lado a lado com uma única live (dezembro de 2026), o RustKicket ficou cerca de 1,5 segundo atrás. Boa parte dessa diferença é proposital: o RustKicket mantém prontos cerca de 3 segundos de vídeo, e o player do Kick, cerca de 2, o que deixa mais folga para absorver pequenas oscilações da rede. O resultado varia conforme a live e a sua conexão.
 
 ## Capturas de tela
 
