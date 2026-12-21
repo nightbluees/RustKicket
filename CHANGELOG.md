@@ -14,16 +14,17 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 - Automatic updates: RustKicket checks for a new version every time it starts. If there is one, an update screen shows
   the release notes and live download progress, then installs the new version and restarts the app by itself.
+- A small indicator in the bottom right corner while RustKicket checks for updates; the app opens without waiting.
 - `updater.log` in the log folder records every step of an update with a timestamp.
 
 ### Changed
 
-- Updates are now required: the main screen opens only after the new version is installed. If GitHub can't be reached,
-  the app opens as usual.
+- A new version is now installed without asking first. The X on the update screen postpones it; the screen returns at every
+  start until the app is updated. If GitHub can't be reached, the app keeps working as usual.
 
 ### Removed
 
-- The "Later" and "Skip this version" options and the switch that turned off the update check.
+- The "Skip this version" option and the switch that turned off the update check.
 
 ### Fixed
 

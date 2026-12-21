@@ -13,7 +13,8 @@ GEREKSİNİMLER
 
 GÜNCELLEME
   Uygulama her açılışta GitHub'a son sürümü sorar (hakkınızda hiçbir bilgi gönderilmez). Yeni sürüm varsa
-  indirir, doğrular, kurar ve yeniden açılır; ayarlarınız ve oturumunuz korunur. Güncelleme zorunludur.
+  indirir, doğrular, kurar ve yeniden açılır; ayarlarınız ve oturumunuz korunur. Güncelleme ekranını
+  çarpıyla kapatırsanız uygulama açılır, ekran güncellenene kadar her açılışta yeniden gelir.
 
 AYARLAR VE GÜNLÜKLER
   Ayarlar ve veriler : %APPDATA%\RustKicket

@@ -135,6 +135,11 @@ fn dosya_ozeti(yol: &Path) -> std::io::Result<String> {
     Ok(ozet.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// Ertelenen güncellemenin indirme klasörünü sil
+pub(super) fn birak() {
+    temizle(&calisma_klasoru());
+}
+
 fn temizle(klasor: &Path) {
     if let Err(e) = std::fs::remove_dir_all(klasor) {
         if e.kind() != std::io::ErrorKind::NotFound {

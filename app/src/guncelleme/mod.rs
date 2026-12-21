@@ -1,10 +1,11 @@
-//! Zorunlu otomatik güncelleme (GitHub Releases).
+//! Otomatik güncelleme (GitHub Releases).
 //!
 //! Akış
-//! 1. Açılışta son sürüm sorulur (`denetim.rs`). Yanıt gelene kadar, en çok `ACILIS_BEKLEME`, ana ekran yerine kısa bir
-//!    bekleme ekranı görünür. İnternet ya da GitHub yoksa uygulama her zamanki gibi açılır.
-//! 2. Daha yeni sürüm varsa ana ekran yerine güncelleme ekranı gelir (`ui/guncelleme.rs`); atlanamaz. Paket kendiliğinden
-//!    iner, SHA-256 ile doğrulanır, açılır ve bu bilgisayarda çalıştığı denenir (`indirme.rs`).
+//! 1. Açılışta son sürüm sorulur (`denetim.rs`). Uygulama beklemeden açılır; denetim sürerken sağ altta küçük bir gösterge
+//!    görünür. İnternet ya da GitHub yoksa hiçbir şey olmaz.
+//! 2. Daha yeni sürüm varsa ana ekran yerine güncelleme ekranı gelir (`ui/guncelleme.rs`). Paket kendiliğinden iner,
+//!    SHA-256 ile doğrulanır, açılır ve bu bilgisayarda çalıştığı denenir (`indirme.rs`). Kullanıcı ekranı çarpıyla
+//!    kapatabilir (`ertele`): bu diske yazılmaz, güncellenene kadar her açılışta ekran yeniden gelir.
 //! 3. Uygulama temiz kapanır; yeni sürümün exe'si dosyaları değiştirir ve uygulamayı yeniden açar (`kurulum.rs`).
 //!
 //! Kullanıcı yalnızca GERÇEKTEN kurulabilecek bir güncellemede durdurulur: bu platformun paketi ya da özeti yoksa ve
@@ -35,8 +36,6 @@ pub const DEPO_SAYFASI: &str = "https://github.com/nightbluees/RustKicket";
 /// Sürümlerin listelendiği sayfa (paket indirilemiyorsa kullanıcı buraya yönlendirilir)
 pub const SURUMLER_SAYFASI: &str = "https://github.com/nightbluees/RustKicket/releases";
 const SINA_BAYRAGI: &str = "--surum-denetle";
-/// Açılışta denetim yanıtı en çok bu kadar beklenir (sonra uygulama açılır, denetim arkada sürer)
-const ACILIS_BEKLEME: Duration = Duration::from_secs(4);
 /// Hazır olan güncelleme bu süre sonunda kendiliğinden kurulur ("Yeniden başlatılıyor" yazısı görülebilsin)
 const YENIDEN_BASLATMA_BEKLEME: Duration = Duration::from_secs(2);
 /// İndirme ilerlemesi arayüze en sık bu aralıkla bildirilir
@@ -99,17 +98,6 @@ pub enum Durum {
     },
 }
 
-/// Ana ekran yerine ne gösterilmeli
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ekran {
-    /// Uygulama kullanılabilir
-    Yok,
-    /// Açılış denetiminin yanıtı bekleniyor
-    Acilis,
-    /// Güncelleme zorunlu
-    Zorunlu,
-}
-
 enum Ileti {
     Denetlendi(Result<Option<YeniSurum>, Hata>),
     Asama(Asama),
@@ -119,12 +107,14 @@ enum Ileti {
 pub struct Guncelleyici {
     pub durum: Durum,
     pub kurulum: Kurulum,
-    /// Açılış denetiminin başladığı an; yanıt gelince ya da süre dolunca None
-    acilis: Option<Instant>,
     acilis_istendi: bool,
     /// Önceki oturumda kurulamayan sürüm: kendiliğinden yeniden denenmez
     yarim_kalan: Option<surum::Surum>,
     kapaniyor: bool,
+    /// Kullanıcı güncelleme ekranını bu oturum için kapattı
+    pub ertelendi: bool,
+    /// Süren indirme ya da ertelenen indirmenin temizliği
+    gorev: Option<tokio::task::JoinHandle<()>>,
     /// İndirme klasörünün kilidi; süreç kapanana kadar tutulur (kurucu ancak sonra çalışır)
     kilit: Arc<Mutex<Option<std::fs::File>>>,
     gonder: mpsc::Sender<Ileti>,
@@ -137,10 +127,11 @@ impl Default for Guncelleyici {
         let kurulum = kurulum_turu();
         Guncelleyici {
             durum: Durum::Bos,
-            acilis: (kurulum != Kurulum::Gelistirme).then(Instant::now),
             acilis_istendi: false,
             yarim_kalan: if cfg!(test) { None } else { kurulum::yarim_kalan() },
             kapaniyor: false,
+            ertelendi: false,
+            gorev: None,
             kilit: Default::default(),
             kurulum,
             gonder,
@@ -151,16 +142,17 @@ impl Default for Guncelleyici {
 
 impl Guncelleyici {
     pub fn mesgul(&self) -> bool {
-        matches!(self.durum, Durum::Denetleniyor | Durum::Suruyor { .. } | Durum::Hazir { .. })
+        matches!(self.durum, Durum::Denetleniyor | Durum::Suruyor { .. } | Durum::Hazir { .. }) || self.gorev.as_ref().is_some_and(|g| !g.is_finished())
     }
 
-    pub fn ekran(&self) -> Ekran {
-        match &self.durum {
-            Durum::Bos | Durum::Denetleniyor if self.acilis.is_some_and(|z| z.elapsed() < ACILIS_BEKLEME) => Ekran::Acilis,
-            Durum::Yeni(y) if y.paket.is_some() && self.kurulum != Kurulum::Gelistirme => Ekran::Zorunlu,
-            Durum::Suruyor { .. } | Durum::Hazir { .. } | Durum::Hata { yeni: Some(_), .. } => Ekran::Zorunlu,
-            _ => Ekran::Yok,
-        }
+    /// Ana ekran yerine güncelleme ekranı mı gösterilmeli
+    pub fn ekran_acik(&self) -> bool {
+        !self.ertelendi
+            && match &self.durum {
+                Durum::Yeni(y) => y.paket.is_some() && self.kurulum != Kurulum::Gelistirme,
+                Durum::Suruyor { .. } | Durum::Hazir { .. } | Durum::Hata { yeni: Some(_), .. } => true,
+                _ => false,
+            }
     }
 
     /// Her karede: açılış denetimini başlat ve arka plandan gelenleri uygula
@@ -175,20 +167,11 @@ impl Guncelleyici {
         while let Ok(i) = self.al.try_recv() {
             self.isle(i);
             // Yeni bulunan güncelleme beklemeden iner; önceki kurulum tutmadıysa karar kullanıcının
-            if let (Durum::Yeni(y), Ekran::Zorunlu, Kurulum::Hazir(_)) = (&self.durum, self.ekran(), &self.kurulum) {
+            if let (Durum::Yeni(y), true, Kurulum::Hazir(_)) = (&self.durum, self.ekran_acik(), &self.kurulum) {
                 if self.yarim_kalan.take().is_some_and(|s| s == y.surum) {
                     self.durum = Durum::Hata { hata: Hata::YarimKaldi, yeni: Some(y.clone()) };
                 } else {
                     self.indir(ctx);
-                }
-            }
-        }
-        if let Some(gecen) = self.acilis.map(|z| z.elapsed()) {
-            match ACILIS_BEKLEME.checked_sub(gecen) {
-                Some(kalan) => ctx.request_repaint_after(kalan),
-                None => {
-                    self.acilis = None;
-                    gunluk::bilgi("denetim yanıtı gecikti, uygulama açıldı (denetim arkada sürüyor)");
                 }
             }
         }
@@ -197,7 +180,6 @@ impl Guncelleyici {
     fn isle(&mut self, i: Ileti) {
         match i {
             Ileti::Denetlendi(sonuc) => {
-                self.acilis = None;
                 self.durum = match sonuc {
                     Ok(Some(y)) => Durum::Yeni(Arc::new(y)),
                     Ok(None) => Durum::Guncel,
@@ -227,6 +209,7 @@ impl Guncelleyici {
         }
         let Some(rt) = crate::arkaplan::calisma_ortami() else { return false };
         self.durum = Durum::Denetleniyor;
+        self.ertelendi = false; // elle denetim: ekran yeniden gelebilir
         let (tx, ctx) = (self.gonder.clone(), ctx.clone());
         rt.spawn(async move {
             let sonuc = denetim::son_surumu_al(&crate::kick::resmi::http_istemcisi(), &Kaynak::gecerli(), &surum::calisan()).await;
@@ -252,7 +235,7 @@ impl Guncelleyici {
         self.durum = Durum::Suruyor { asama: Asama::Indiriliyor { alinan: 0, toplam: paket.boyut }, yeni: yeni.clone() };
         gunluk::bilgi(format!("güncelleme başladı: {} → {}", surum::calisan(), yeni.surum));
         let (tx, ctx, kilit) = (self.gonder.clone(), ctx.clone(), self.kilit.clone());
-        rt.spawn(async move {
+        self.gorev = Some(rt.spawn(async move {
             let son_bildirim = Mutex::new(None::<Instant>);
             let bildir = |a: Asama| {
                 let mut son = son_bildirim.lock().unwrap_or_else(|e| e.into_inner());
@@ -275,7 +258,31 @@ impl Guncelleyici {
             }
             let _ = tx.send(Ileti::Hazirlandi(sonuc));
             crate::arkaplan::uyandir(&ctx);
-        });
+        }));
+    }
+
+    /// Kullanıcı güncelleme ekranını kapattı: indirme bırakılır, hiçbir şey kurulmaz ve bu oturumda ekran kendiliğinden
+    /// gelmez. Kurulum için kapanma başladıysa artık ertelenemez.
+    pub fn ertele(&mut self) {
+        let yeni = match &self.durum {
+            Durum::Yeni(y) | Durum::Suruyor { yeni: y, .. } | Durum::Hazir { yeni: y, .. } | Durum::Hata { yeni: Some(y), .. } if !self.kapaniyor => y.clone(),
+            _ => return,
+        };
+        gunluk::bilgi(format!("{} ertelendi, sonraki açılışta yeniden gösterilecek", yeni.surum));
+        if let (Some(gorev), Some(rt)) = (self.gorev.take(), crate::arkaplan::calisma_ortami()) {
+            // Ağ beklemesi hemen kesilir; diskteki doğrulama ve sınama yarıda kesilemez, bitince temizlenir
+            if matches!(self.durum, Durum::Suruyor { asama: Asama::Indiriliyor { .. } | Asama::Bekleniyor, .. }) {
+                gorev.abort();
+            }
+            let kilit = self.kilit.clone();
+            self.gorev = Some(rt.spawn(async move {
+                let _ = gorev.await;
+                let _ = tokio::task::spawn_blocking(indirme::birak).await;
+                *kilit.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            }));
+        }
+        self.durum = Durum::Yeni(yeni);
+        self.ertelendi = true;
     }
 
     /// Hazır güncellemenin kurulum zamanı geldiyse kapanışta kurulacak şekilde planlar ve BİR KEZ true döndürür
@@ -313,7 +320,7 @@ mod testler {
     use super::*;
 
     fn guncelleyici(kurulum: Kurulum) -> Guncelleyici {
-        Guncelleyici { acilis: Some(Instant::now()), kurulum, ..Default::default() }
+        Guncelleyici { kurulum, ..Default::default() }
     }
 
     fn yeni(paketli: bool) -> YeniSurum {
@@ -322,35 +329,29 @@ mod testler {
     }
 
     #[test]
-    fn acilis_denetimi_beklenir_ama_takilmaz() {
-        let mut g = guncelleyici(Kurulum::Hazir("x".into()));
-        assert_eq!(g.ekran(), Ekran::Acilis);
-        g.durum = Durum::Denetleniyor;
-        assert_eq!(g.ekran(), Ekran::Acilis);
-        // Yanıt gelmedi: uygulama açılır
-        g.acilis = Instant::now().checked_sub(ACILIS_BEKLEME);
-        assert_eq!(g.ekran(), Ekran::Yok);
-        // İnternet yok: uygulama açılır
-        let mut g = guncelleyici(Kurulum::Hazir("x".into()));
-        g.isle(Ileti::Denetlendi(Err(Hata::Ag)));
-        assert_eq!(g.ekran(), Ekran::Yok);
-        let mut g = guncelleyici(Kurulum::Hazir("x".into()));
-        g.isle(Ileti::Denetlendi(Ok(None)));
-        assert_eq!((g.ekran(), &g.durum), (Ekran::Yok, &Durum::Guncel));
+    fn denetim_uygulamayi_bekletmez() {
+        for sonuc in [Err(Hata::Ag), Ok(None)] {
+            let mut g = guncelleyici(Kurulum::Hazir("x".into()));
+            assert!(!g.ekran_acik());
+            g.durum = Durum::Denetleniyor;
+            assert!(!g.ekran_acik());
+            g.isle(Ileti::Denetlendi(sonuc));
+            assert!(!g.ekran_acik());
+        }
     }
 
     #[test]
     fn yeni_surum_ana_ekrani_kapatir() {
         for (kurulum, paketli, beklenen) in [
-            (Kurulum::Hazir("x".into()), true, Ekran::Zorunlu),
-            (Kurulum::Yazilamaz, true, Ekran::Zorunlu),
-            (Kurulum::Gelistirme, true, Ekran::Yok),
+            (Kurulum::Hazir("x".into()), true, true),
+            (Kurulum::Yazilamaz, true, true),
+            (Kurulum::Gelistirme, true, false),
             // Kurulabilecek paket yoksa kullanıcı kilitlenmez
-            (Kurulum::Hazir("x".into()), false, Ekran::Yok),
+            (Kurulum::Hazir("x".into()), false, false),
         ] {
             let mut g = guncelleyici(kurulum.clone());
             g.isle(Ileti::Denetlendi(Ok(Some(yeni(paketli)))));
-            assert_eq!(g.ekran(), beklenen, "{kurulum:?} paket={paketli}");
+            assert_eq!(g.ekran_acik(), beklenen, "{kurulum:?} paket={paketli}");
         }
     }
 
@@ -361,7 +362,7 @@ mod testler {
         let y = Arc::new(yeni(true));
         g.durum = Durum::Suruyor { yeni: y.clone(), asama: Asama::Dogrulaniyor };
         g.isle(Ileti::Hazirlandi(Err(Hata::Dogrulama)));
-        assert_eq!(g.ekran(), Ekran::Zorunlu);
+        assert!(g.ekran_acik());
         assert!(!g.kapanma_zamani(&ctx));
         g.durum = Durum::Suruyor { yeni: y, asama: Asama::Hazirlaniyor };
         g.isle(Ileti::Hazirlandi(Ok("klasor".into())));
@@ -371,5 +372,34 @@ mod testler {
         }
         assert!(g.kapanma_zamani(&ctx));
         assert!(!g.kapanma_zamani(&ctx));
+        // Kapanma başladıktan sonra çarpı etkisizdir
+        g.ertele();
+        assert!(!g.ertelendi);
+    }
+
+    #[test]
+    fn ertelenince_uygulama_acilir_ve_kurulmaz() {
+        let ctx = egui::Context::default();
+        let y = Arc::new(yeni(true));
+        for durum in [
+            Durum::Yeni(y.clone()),
+            Durum::Suruyor { yeni: y.clone(), asama: Asama::Indiriliyor { alinan: 1, toplam: 10 } },
+            Durum::Hazir { yeni: y.clone(), klasor: "klasor".into(), zaman: Instant::now().checked_sub(YENIDEN_BASLATMA_BEKLEME * 2).unwrap() },
+            Durum::Hata { hata: Hata::Ag, yeni: Some(y.clone()) },
+        ] {
+            let mut g = guncelleyici(Kurulum::Hazir("hedef".into()));
+            g.durum = durum;
+            assert!(g.ekran_acik());
+            g.ertele();
+            assert_eq!((g.ekran_acik(), &g.durum), (false, &Durum::Yeni(y.clone())));
+            // Yolda olan sonuç da kurulum başlatmaz
+            g.isle(Ileti::Hazirlandi(Ok("klasor".into())));
+            assert!(!g.ekran_acik());
+            assert!(!g.kapanma_zamani(&ctx));
+        }
+        // Sonraki açılış (yeni nesne): ekran yine gelir
+        let mut g = guncelleyici(Kurulum::Hazir("hedef".into()));
+        g.isle(Ileti::Denetlendi(Ok(Some(yeni(true)))));
+        assert!(g.ekran_acik());
     }
 }

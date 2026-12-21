@@ -28,7 +28,7 @@
 ## Por que o RustKicket?
 
 - **Não precisa de conta.** Abra uma live e assista. Criar conta, entrar ou configurar qualquer coisa nunca é obrigatório.
-- **Leve.** Escrito inteiramente em Rust; nenhum motor de navegador roda dentro do app principal.
+- **Leve.** Escrito inteiramente em Rust; nenhum motor de navegador roda dentro do app principal. O uso de memória costuma ficar entre 130 e 170 MB e geralmente abaixo de 200 MB, dependendo da qualidade da live e do seu computador.
 - **Sem anúncios e sem telemetria.** O app só se comunica com os servidores do Kick (e com o GitHub para as atualizações), e cada execução dos testes verifica isso automaticamente.
 - **Sua senha nunca entra no app.** Se você decidir entrar, faz isso na própria página do Kick, numa janela separada.
 

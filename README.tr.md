@@ -28,7 +28,7 @@
 ## Neden RustKicket?
 
 - **Hesap gerekmez.** Yayınları açın ve izleyin; kayıt, giriş ya da ayar zorunlu değildir.
-- **Hafif.** Tamamen Rust ile yazıldı; tarayıcı motoru ana uygulamada çalışmaz.
+- **Hafif.** Tamamen Rust ile yazıldı; tarayıcı motoru ana uygulamada çalışmaz. Bellek (RAM) kullanımı genellikle 130–170 MB arasındadır ve çoğunlukla 200 MB'ın altında kalır; yayın kalitesine ve bilgisayara göre değişebilir.
 - **Reklamsız ve telemetrisiz.** Uygulama yalnızca Kick'in sunucularıyla (ve güncellemeler için GitHub'la) konuşur. Bunu her test çalıştırması otomatik denetler.
 - **Şifreniz uygulamaya girmez.** İsterseniz giriş, Kick'in kendi sayfasında, ayrı bir pencerede yapılır.
 

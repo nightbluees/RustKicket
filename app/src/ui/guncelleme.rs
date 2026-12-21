@@ -1,28 +1,26 @@
-//! Zorunlu güncelleme ekranı: ana ekranın YERİNE çizilir, kapatma düğmesi dışında çıkışı yoktur. Sürüm numaraları,
-//! aşamalar (indirme → doğrulama → hazırlama → yeniden başlatma), canlı ilerleme, sürüm notları ve hatada "Tekrar dene".
+//! Güncelleme ekranı: ana ekranın YERİNE çizilir. Sürüm numaraları, aşamalar (indirme → doğrulama → hazırlama → yeniden
+//! başlatma), canlı ilerleme, sürüm notları ve hatada "Tekrar dene". Sağ üstteki çarpı güncellemeyi bu oturum için erteler.
 //! Durum makinesi: `guncelleme/mod.rs`.
 
 use crate::app::Uygulama;
-use crate::guncelleme::{Asama, Durum, Ekran, Hata, Kurulum, YeniSurum};
+use crate::guncelleme::{Asama, Durum, Hata, Kurulum, YeniSurum};
 use crate::localization::{Dil, M};
 use crate::ui::ikon::{self, Ikon};
 use crate::ui::tema::{self, k, y, CIZGI, METIN, SOLUK, UYARI, VURGU, YUZEY, YUZEY_UST};
 use eframe::egui::{self, pos2, vec2, Align, Align2, Color32, FontId, Layout, Rect, RichText, Sense, Stroke};
 
 const GENISLIK: f32 = 560.0;
+/// Çarpı düğmesinin kenarı
+const CARPI: f32 = 26.0;
 /// Bundan alçak alanda ad yazılmaz (başlık çubuğunda zaten var): ilerleme ve notlar pencereye sığsın
 const KISA: f32 = 460.0;
 /// Notlar kartı en az bu kadar yer varsa çizilir (yarım kart kalmasın)
 const NOTLAR_EN_AZ: f32 = 108.0;
 
 pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
-    let (mut tekrar, mut sayfa) = (false, None::<String>);
+    let (mut tekrar, mut sayfa, mut ertele) = (false, None::<String>, false);
     egui::CentralPanel::default().frame(egui::Frame::new().fill(tema::ARKA_PLAN())).show(ui, |ui| {
         let alan = ui.max_rect();
-        if app.guncelleme.ekran() == Ekran::Acilis {
-            acilis(app, ui, alan);
-            return;
-        }
         let en = GENISLIK.min(alan.width() - 48.0);
         let ust = ((alan.height() - KISA) * 0.2).clamp(12.0, 72.0);
         let sutun = Rect::from_min_max(
@@ -33,22 +31,46 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
             let (tekrar_, sayfa_) = icerik(app, ui, alan.height() < KISA);
             (tekrar, sayfa) = (tekrar_, sayfa_);
         });
+        let kose = Rect::from_min_size(sutun.right_top() - vec2(CARPI, 0.0), vec2(CARPI, CARPI));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(kose), |ui| ertele = ikon::dugme(ui, Ikon::Kapat, CARPI, app.m(M::GuncellemeSonra)).clicked());
     });
     if tekrar {
         let ctx = ui.ctx().clone();
         app.guncelleme.indir(&ctx);
+    }
+    if ertele {
+        app.guncellemeyi_ertele();
     }
     if let Some(s) = sayfa {
         crate::kick::oauth::tarayicida_ac(&s);
     }
 }
 
-/// Açılış denetimi sürerken: ad ve dönen gösterge (çoğu zaman yarım saniyeden kısa)
-fn acilis(app: &Uygulama, ui: &mut egui::Ui, alan: Rect) {
-    let orta = alan.center();
-    logo(ui, pos2(orta.x, orta.y - 34.0), 30.0);
-    ui.put(Rect::from_center_size(pos2(orta.x, orta.y + 8.0), vec2(20.0, 20.0)), egui::Spinner::new().size(18.0).color(VURGU()));
-    ui.painter().text(pos2(orta.x, orta.y + 38.0), Align2::CENTER_CENTER, app.m(M::GuncellemeDenetleniyor), FontId::proportional(13.0), SOLUK());
+/// Denetim sürerken sağ altta küçük gösterge: yavaşça belirir ve kaybolur, tıklamaları engellemez. Ayarlar açıkken
+/// çizilmez (orada kendi satırı var).
+pub fn denetim_gostergesi(app: &Uygulama, ctx: &egui::Context, yer_bos: bool) {
+    let suruyor = app.guncelleme.durum == Durum::Denetleniyor && yer_bos && !app.ayarlar_acik && !app.tam_ekran;
+    let gorunurluk = ctx.animate_bool_with_time(egui::Id::unique("guncelleme_denetim_gorunurluk"), suruyor, 0.35);
+    if gorunurluk <= 0.0 {
+        return;
+    }
+    egui::Area::new(egui::Id::unique("guncelleme_denetim"))
+        .order(egui::Order::Foreground)
+        .interactable(false)
+        .anchor(Align2::RIGHT_BOTTOM, vec2(-16.0, -16.0))
+        .show(ctx, |ui| {
+            ui.set_opacity(gorunurluk);
+            egui::Frame::new().fill(YUZEY()).stroke(Stroke::new(1.0, CIZGI())).corner_radius(14.0).inner_margin(egui::Margin::symmetric(12, 7)).show(
+                ui,
+                |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        ui.add(egui::Spinner::new().size(11.0).color(VURGU().gamma_multiply(0.8)));
+                        ui.add(egui::Label::new(RichText::new(app.m(M::GuncellemeDenetleniyor)).size(12.0).color(SOLUK())).selectable(false).extend());
+                    });
+                },
+            );
+        });
 }
 
 /// Ortalanmış "RustKicket" yazısı
@@ -79,12 +101,12 @@ fn icerik(app: &Uygulama, ui: &mut egui::Ui, kisa: bool) -> (bool, Option<String
             ui.add_space(14.0);
         }
         let ara = if kisa { 2.0 } else { 8.0 };
-        ui.label(k(app.m(M::GuncellemeGerekli), 22.0).color(METIN()));
+        ui.label(k(app.m(M::GuncellemeVar), 22.0).color(METIN()));
         ui.add_space(ara);
         surumler(ui, &yeni.surum.to_string());
         ui.add_space(ara);
         if hata.is_none() && !yazilamaz {
-            ui.add(egui::Label::new(RichText::new(app.m(M::GuncellemeGerekliMetin)).size(13.5).color(SOLUK())).wrap());
+            ui.add(egui::Label::new(RichText::new(app.m(M::GuncellemeVarMetin)).size(13.5).color(SOLUK())).wrap());
         }
     });
     ui.add_space(if kisa { 4.0 } else { 12.0 });

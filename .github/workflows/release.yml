@@ -1,5 +1,5 @@
 # Sürüm yayımlama: vX.Y.Z etiketi gönderilince (tools/release.ps1) Windows paketini derler ve GitHub Release'i
-# CHANGELOG.md'deki o sürümün notlarıyla yayımlar. Uygulamadaki zorunlu güncelleme (app/src/guncelleme/) bu Release'in
+# CHANGELOG.md'deki o sürümün notlarıyla yayımlar. Uygulamadaki otomatik güncelleme (app/src/guncelleme/) bu Release'in
 # paketini (RustKicket-X.Y.Z-windows-x64.zip) ve GitHub'ın her varlık için verdiği SHA-256 özetini (digest) kullanır;
 # bu yüzden Release önce taslak açılır, dosya adları ve özetler denetlenir, sonra yayımlanır (yayımlanan değiştirilemez).
 # Ayrı .sha256 dosyası yüklenmez (özetler sürüm notlarında da yazar).

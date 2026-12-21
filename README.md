@@ -28,7 +28,7 @@
 ## Why RustKicket?
 
 - **No account needed.** Open a stream and watch. Signing up, signing in or configuring anything is never required.
-- **Lightweight.** Written entirely in Rust; no browser engine runs inside the main app.
+- **Lightweight.** Written entirely in Rust; no browser engine runs inside the main app. Memory use is typically 130–170 MB and generally stays under 200 MB, depending on stream quality and your system.
 - **No ads, no telemetry.** The app only talks to Kick's servers (plus GitHub for updates), and every test run checks this automatically.
 - **Your password never enters the app.** If you choose to sign in, you do it on Kick's own page, in a separate window.
 

@@ -14,7 +14,7 @@ app/src/
   arkaplan.rs          ağ/sohbet/resim işçisi (tokio; arayüzden ayrı iş parçacığı)
   bolge.rs             Windows bölgesi ve dilinden önerilen kanalların dilleri (ağ isteği yok)
   config.rs            ayarlar (%APPDATA%\RustKicket\ayarlar.json), veri klasörü
-  guncelleme/          zorunlu otomatik güncelleme (GitHub Releases)
+  guncelleme/          otomatik güncelleme (GitHub Releases)
     mod.rs               durum makinesi: hangi ekran gösterilecek, ne zaman yeniden başlatılacak
     surum.rs             SemVer karşılaştırma, platforma göre paket adı
     denetim.rs           son sürümü sorma, SHA-256 özetini alma

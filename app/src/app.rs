@@ -319,7 +319,7 @@ pub struct Uygulama {
     ilk_liste_geldi: bool,
     /// Güncelleme denetimi ve indirme (`guncelleme.rs`)
     pub guncelleme: crate::guncelleme::Guncelleyici,
-    /// Zorunlu güncelleme için açık bağlantılar kapatıldı
+    /// Güncelleme için açık bağlantılar kapatıldı
     guncelleme_icin_durdu: bool,
 }
 
@@ -539,13 +539,12 @@ impl Uygulama {
     }
 
     /// Her karede (pencere küçültülmüşken de): denetim ve indirmenin sonuçları. Ana ekran yerine güncelleme ekranı
-    /// gösterilecekse true. Zorunlu güncelleme başlarken açık video, sohbet ve önizleme bağlantıları kapatılır;
+    /// gösterilecekse true. Güncelleme başlarken açık video, sohbet ve önizleme bağlantıları kapatılır;
     /// güncelleme hazır olunca uygulama temiz kapanır (ayarlar `main`de diske yazılır, sonra kurucu başlar).
     fn guncelleme_yonet(&mut self, ctx: &egui::Context) -> bool {
-        use crate::guncelleme::Ekran;
         self.guncelleme.yonet(ctx);
-        let ekran = self.guncelleme.ekran();
-        if ekran == Ekran::Zorunlu {
+        let ekran = self.guncelleme.ekran_acik();
+        if ekran {
             if !self.guncelleme_icin_durdu {
                 self.guncelleme_icin_durdu = true;
                 self.tam_ekran_ayarla(ctx, false);
@@ -558,8 +557,18 @@ impl Uygulama {
             if self.guncelleme.kapanma_zamani(ctx) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
+        } else {
+            self.guncelleme_icin_durdu = false;
         }
-        ekran != Ekran::Yok
+        ekran
+    }
+
+    /// Güncelleme ekranındaki çarpı: uygulama açılır, ekran sonraki açılışta yeniden gelir
+    pub fn guncellemeyi_ertele(&mut self) {
+        self.guncelleme.ertele();
+        if self.guncelleme.ertelendi {
+            self.bildir(self.m(M::GuncellemeErtelendi));
+        }
     }
 
     pub fn guncellemeyi_denetle(&mut self, ctx: &egui::Context) {
@@ -2973,6 +2982,8 @@ impl eframe::App for Uygulama {
         ui::settings::goster(self, &ctx);
         self.web_giris_karti_goster(&ctx);
         self.takip_giris_karti_goster(&ctx);
+        // Sağ altta bildirim varsa üst üste gelmesin
+        ui::guncelleme::denetim_gostergesi(self, &ctx, self.durum.is_none());
         self.onizleme_yonet(&ctx);
         self.resimleri_buda();
         if let Some(b) = perf_bas {

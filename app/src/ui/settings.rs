@@ -490,7 +490,7 @@ fn hakkinda(ui: &mut egui::Ui, app: &mut Uygulama) {
 }
 
 /// Hakkında → Güncellemeler: son denetimin sonucu ve elle denetim. Kurulabilecek yeni sürüm bulunursa bu pencere
-/// kapanır, güncelleme ekranı gelir (`ui/guncelleme.rs`); burada yalnızca kendini güncelleyemeyen kopya görünür.
+/// kapanır, güncelleme ekranı gelir (`ui/guncelleme.rs`); burada yalnızca ertelenen ya da kurulamayan sürüm görünür.
 fn guncelleme_bolumu(ui: &mut egui::Ui, app: &mut Uygulama) {
     use crate::guncelleme::{Durum, Hata, Kurulum};
     let ctx = ui.ctx().clone();
@@ -524,7 +524,12 @@ fn guncelleme_bolumu(ui: &mut egui::Ui, app: &mut Uygulama) {
                     ui.label(y(app.m(M::GuncellemeYeni), 13.5));
                     cip(ui, &format!("v{}", ys.surum), true);
                 });
-                aciklama(ui, app.m(if app.guncelleme.kurulum == Kurulum::Gelistirme { M::GuncellemeElle } else { M::GuncellemePaketYok }));
+                let m = match app.guncelleme.kurulum {
+                    _ if app.guncelleme.ertelendi => M::GuncellemeErtelendi,
+                    Kurulum::Gelistirme => M::GuncellemeElle,
+                    _ => M::GuncellemePaketYok,
+                };
+                aciklama(ui, app.m(m));
                 if crate::ui::tema::ikincil(ui, app.m(M::GuncellemeSayfa)).clicked() {
                     sayfa = Some(ys.sayfa.clone());
                 }

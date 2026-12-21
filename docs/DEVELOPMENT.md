@@ -66,12 +66,14 @@ bunları önermez. İlerleme: GitHub → Actions → Sürüm.
 
 ## Otomatik güncelleme
 
-Kod: `app/src/guncelleme/`, ekran: `app/src/ui/guncelleme.rs`. Güncelleme zorunludur; kullanıcı atlayamaz.
+Kod: `app/src/guncelleme/`, ekran: `app/src/ui/guncelleme.rs`. Güncelleme kendiliğinden başlar.
+Ekrandaki çarpı onu yalnızca o oturum için erteler (indirme bırakılır, hiçbir şey kurulmaz ve diske yazılmaz); ekran
+güncellenene kadar her açılışta yeniden gelir. Ertelendikten sonra Ayarlar → Hakkında'daki elle denetim de ekranı açar.
 
 1. **Denetim.** Her açılışta `github.com/nightbluees/RustKicket/releases/latest` adresinin yönlendiği etiket, çalışan
-   sürümle SemVer'e göre karşılaştırılır (bu istek GitHub API sınırını harcamaz). Yanıt en çok 4 sn beklenir; internet ya
-   da GitHub yoksa uygulama açılır. Yeni sürüm varsa notlar ve özet API'den, API sınırı dolmuşsa sürüm sayfasının dosya
-   listesinden alınır.
+   sürümle SemVer'e göre karşılaştırılır (bu istek GitHub API sınırını harcamaz). Uygulama
+   beklemeden açılır; denetim sürerken sağ altta küçük bir gösterge görünür, internet ya da GitHub yoksa bir şey
+   olmaz. Yeni sürüm varsa notlar ve özet API'den, API sınırı dolmuşsa sürüm sayfasının dosya listesinden alınır.
 2. **İndirme.** Ana ekran yerine güncelleme ekranı gelir, açık yayın ve sohbet kapatılır. Paket
    `%LOCALAPPDATA%\RustKicket\guncelleme`'ye iner; kesilirse temizlenip iki kez daha denenir. SHA-256 tutmazsa
    kurulmaz.
