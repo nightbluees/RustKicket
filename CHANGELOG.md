@@ -10,6 +10,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-21
+
 ### Added
 
 - Automatic updates: RustKicket checks for a new version every time it starts. If there is one, an update screen shows
