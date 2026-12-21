@@ -31,6 +31,7 @@
 - **Hafif.** Tamamen Rust ile yazıldı; tarayıcı motoru ana uygulamada çalışmaz. Bellek (RAM) kullanımı genellikle 130–170 MB arasındadır ve çoğunlukla 200 MB'ın altında kalır; yayın kalitesine ve bilgisayara göre değişebilir.
 - **Reklamsız ve telemetrisiz.** Uygulama yalnızca Kick'in sunucularıyla (ve güncellemeler için GitHub'la) konuşur. Bunu her test çalıştırması otomatik denetler.
 - **Şifreniz uygulamaya girmez.** İsterseniz giriş, Kick'in kendi sayfasında, ayrı bir pencerede yapılır.
+- **Düşük gecikme.** Yayını varsayılan olarak yaklaşık 3–4 saniye geriden, Kick'in kendi web oynatıcısına yakın bir gecikmeyle izlersiniz. [Nasıl çalışıyor?](#canlı-yayın-gecikmesi)
 
 ## Özellikler
 
@@ -59,6 +60,17 @@
   <source media="(prefers-color-scheme: light)" srcset="docs/images/themes-light.png">
   <img alt="Temalar ve diller: AMOLED Siyah, Siyah ve Beyaz tema, %70–%130 arayüz boyutu, altı dil." src="docs/images/themes-dark.png" width="100%">
 </picture>
+
+## Canlı yayın gecikmesi
+
+**Düşük gecikme** modunda (varsayılan) RustKicket yayını genellikle yaklaşık **3–4 saniye** geriden oynatır. Standart bir HLS oynatıcısı üç hedef süre geriden başlar; bu, Kick'te yaklaşık 18 saniye eder.
+
+- **Canlı uçtan başlar.** Kick'in yayın listeleri sıradaki video parçalarını önceden bildirir (`EXT-X-PREFETCH`); standart oynatıcılar bu satırları yok sayar. RustKicket bunları kullanır: oynatma, hâlâ üretilmekte olan parçadan başlar ve veri geldikçe oynatılır.
+- **Bağlantıya uyum sağlayan tampon.** 3 saniyeyle başlar. Bağlantı takılırsa kademe kademe 8 saniyeye kadar büyür, sonra yeniden küçülür ve canlı uca döner.
+- **Tahmin değil, ölçüm.** Gecikme, yayının içindeki zaman damgalarından hesaplanır ve oynatıcı çubuğunda canlı olarak gösterilir.
+- **Hız için görüntü kalitesinden ödün verilmez.** Kalite hiçbir zaman otomatik düşürülmez ve iki modda da aynıdır. **Kararlı** mod, zayıf bağlantılar için daha geriden oynatır.
+
+**Kick'in web oynatıcısıyla karşılaştırma:** Tek bir yayında yapılan yan yana testte (Aralık 2026) RustKicket yaklaşık 1,5 saniye geriden geldi. Bu farkın büyük bölümü bilinçli bir tercihtir: RustKicket yaklaşık 3 saniyelik, Kick'in oynatıcısı ise yaklaşık 2 saniyelik görüntüyü hazır tutar; böylece kısa bağlantı dalgalanmalarına daha çok pay kalır. Sonuç, yayına ve bağlantınıza göre değişir.
 
 ## Ekran görüntüleri
 
