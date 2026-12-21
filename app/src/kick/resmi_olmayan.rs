@@ -212,7 +212,7 @@ pub fn ayristir(slug: &str, v: &Value) -> KanalV2 {
         chatroom_id: v.pointer("/chatroom/id").and_then(|x| x.as_u64()),
         playback_url: v.get("playback_url").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(String::from),
         canli: ls.is_some(),
-        baslik: crate::localization::rtl::duzelt(ls.and_then(|l| l.get("session_title")).and_then(|x| x.as_str()).unwrap_or_default().to_string()),
+        baslik: ls.and_then(|l| l.get("session_title")).and_then(|x| x.as_str()).unwrap_or_default().to_string(),
         izleyici: ls.and_then(|l| l.get("viewer_count")).and_then(|x| x.as_u64()).unwrap_or(0),
         avatar: v.pointer("/user/profile_pic").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(String::from),
         baslangic: ls.and_then(|l| l.get("start_time").or(l.get("created_at"))).and_then(|x| x.as_str()).and_then(crate::zaman::iso_unix),
@@ -221,7 +221,7 @@ pub fn ayristir(slug: &str, v: &Value) -> KanalV2 {
         takipci: v.get("followers_count").or(v.get("followersCount")).and_then(sayi_ya_da_metin),
         // "verified" Kick'te ya true/false ya da bir nesne (onaylıysa null değil)
         onayli: v.get("verified").is_some_and(|x| x.as_bool().unwrap_or(!x.is_null())),
-        biyografi: crate::localization::rtl::duzelt(v.pointer("/user/bio").and_then(|x| x.as_str()).unwrap_or_default().trim().to_string()),
+        biyografi: v.pointer("/user/bio").and_then(|x| x.as_str()).unwrap_or_default().trim().to_string(),
         sosyal: ["instagram", "twitter", "youtube", "discord", "tiktok", "facebook"]
             .iter()
             .filter_map(|p| {

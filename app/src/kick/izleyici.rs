@@ -106,7 +106,7 @@ pub fn kayit_ayristir(v: &Value) -> Option<YayinKaydi> {
     let l = v.pointer("/data/livestream").filter(|l| l.is_object())?;
     let id = l.get("id").and_then(|x| x.as_str()).filter(|s| !s.is_empty())?.to_string();
     let s = |yol: &str| l.pointer(yol).and_then(|x| x.as_str()).unwrap_or_default().trim().to_string();
-    Some(YayinKaydi { id, baslik: crate::localization::rtl::duzelt(s("/title")), kategori: s("/category/name") })
+    Some(YayinKaydi { id, baslik: s("/title"), kategori: s("/category/name") })
 }
 
 /// `…/viewer-count` → (sayı, göster)

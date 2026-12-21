@@ -192,7 +192,7 @@ pub fn ceviri(m: M) -> &'static str {
         M::OauthHataBaslik => "فشل تسجيل الدخول",
         M::OauthHataMetin => "عُد إلى RustKicket وحاول مجددًا.",
         M::GirisYardimciHatasi => "تعذّر فتح نافذة تسجيل الدخول. جرّب إعادة تثبيت التطبيق.",
-        // Uzun metinlerde elle satır sonu: egui'nin kendi bölmesi Arapça satır sırasını ters çevirir (bkz. rtl.rs)
+        // Elle satır sonları cümleleri ayırır; genişliğe göre bölme `rtl::sar` ile (bkz. rtl.rs)
         M::GirisKartBaslik => "كلمة مرورك تبقى بينك وبين Kick",
         M::GirisKartMetin => "النافذة المفتوحة هي صفحة تسجيل الدخول الخاصة بـ Kick.\nلا يقرأ RustKicket كلمة مرورك ولا يحفظها.",
         M::GirisKartAyrinti => "التفاصيل",

@@ -3,7 +3,7 @@
 use crate::app::Uygulama;
 use crate::kick::sohbet::{Parca, Rozet, SohbetDurumu};
 use crate::kick::sohbet_kurali::{dakika_metni, saniye_metni, Kilit};
-use crate::localization::M;
+use crate::localization::{sistem_metni, M};
 use crate::ui::ikon::{self, Ikon};
 use crate::ui::tema::{self, CANLI, CIZGI, PANEL, SOLUK, UYARI, VURGU, YUZEY, YUZEY_UST};
 use eframe::egui::{self, Color32};
@@ -163,7 +163,7 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                                 Parca::Metin(t) => {
                                     let t = t.trim();
                                     if !t.is_empty() {
-                                        ui.label(egui::RichText::new(t).size(13.5));
+                                        tema::uzun_ham(ui, egui::RichText::new(t).size(13.5));
                                     }
                                 }
                                 Parca::Emote { id, ad } => match a.emoteler.get(id) {
@@ -201,15 +201,15 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
 
 const MESAJ_SINIRI: usize = 500;
 
-/// Kilidin kullanıcıya gösterilen sebebi
-fn kilit_metni(app: &Uygulama, k: &Kilit) -> String {
+/// Kilidin kullanıcıya gösterilen sebebi (Arapça mantıksal sırada; `tema::uzun_ham` ile çizilir)
+fn kilit_metni(k: &Kilit) -> String {
     match k {
         Kilit::Acik => String::new(),
-        Kilit::KaliciYasak => app.m(M::SohbetKilitYasak).to_string(),
-        Kilit::Susturuldu { kalan_sn } => app.m(M::SohbetKilitSusturma).replace("{}", &saniye_metni(*kalan_sn)),
-        Kilit::SadeceAbone => app.m(M::SohbetKilitAbone).to_string(),
-        Kilit::TakipGerekli => app.m(M::SohbetKilitTakip).to_string(),
-        Kilit::TakipSuresi { kalan_dk } => app.m(M::SohbetKilitTakipSure).replace("{}", &dakika_metni(*kalan_dk)),
+        Kilit::KaliciYasak => sistem_metni(M::SohbetKilitYasak).to_string(),
+        Kilit::Susturuldu { kalan_sn } => sistem_metni(M::SohbetKilitSusturma).replace("{}", &saniye_metni(*kalan_sn)),
+        Kilit::SadeceAbone => sistem_metni(M::SohbetKilitAbone).to_string(),
+        Kilit::TakipGerekli => sistem_metni(M::SohbetKilitTakip).to_string(),
+        Kilit::TakipSuresi { kalan_dk } => sistem_metni(M::SohbetKilitTakipSure).replace("{}", &dakika_metni(*kalan_dk)),
     }
 }
 
@@ -253,7 +253,7 @@ fn bilgi_dugmesi(app: &Uygulama, ui: &mut egui::Ui) {
         ui.label(tema::y(app.m(M::SohbetKurallari), 13.0));
         ui.add_space(4.0);
         if modlar.is_empty() {
-            ui.label(egui::RichText::new(app.m(M::SohbetHerkeseAcik)).size(12.5).color(SOLUK()));
+            tema::uzun(ui, egui::RichText::new(app.m(M::SohbetHerkeseAcik)).size(12.5).color(SOLUK()));
         }
         for m in modlar {
             ui.horizontal(|ui| {
@@ -267,7 +267,7 @@ fn bilgi_dugmesi(app: &Uygulama, ui: &mut egui::Ui) {
 
 /// Kilitliyken giriş alanının altındaki açıklama kartı: sebep + (varsa) tek tıkla Kick'te takip/abone
 fn kilit_karti(app: &mut Uygulama, ui: &mut egui::Ui, kilit: &Kilit) {
-    let metin = kilit_metni(app, kilit);
+    let metin = kilit_metni(kilit);
     let eylem = match kilit {
         Kilit::TakipGerekli => Some(M::KickteTakipEt),
         Kilit::SadeceAbone => Some(M::KickteAboneOl),
@@ -286,12 +286,12 @@ fn kilit_karti(app: &mut Uygulama, ui: &mut egui::Ui, kilit: &Kilit) {
                 let (r, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
                 ikon::ciz(ui.painter(), r, Ikon::Kilit, UYARI());
                 ui.vertical(|ui| {
-                    ui.add(egui::Label::new(egui::RichText::new(&metin).size(12.5).color(tema::METIN())).wrap());
+                    tema::uzun_ham(ui, egui::RichText::new(&metin).size(12.5).color(tema::METIN()));
                     if app.kanal_sayfasi_acik {
                         ui.add_space(4.0);
                         ui.horizontal_top(|ui| {
                             ui.add(egui::Spinner::new().size(12.0).color(VURGU()));
-                            ui.add(egui::Label::new(egui::RichText::new(app.m(M::KanalSayfasiAcik)).size(11.5).color(SOLUK())).wrap());
+                            tema::uzun(ui, egui::RichText::new(app.m(M::KanalSayfasiAcik)).size(11.5).color(SOLUK()));
                         });
                     } else if let Some(e) = eylem {
                         ui.add_space(6.0);

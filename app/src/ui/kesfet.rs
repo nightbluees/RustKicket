@@ -301,7 +301,7 @@ fn yayinlar(app: &mut Uygulama, ui: &mut egui::Ui) {
 fn hata_kutusu(app: &mut Uygulama, ui: &mut egui::Ui, h: Hata) {
     let m = app.hata_metni(&h);
     ortada(ui, |ui| {
-        ui.label(egui::RichText::new(m).size(15.0));
+        tema::uzun(ui, egui::RichText::new(m).size(15.0));
         ui.add_space(8.0);
         if tema::birincil(ui, app.m(M::Yenile)).clicked() {
             app.gozat_iste();
@@ -338,9 +338,9 @@ fn iskelet(ui: &mut egui::Ui, oran: f32, alt: f32) {
 
 fn kimlik_gerekli(app: &mut Uygulama, ui: &mut egui::Ui) {
     bilgi_karti(ui, |ui| {
-        ui.label(tema::k(app.m(M::KimlikGerekliBaslik), 18.0));
+        tema::uzun(ui, tema::k(app.m(M::KimlikGerekliBaslik), 18.0));
         ui.add_space(8.0);
-        ui.label(tema::s(app.m(M::KimlikGerekliAciklama), 13.5));
+        tema::uzun(ui, tema::s(app.m(M::KimlikGerekliAciklama), 13.5));
         ui.add_space(16.0);
         if tema::birincil(ui, app.m(M::AyarlariAc)).clicked() {
             app.ayarlar_acik = true;
@@ -488,7 +488,7 @@ fn kart(app: &mut Uygulama, ui: &mut egui::Ui, y: &Yayin, g: f32) -> KartTiklama
     alt.spacing_mut().item_spacing.y = 2.0;
     let ad_renk = tema::METIN().lerp_to_gamma(VURGU(), vurgu);
     alt.add(egui::Label::new(tema::k(&y.ad, 14.5).color(ad_renk)).truncate().show_tooltip_when_elided(false).selectable(false));
-    let baslik = if y.baslik.is_empty() { y.slug.as_str() } else { y.baslik.as_str() };
+    let baslik = if y.baslik.is_empty() { y.slug.clone() } else { crate::localization::rtl::gorsel(&y.baslik) };
     alt.add(egui::Label::new(egui::RichText::new(baslik).size(13.5).color(SOLUK())).truncate().show_tooltip_when_elided(false).selectable(false));
     alt.add_space(3.0);
     let mut sonuc = if cevap.clicked() { KartTiklama::Yayin } else { KartTiklama::Yok };
@@ -576,11 +576,11 @@ pub fn takip_goster(app: &mut Uygulama, ui: &mut egui::Ui) {
             if !kick && app.yerel.liste.is_empty() {
                 // Girişsiz ve yerel favori yok: favorilerin giriş gerektirmediği ve Kick takipleri için giriş anlatılır
                 bilgi_karti(ui, |ui| {
-                    ui.label(tema::k(app.m(M::FavoriBos), 18.0));
+                    tema::uzun(ui, tema::k(app.m(M::FavoriBos), 18.0));
                     ui.add_space(8.0);
-                    ui.label(tema::s(app.m(M::FavoriBosBilgi), 13.5));
+                    tema::uzun(ui, tema::s(app.m(M::FavoriBosBilgi), 13.5));
                     ui.add_space(12.0);
-                    ui.label(tema::s(app.m(M::TakipGirisBilgi), 13.5));
+                    tema::uzun(ui, tema::s(app.m(M::TakipGirisBilgi), 13.5));
                     ui.add_space(16.0);
                     if app.giris_bekleniyor {
                         ui.spinner();
@@ -598,7 +598,7 @@ pub fn takip_goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                     iskelet(ui, 16.0 / 9.0, 70.0);
                 } else if let Some(h) = hata {
                     ortada(ui, |ui| {
-                        ui.label(egui::RichText::new(h).size(15.0));
+                        tema::uzun(ui, egui::RichText::new(h).size(15.0));
                         ui.add_space(8.0);
                         if tema::birincil(ui, app.m(M::Yenile)).clicked() {
                             if kick {
@@ -609,13 +609,13 @@ pub fn takip_goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                     });
                 } else if app.favoriler.is_empty() && app.yerel.liste.is_empty() {
                     ortada(ui, |ui| {
-                        ui.label(egui::RichText::new(app.m(M::FavoriYok)).size(15.0));
+                        tema::uzun(ui, egui::RichText::new(app.m(M::FavoriYok)).size(15.0));
                         ui.add_space(6.0);
-                        ui.label(tema::s(app.m(M::TakipBilgi), 13.0));
+                        tema::uzun(ui, tema::s(app.m(M::TakipBilgi), 13.0));
                     });
                 } else {
                     ortada(ui, |ui| {
-                        ui.label(egui::RichText::new(app.m(M::TakipCanliYok)).size(15.0));
+                        tema::uzun(ui, egui::RichText::new(app.m(M::TakipCanliYok)).size(15.0));
                     });
                 }
                 return;

@@ -4,7 +4,8 @@ use crate::app::Uygulama;
 use crate::localization::{Dil, M};
 use crate::ui::ikon::{self, Ikon};
 use crate::ui::tema::{
-    k, kalin, odak_halkasi, y, yari, ANAHTAR_G, CIZGI, ETIKET_METIN, KONTROL, KONTROL_BASILI, KONTROL_UST, KOSE, METIN, SOLUK, UYARI, VURGU, YUZEY, YUZEY_UST,
+    ipucu_metni, k, kalin, odak_halkasi, uzun, y, yari, yerlestir, ANAHTAR_G, CIZGI, ETIKET_METIN, KONTROL, KONTROL_BASILI, KONTROL_UST, KOSE, METIN, SOLUK,
+    UYARI, VURGU, YUZEY, YUZEY_UST,
 };
 use eframe::egui;
 
@@ -119,8 +120,8 @@ fn ayar_karti(ui: &mut egui::Ui, simge: Ikon, ad: &str, metin: &str, kontrol_g: 
     let w = ui.available_width();
     let kontrol_yeri = if kontrol_g > 0.0 { kontrol_g + ARA + 4.0 } else { 0.0 };
     let yazi_g = (w - 2.0 * ic - SIMGE - ARA - kontrol_yeri).max(80.0);
-    let ad_gal = ui.painter().layout(ad.to_owned(), egui::FontId::new(14.0, yari()), METIN(), yazi_g);
-    let metin_gal = ui.painter().layout(metin.to_owned(), egui::FontId::proportional(12.5), ikincil_renk(), yazi_g);
+    let ad_gal = yerlestir(ui, ad, egui::FontId::new(14.0, yari()), METIN(), yazi_g);
+    let metin_gal = yerlestir(ui, metin, egui::FontId::proportional(12.5), ikincil_renk(), yazi_g);
     let yazi_h = ad_gal.size().y + 4.0 + metin_gal.size().y;
     let boyut = egui::vec2(w, yazi_h.max(SIMGE) + 2.0 * ic);
     let (r, c) = ui.allocate_exact_size(boyut, if tiklanir { egui::Sense::click() } else { egui::Sense::hover() });
@@ -234,7 +235,7 @@ pub enum AyarSekmesi {
 
 /// Açıklama metni: her zaman sütun genişliğinde satır kırar (yatay düzen içinde bile pencereyi genişletmez)
 fn aciklama(ui: &mut egui::Ui, metin: &str) {
-    ui.add(egui::Label::new(egui::RichText::new(metin).color(ikincil_renk()).size(12.5)).wrap());
+    uzun(ui, egui::RichText::new(metin).color(ikincil_renk()).size(12.5));
 }
 
 /// Küçük etiket hapı (durum/özellik rozeti)
@@ -416,7 +417,7 @@ fn ozellik(ui: &mut egui::Ui, genislik: f32, hedef_h: f32, simge: Ikon, baslik: 
                     ikon::ciz(ui.painter(), r.shrink(5.5), simge, VURGU());
                     ui.add(egui::Label::new(y(baslik, 13.0)).truncate());
                 });
-                ui.add(egui::Label::new(egui::RichText::new(metin).color(ikincil_renk()).size(12.0)).wrap());
+                uzun(ui, egui::RichText::new(metin).color(ikincil_renk()).size(12.0));
                 let dogal = ui.min_rect().height();
                 if hedef_h > dogal {
                     ui.add_space(hedef_h - dogal);
@@ -489,7 +490,7 @@ fn hakkinda(ui: &mut egui::Ui, app: &mut Uygulama) {
                     ui.add_space(10.0);
                     cip(ui, &format!("v{}", env!("CARGO_PKG_VERSION")), true);
                 });
-                ui.add(egui::Label::new(egui::RichText::new(app.m(M::HakkindaSlogan)).color(ikincil_renk()).size(12.5)).wrap());
+                uzun(ui, egui::RichText::new(app.m(M::HakkindaSlogan)).color(ikincil_renk()).size(12.5));
             });
         });
         // Eylemler: kaynak kodu, sürüm notları, sorun bildirme (tarayıcıda açılır) ve tanılama raporu.
@@ -508,7 +509,10 @@ fn hakkinda(ui: &mut egui::Ui, app: &mut Uygulama) {
                     crate::kick::oauth::tarayicida_ac(adres);
                 }
             }
-            if ikonlu_dugme(ui, Ikon::Kopyala, app.m(M::SistemBilgisiKopyala), false, true).on_hover_text(app.m(M::SistemBilgisiAciklama)).clicked() {
+            if ikonlu_dugme(ui, Ikon::Kopyala, app.m(M::SistemBilgisiKopyala), false, true)
+                .on_hover_text(ipucu_metni(ui, app.m(M::SistemBilgisiAciklama)))
+                .clicked()
+            {
                 let rapor = crate::sistem_bilgisi::metin(app, ui.ctx());
                 ui.ctx().copy_text(rapor);
                 app.bildir(app.m(M::SistemBilgisiKopyalandi));
@@ -530,7 +534,7 @@ fn hakkinda(ui: &mut egui::Ui, app: &mut Uygulama) {
             p.rect(r, f32::from(KART_R), YUZEY(), egui::Stroke::new(1.0, CIZGI()), egui::StrokeKind::Inside);
             ikon::ciz(p, egui::Rect::from_center_size(egui::pos2(r.center().x, r.top() + 20.0), egui::vec2(18.0, 18.0)), simge, VURGU());
             let yazi = egui::FontId::new(11.5, yari());
-            let galley = p.layout(app.m(metin).to_owned(), yazi, METIN(), r.width() - 12.0);
+            let galley = yerlestir(ui, app.m(metin), yazi, METIN(), r.width() - 12.0);
             let pos = egui::pos2(r.center().x - galley.size().x / 2.0, r.top() + 34.0);
             p.galley(pos, galley, METIN());
         }
@@ -538,7 +542,7 @@ fn hakkinda(ui: &mut egui::Ui, app: &mut Uygulama) {
 
     // Genel bakış (sol menüde "Hakkında" zaten seçili olduğundan başlık tekrar edilmez)
     ust_baslik(ui, app.m(M::HakkindaGenelBakis));
-    ui.add(egui::Label::new(egui::RichText::new(app.m(M::HakkindaGiris)).size(12.5).color(METIN())).wrap());
+    uzun(ui, egui::RichText::new(app.m(M::HakkindaGiris)).size(12.5).color(METIN()));
 
     // Özellikler: 4×2 simetrik ızgara (satırdaki kutular aynı yükseklikte) + tam genişlikte yatay son kart
     ust_baslik(ui, app.m(M::HakkindaOzellikler));
@@ -618,7 +622,7 @@ fn guncelleme_bolumu(ui: &mut egui::Ui, app: &mut Uygulama) {
             }
             Durum::Hata { hata, .. } => {
                 let m = if *hata == Hata::Ag { M::GuncellemeHataAg } else { M::GuncellemeHataSunucu };
-                ui.add(egui::Label::new(egui::RichText::new(app.m(m)).color(UYARI()).size(12.5)).wrap());
+                uzun(ui, egui::RichText::new(app.m(m)).color(UYARI()).size(12.5));
             }
             Durum::Yeni(ys) => {
                 ui.horizontal(|ui| {
@@ -908,7 +912,7 @@ pub fn goster(app: &mut Uygulama, ctx: &egui::Context) {
                                                 }
                                             });
                                             if app.oturum_kullanici.is_none() && !app.kimlik_hazir() {
-                                                ui.label(egui::RichText::new(app.m(M::GirisOnce)).color(UYARI()).size(12.0));
+                                                uzun(ui, egui::RichText::new(app.m(M::GirisOnce)).color(UYARI()).size(12.0));
                                             }
                                         });
                                 }

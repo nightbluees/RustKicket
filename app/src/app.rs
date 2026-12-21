@@ -829,7 +829,7 @@ impl Uygulama {
         kart_goster(ctx, "web_giris_karti", 380.0, ui::ikon::Ikon::Kilit, self.m(M::GirisKartBaslik), self.m(M::GirisKartMetin), |ui| {
             if ayrinti {
                 ui.add_space(8.0);
-                ui.add(egui::Label::new(egui::RichText::new(self.m(M::GirisKartAyrintiMetin)).size(12.5).color(ui::tema::SOLUK())).wrap());
+                ui::tema::uzun(ui, egui::RichText::new(self.m(M::GirisKartAyrintiMetin)).size(12.5).color(ui::tema::SOLUK()));
             }
             ui.add_space(14.0);
             ui.horizontal(|ui| {
@@ -2807,7 +2807,7 @@ impl Uygulama {
                     .shadow(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: egui::Color32::from_black_alpha(120) })
                     .show(ui, |ui| {
                         ui.set_max_width(360.0);
-                        ui.label(metin);
+                        ui::tema::uzun(ui, egui::RichText::new(metin));
                     });
             });
     }
@@ -2834,10 +2834,10 @@ fn kart_goster(ctx: &egui::Context, id: &str, genislik: f32, ikon: ui::ikon::Iko
                     let (r, _) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::hover());
                     ui::ikon::ciz(ui.painter(), r, ikon, ui::tema::VURGU());
                     ui.add_space(4.0);
-                    ui.add(egui::Label::new(ui::tema::k(baslik, 15.0).color(ui::tema::METIN())).wrap());
+                    ui::tema::uzun(ui, ui::tema::k(baslik, 15.0).color(ui::tema::METIN()));
                 });
                 ui.add_space(8.0);
-                ui.add(egui::Label::new(egui::RichText::new(metin).size(13.0).color(ui::tema::SOLUK())).wrap());
+                ui::tema::uzun(ui, egui::RichText::new(metin).size(13.0).color(ui::tema::SOLUK()));
                 icerik(ui);
             });
     });

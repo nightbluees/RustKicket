@@ -151,16 +151,16 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                         });
                     }
                     if let Some(h) = app.takip_hatasi.clone() {
-                        ui.label(egui::RichText::new(h).size(11.5).color(tema::UYARI()));
+                        tema::uzun(ui, egui::RichText::new(h).size(11.5).color(tema::UYARI()));
                         if ui.small_button(app.m(M::Yenile)).clicked() {
                             app.takip_yenile();
                         }
                     }
                     if favoriler.is_empty() && !app.takip_cekiliyor {
                         bilgi_kutusu(ui, |ui| {
-                            ui.label(tema::y(app.m(M::FavoriYok), 13.0));
+                            tema::uzun(ui, tema::y(app.m(M::FavoriYok), 13.0));
                             ui.add_space(4.0);
-                            ui.label(tema::s(app.m(M::TakipBilgi), 12.0));
+                            tema::uzun(ui, tema::s(app.m(M::TakipBilgi), 12.0));
                         });
                     }
                 }
@@ -287,7 +287,7 @@ fn yerel_bolumu(app: &mut Uygulama, ui: &mut egui::Ui, satirlar: &[Satir], topla
                 ui.spacing_mut().interact_size.y = 0.0;
                 ui.spacing_mut().item_spacing.x = 0.0;
                 ui.add_space(BASLIK_PAYI);
-                ui.add(egui::Label::new(tema::s(app.m(M::YerelFavoriNot), 11.5)).wrap());
+                tema::uzun(ui, tema::s(app.m(M::YerelFavoriNot), 11.5));
             });
             ui.add_space(6.0);
         }
@@ -300,16 +300,16 @@ fn yerel_bolumu(app: &mut Uygulama, ui: &mut egui::Ui, satirlar: &[Satir], topla
         }
         if let Some(h) = app.yerel_hatasi.clone() {
             // Hata: favoriler ve son bilinen durumlar korunur, yalnızca uyarı
-            ui.label(egui::RichText::new(h).size(11.5).color(tema::UYARI()));
+            tema::uzun(ui, egui::RichText::new(h).size(11.5).color(tema::UYARI()));
         }
         if toplam == 0 {
             bilgi_kutusu(ui, |ui| {
-                ui.label(tema::y(app.m(M::FavoriBos), 13.0));
+                tema::uzun(ui, tema::y(app.m(M::FavoriBos), 13.0));
                 ui.add_space(4.0);
-                ui.label(tema::s(app.m(M::FavoriBosBilgi), 12.0));
+                tema::uzun(ui, tema::s(app.m(M::FavoriBosBilgi), 12.0));
                 if misafir {
                     ui.add_space(8.0);
-                    ui.label(tema::s(app.m(M::TakipGirisBilgi), 12.0));
+                    tema::uzun(ui, tema::s(app.m(M::TakipGirisBilgi), 12.0));
                     if !app.giris_bekleniyor {
                         ui.add_space(10.0);
                         if tema::ikincil(ui, app.m(M::GirisYapKisa)).clicked() {

@@ -10,6 +10,11 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- Arabic text that wraps onto several lines now reads from top to bottom. The end of the sentence used to appear on the
+  first line, for example in Settings, the side panel, information cards, long stream titles and chat messages.
+
 ## [0.8.0] — 2026-12-21 — Tasarım iyileştirmeleri ve gizlilik seçenekleri
 
 ### Added

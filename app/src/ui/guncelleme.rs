@@ -106,7 +106,7 @@ fn icerik(app: &Uygulama, ui: &mut egui::Ui, kisa: bool) -> (bool, Option<String
         surumler(ui, &yeni.surum.to_string());
         ui.add_space(ara);
         if hata.is_none() && !yazilamaz {
-            ui.add(egui::Label::new(RichText::new(app.m(M::GuncellemeVarMetin)).size(13.5).color(SOLUK())).wrap());
+            tema::uzun(ui, RichText::new(app.m(M::GuncellemeVarMetin)).size(13.5).color(SOLUK()));
         }
     });
     ui.add_space(if kisa { 4.0 } else { 12.0 });
@@ -121,7 +121,7 @@ fn icerik(app: &Uygulama, ui: &mut egui::Ui, kisa: bool) -> (bool, Option<String
                 Some(Hata::Kurulum(_)) => M::GuncellemeHataKurulum,
                 Some(Hata::YarimKaldi) => M::GuncellemeHataYarimKaldi,
             };
-            ui.add(egui::Label::new(RichText::new(app.m(m)).size(13.5).color(UYARI())).wrap());
+            tema::uzun(ui, RichText::new(app.m(m)).size(13.5).color(UYARI()));
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 tekrar = !yazilamaz && tema::birincil(ui, app.m(M::GuncellemeTekrarDene)).clicked();
@@ -142,7 +142,7 @@ fn icerik(app: &Uygulama, ui: &mut egui::Ui, kisa: bool) -> (bool, Option<String
                 ui.spacing_mut().item_spacing.y = 6.0;
                 for (baslik, metin) in &yeni.notlar {
                     let yazi = if *baslik { y(metin, 13.0).color(METIN()) } else { RichText::new(metin).size(13.0).color(SOLUK().lerp_to_gamma(METIN(), 0.3)) };
-                    ui.add(egui::Label::new(yazi).wrap());
+                    tema::uzun_ham(ui, yazi);
                 }
             });
         });
@@ -213,7 +213,7 @@ fn asamalar(app: &Uygulama, ui: &mut egui::Ui) {
             SOLUK()
         };
         // Uzun çeviriler komşu aşamaya taşmasın
-        let yazi = p.layout(app.m(*ad).to_owned(), FontId::new(12.0, tema::yari()), renk, hucre - 6.0);
+        let yazi = tema::yerlestir(ui, app.m(*ad), FontId::new(12.0, tema::yari()), renk, hucre - 6.0);
         p.galley(pos2(m.x - yazi.size().x / 2.0, r.top() + 27.0), yazi, renk);
     }
     ui.add_space(12.0);

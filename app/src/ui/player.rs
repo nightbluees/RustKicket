@@ -323,7 +323,7 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
     if let Some(g) = app.olculen_gecikme {
         let metin = if app.ayarlar.dil == crate::localization::Dil::Turkce { format!("{g:.1} sn").replace('.', ",") } else { format!("{g:.1} s") };
         if genislik >= 640.0 {
-            cui.label(tema::y(&metin, 13.0).color(ikon::VIDEO_METIN)).on_hover_text(app.m(M::GecikmeIpucu));
+            cui.label(tema::y(&metin, 13.0).color(ikon::VIDEO_METIN)).on_hover_text(tema::ipucu_metni(&cui, app.m(M::GecikmeIpucu)));
         } else {
             canli_cevap.on_hover_text(format!("{metin} — {}", app.m(M::GecikmeIpucu)));
         }
@@ -456,7 +456,7 @@ fn ayar_menusu(app: &mut Uygulama, ctx: &egui::Context, dugme: egui::Rect) {
                     });
                     if app.ayarlar.ses_modu {
                         ui.add_space(2.0);
-                        ui.add(egui::Label::new(tema::y(app.m(M::SesModundaKaliteYok), 12.0).color(MENU_SOLUK)).wrap());
+                        tema::uzun(ui, tema::y(app.m(M::SesModundaKaliteYok), 12.0).color(MENU_SOLUK));
                     }
                 });
         });
@@ -588,7 +588,7 @@ fn kaydirilabilir_sayfa(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Conte
 fn cevrimdisi_karti(app: &mut Uygulama, ui: &mut egui::Ui, w: f32) {
     let Some(k) = app.secili.clone() else { return };
     // Yükseklik içeriğe göre (dar pencerede açıklama iki-üç satıra iner, düğme kesilmesin)
-    let aciklama_h = ui.painter().layout(app.m(M::CevrimdisiAciklama).to_string(), egui::FontId::proportional(13.0), SOLUK(), (w - 80.0).min(520.0)).size().y;
+    let aciklama_h = tema::yerlestir(ui, app.m(M::CevrimdisiAciklama), egui::FontId::proportional(13.0), SOLUK(), (w - 80.0).min(520.0)).size().y;
     let gereken = 196.0 + aciklama_h;
     let h = (w * 0.28).clamp(200.0, 300.0).max(gereken);
     let (r, _) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::hover());
@@ -618,7 +618,7 @@ fn cevrimdisi_karti(app: &mut Uygulama, ui: &mut egui::Ui, w: f32) {
     is.halign = egui::Align::Center;
     let gal = ui.fonts_mut(|f| f.layout_job(is));
     p.galley(egui::pos2(r.center().x, baslik_y - gal.size().y / 2.0), gal, tema::METIN());
-    let aciklama = p.layout(app.m(M::CevrimdisiAciklama).to_string(), egui::FontId::proportional(13.0), SOLUK(), (w - 80.0).min(520.0));
+    let aciklama = tema::yerlestir(ui, app.m(M::CevrimdisiAciklama), egui::FontId::proportional(13.0), SOLUK(), (w - 80.0).min(520.0));
     let ay = baslik_y + 18.0;
     p.galley(egui::pos2(r.center().x - aciklama.size().x / 2.0, ay), aciklama.clone(), SOLUK());
     // "Yeniden kontrol et" düğmesi
@@ -761,7 +761,7 @@ fn yayin_karti(app: &mut Uygulama, ui: &mut egui::Ui, k: &SeciliKanal) {
         // Satır yüksekliği = etiket yüksekliği: kategori yazısı etiketlerle aynı hizada durur
         ui.spacing_mut().interact_size.y = 22.0;
         if !k.baslik.is_empty() {
-            ui.add(egui::Label::new(tema::k(&k.baslik, 16.5)).wrap());
+            tema::uzun_ham(ui, tema::k(&k.baslik, 16.5));
         } else if yukleniyor {
             // Başlık gelene kadar aynı yükseklikte yer tutucu (sonradan içerik aşağı kaymaz)
             tema::iskelet_cubuk(ui, ui.available_width() * 0.45, 20.0);
@@ -906,7 +906,7 @@ fn hakkinda(app: &mut Uygulama, ui: &mut egui::Ui) {
             });
         }
         if !v.biyografi.is_empty() {
-            ui.label(egui::RichText::new(&v.biyografi).size(14.5).color(tema::METIN()));
+            tema::uzun_ham(ui, egui::RichText::new(&v.biyografi).size(14.5).color(tema::METIN()));
         }
     });
 }
@@ -991,7 +991,7 @@ fn takip_dugmesi(app: &mut Uygulama, ui: &mut egui::Ui, k: &SeciliKanal) {
     if ustunde {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    let cevap = if isleniyor { cevap.on_hover_text(app.m(M::KanalSayfasiAcik)) } else { cevap };
+    let cevap = if isleniyor { cevap.on_hover_text(tema::ipucu_metni(ui, app.m(M::KanalSayfasiAcik))) } else { cevap };
     if cevap.clicked() {
         app.takip_dugmesi();
     }

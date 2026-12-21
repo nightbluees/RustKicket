@@ -189,6 +189,78 @@ pub fn s(metin: impl Into<String>, boyut: f32) -> RichText {
     RichText::new(metin).size(boyut).color(SOLUK())
 }
 
+// ---- Birden çok satıra inebilen metin ----
+// egui'nin kendi satır bölmesi Arapçada cümleyi sondan başlatır (bkz. localization/rtl.rs); öteki dillerde metin olduğu gibi
+// geçer. Uzun metin düz `ui.label` ile değil bunlarla çizilir.
+
+/// Arapça metni bu genişlikte satırlara böl. `ham`: metin mantıksal sırada (dışarıdan gelen metin); değilse arayüz metni.
+/// Değişiklik gerekmiyorsa None (Arapça değil ya da tek satıra sığıyor).
+fn sarili(ui: &egui::Ui, metin: &str, bicim: &egui::TextFormat, genislik: f32, girinti: f32, ham: bool) -> Option<String> {
+    use crate::localization::rtl;
+    if !rtl::arapca_var(metin) || !genislik.is_finite() {
+        return None;
+    }
+    // Aynı metin her karede çizilir: bölünmüş hali saklanır (dolunca baştan başlar)
+    thread_local!(static ONBELLEK: std::cell::RefCell<std::collections::HashMap<u64, Option<String>>> = Default::default());
+    const EN_COK: usize = 512;
+    let anahtar = egui::util::hash((metin, &bicim.font_id, genislik.to_bits(), girinti.to_bits(), ui.ctx().pixels_per_point().to_bits(), ham));
+    if let Some(s) = ONBELLEK.with_borrow(|o| o.get(&anahtar).cloned()) {
+        return s;
+    }
+    let asil = if ham { Some(metin) } else { rtl::asil(metin) };
+    let sonuc = asil.map(|asil| {
+        rtl::sar(asil, !ham, girinti > 0.0, |satir, ilk| {
+            let is = egui::text::LayoutJob::single_section(satir.to_owned(), egui::TextFormat { line_height: None, ..bicim.clone() });
+            ui.fonts_mut(|f| f.layout_job(is)).size().x <= genislik - if ilk { girinti } else { 0.0 }
+        })
+    });
+    let sonuc = sonuc.filter(|s| s != metin);
+    ONBELLEK.with_borrow_mut(|o| {
+        if o.len() >= EN_COK {
+            o.clear();
+        }
+        o.insert(anahtar, sonuc.clone());
+    });
+    sonuc
+}
+
+fn uzun_etiket(ui: &mut egui::Ui, yazi: RichText, ham: bool) -> egui::Response {
+    if !crate::localization::rtl::arapca_var(yazi.text()) {
+        return ui.add(egui::Label::new(yazi).wrap());
+    }
+    let is = egui::WidgetText::from(yazi).into_layout_job(ui.style(), egui::FontSelection::Default, ui.text_valign());
+    let mut is = Arc::unwrap_or_clone(is);
+    let genislik = ui.available_width();
+    // Sarmalayan yatay düzende yazı önceki öğenin yanından başlar (egui'nin `Label`'ı gibi)
+    let girinti = if ui.layout().is_horizontal() && ui.layout().main_wrap() { genislik - ui.available_size_before_wrap().x } else { 0.0 };
+    if let Some(m) = sarili(ui, &is.text, &is.sections[0].format, genislik, girinti, ham) {
+        is = egui::text::LayoutJob::single_section(m, is.sections[0].format.clone());
+    }
+    ui.add(egui::Label::new(is).wrap())
+}
+
+/// Satırlara bölünebilen arayüz metni (`app.m(..)`)
+pub fn uzun(ui: &mut egui::Ui, yazi: RichText) -> egui::Response {
+    uzun_etiket(ui, yazi, false)
+}
+
+/// Satırlara bölünebilen, dışarıdan gelen metin (sohbet mesajı, yayın başlığı, biyografi): mantıksal sırada verilir
+pub fn uzun_ham(ui: &mut egui::Ui, yazi: RichText) -> egui::Response {
+    uzun_etiket(ui, yazi, true)
+}
+
+/// `Painter::layout`'un karşılığı: arayüz metnini verilen genişlikte satırlara bölerek yerleştir
+pub fn yerlestir(ui: &egui::Ui, metin: &str, yazi: FontId, renk: Color32, genislik: f32) -> Arc<egui::Galley> {
+    let m = sarili(ui, metin, &egui::TextFormat::simple(yazi.clone(), renk), genislik, 0.0, false);
+    ui.painter().layout(m.unwrap_or_else(|| metin.to_owned()), yazi, renk, genislik)
+}
+
+/// `on_hover_text` için arayüz metni: ipucu balonunun genişliğinde bölünür
+pub fn ipucu_metni(ui: &egui::Ui, metin: &str) -> String {
+    let bicim = egui::TextFormat::simple(egui::TextStyle::Body.resolve(ui.style()), METIN());
+    sarili(ui, metin, &bicim, ui.spacing().tooltip_width, 0.0, false).unwrap_or_else(|| metin.to_owned())
+}
+
 fn yazi_tipleri(ctx: &egui::Context) {
     let mut f = egui::FontDefinitions::empty();
     for (ad, veri) in
@@ -634,5 +706,61 @@ mod testler {
         assert_eq!(super::kisa_sayi(81712), "81,7 B");
         assert_eq!(super::kisa_sayi(90000), "90 B");
         assert_eq!(super::kisa_sayi(1_260_000), "1,3 Mn");
+    }
+
+    /// Gerçek yazı tipleriyle: bölünen Arapça metni egui yeniden bölmez (bölerse satır sırası yine bozulur)
+    #[test]
+    fn arapca_satirlari_egui_yeniden_bolmez() {
+        use super::*;
+        use crate::localization::{rtl, t, Dil, M};
+        let ctx = egui::Context::default();
+        yazi_tipleri(&ctx);
+        let mut bolunen = 0;
+        let mut kare = |ui: &mut egui::Ui| {
+            for m in M::TUMU {
+                for (yazi, genislik) in [(FontId::proportional(12.5), 330.0), (FontId::new(14.0, yari()), 240.0), (FontId::new(15.0, kalin()), 451.3)] {
+                    let metin = t(Dil::Arapca, *m);
+                    let g = yerlestir(ui, metin, yazi.clone(), Color32::WHITE, genislik);
+                    let satir = g.text().split('\n').count();
+                    assert_eq!(g.rows.len(), satir, "{m:?} {genislik}: {:?}", g.text());
+                    if satir > metin.split('\n').count() {
+                        bolunen += 1;
+                        // Cümlenin ilk sözcüğü en üst satırın en sağında
+                        let asil = rtl::asil(metin).unwrap();
+                        let ilk = rtl::gorsel(asil.split_whitespace().next().unwrap());
+                        assert!(g.text().split('\n').next().unwrap().ends_with(&ilk), "{m:?}: {:?}", g.text());
+                    } else {
+                        assert!(satir > 1 || g.text() == metin, "{m:?}");
+                    }
+                    // Öteki diller egui'ye olduğu gibi gider
+                    let ingilizce = t(Dil::English, *m);
+                    assert_eq!(yerlestir(ui, ingilizce, yazi, Color32::WHITE, genislik).text(), ingilizce);
+                }
+            }
+        };
+        ctx.run_ui(Default::default(), |ui| kare(ui)).textures_delta.clear();
+        assert!(bolunen > 50, "{bolunen}");
+    }
+
+    /// Sarmalayan yatay düzende (sohbet: rozet, ad, mesaj) ilk satır önceki öğenin yanından başlar
+    #[test]
+    fn arapca_sohbet_mesaji_adin_yanindan_baslar() {
+        use super::*;
+        let ctx = egui::Context::default();
+        yazi_tipleri(&ctx);
+        let mesaj = "بيت كلب شمس قمر ورد نهر جبل بحر بيت كلب شمس قمر ورد نهر جبل بحر";
+        let mut cikti = ctx.run_ui(Default::default(), |ui| {
+            ui.set_max_width(180.0);
+            for ad_g in [40.0, 100.0, 175.0] {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(4.0, 1.0);
+                    let (ad, _) = ui.allocate_exact_size(egui::vec2(ad_g, 18.0), egui::Sense::hover());
+                    let c = uzun_ham(ui, RichText::new(mesaj).size(13.5));
+                    assert!(c.rect.right() <= ui.max_rect().right() + 1.0, "{ad_g}: {:?}", c.rect);
+                    assert!(c.rect.bottom() > ad.bottom() + 20.0, "{ad_g}: {:?}", c.rect);
+                });
+            }
+        });
+        cikti.textures_delta.clear();
     }
 }

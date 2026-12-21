@@ -179,14 +179,8 @@ pub fn mesaj_ayristir(ic: &Value) -> Option<Mesaj> {
         kullanici: ic.pointer("/sender/username").and_then(|x| x.as_str()).unwrap_or("?").to_string(),
         renk: ic.pointer("/sender/identity/color").and_then(|x| x.as_str()).and_then(renk),
         rozetler: rozetleri_ayristir(ic.pointer("/sender/identity")),
-        // Arapça metin egui'de bağlı ve sağdan sola görünsün diye görsel sıraya çevrilir (Latin metne dokunulmaz)
-        parcalar: parcala(icerik)
-            .into_iter()
-            .map(|p| match p {
-                Parca::Metin(t) => Parca::Metin(crate::localization::rtl::duzelt(t)),
-                e => e,
-            })
-            .collect(),
+        // Mantıksal sırada: Arapça çizilirken çevrilir (`tema::uzun_ham`)
+        parcalar: parcala(icerik),
         cizim_olcusu: Default::default(),
     })
 }
