@@ -94,7 +94,8 @@ jobs:
           $zip = "dist\RustKicket-$env:SURUM-windows-x64.zip"
           $setup = "dist\RustKicket-$env:SURUM-setup.exe"
           $on = $env:SURUM -match '-'
-          $ek = if ($on) { @('--prerelease') } else { @() }
+          # @( ) en dista olmali: tek ogeli dizi if'ten cikinca metne doner, @ek de onu harf harf gonderir (0.7.0 bu yuzden takildi)
+          $ek = @(if ($on) { '--prerelease' })
           gh release create $env:ETIKET $setup $zip --draft --title "RustKicket $env:SURUM" --notes-file "$env:RUNNER_TEMP\notlar.md" --verify-tag @ek
           if ($LASTEXITCODE -ne 0) { throw 'Release taslağı oluşturulamadı' }
 
@@ -114,6 +115,6 @@ jobs:
             Write-Host "$ad $bulunan"
           }
 
-          $son = if ($on) { @() } else { @('--latest') }
+          $son = @(if (-not $on) { '--latest' })
           gh release edit $env:ETIKET --draft=false @son
           if ($LASTEXITCODE -ne 0) { throw 'Release yayımlanamadı (taslak duruyor)' }
