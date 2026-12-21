@@ -21,6 +21,7 @@ app/src/
     indirme.rs           indirme, yeniden deneme, doğrulama, açma, yeni sürümü sınama
     kurulum.rs           dosya değiştirme (geri alınabilir), yeniden açma, süreçler arası kilit
     gunluk.rs            updater.log
+  izleme_gecmisi.rs    Son İzlenenler: kaydın ve okumanın tek kapısı (Ayarlar → Genel → İzleme Geçmişi); alanları özel
   logging.rs           günlük dosyası ve çökme kaydı
   onbellek.rs          disk resim önbelleği
   onizleme.rs          Gözat kartı canlı önizlemesi
@@ -35,7 +36,7 @@ app/src/
     kimlik.rs            Windows Kimlik Bilgisi Yöneticisi
   video/               GStreamer playbin3 → appsink → egui dokusu; vekil.rs yerel HLS liste aracısı;
                        ortam.rs Sinematik ışık (kareden küçük bulanık doku)
-  ui/                  arayüz parçaları
+  ui/                  arayüz parçaları; ortak renk, köşe, düğme, menü ve giriş kutusu bileşenleri tema.rs'te
   localization/        6 dil (eksik çeviri derleme hatasıdır)
 app/tests/gizlilik.rs  telemetri ve izinsiz sunucu denetimi
 ```

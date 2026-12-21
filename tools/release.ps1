@@ -6,6 +6,7 @@
 #   .\tools\release.ps1                       düzeyi CHANGELOG'dan seçer (aşağıya bakın), commit + etiket
 #   .\tools\release.ps1 -Tur yama             zorla: yama | kucuk | buyuk
 #   .\tools\release.ps1 -Surum 1.0.0-rc.1     sürümü elle ver (ön sürüm de olur)
+#   .\tools\release.ps1 -Ad "Kısa ad"         sürüme ad verir: GitHub'daki başlık "RustKicket X.Y.Z - Kısa ad" olur
 #   .\tools\release.ps1 -Gonder               ayrıca main'i ve etiketi GitHub'a gönderir (yayımlamayı başlatır)
 #   .\tools\release.ps1 -Notlar 0.2.0 -Cikti notlar.md   o sürümün CHANGELOG bölümünü dosyaya yazar (iş akışı kullanır)
 #
@@ -15,6 +16,7 @@
 param(
     [Parameter(ParameterSetName = 'Cikar')][ValidateSet('otomatik', 'yama', 'kucuk', 'buyuk')] [string] $Tur = 'otomatik',
     [Parameter(ParameterSetName = 'Cikar')] [string] $Surum,
+    [Parameter(ParameterSetName = 'Cikar')] [string] $Ad,
     [Parameter(ParameterSetName = 'Cikar')] [switch] $Gonder,
     [Parameter(ParameterSetName = 'Cikar')] [switch] $Kuru,
     [Parameter(ParameterSetName = 'Notlar', Mandatory = $true)] [string] $Notlar,
@@ -106,6 +108,7 @@ Write-Host ''
 Write-Host "Son etiket : $(if ($sonEtiket) { $sonEtiket } else { '(yok)' })"
 Write-Host "Cargo.toml : $mevcut -> $yeni"
 Write-Host "Etiket     : v$yeni ($tarih)"
+if ($Ad) { Write-Host "Ad         : $Ad" }
 Write-Host ''
 Write-Host $yeniNotlar
 Write-Host ''
@@ -121,7 +124,9 @@ if ($yeni -ne $mevcut) {
         if ($LASTEXITCODE -ne 0) { throw 'Cargo.lock güncellenemedi.' }
     } finally { Pop-Location }
 }
-$degisiklik = [regex]::Replace($degisiklik, "(?m)^## \[$Baslik\][^\n]*\n", "## [$Baslik]`n`n## [$yeni] — $tarih`n", 'None', [TimeSpan]::FromSeconds(5))
+# Ad başlık satırında durur (notların gövdesine girmez); iş akışı oradan okur
+$adEki = if ($Ad) { " — $($Ad.Trim().Replace('$', '$$'))" } else { '' }
+$degisiklik = [regex]::Replace($degisiklik, "(?m)^## \[$Baslik\][^\n]*\n", "## [$Baslik]`n`n## [$yeni] — $tarih$adEki`n", 'None', [TimeSpan]::FromSeconds(5))
 Write-Metin $DegisiklikYolu $degisiklik
 
 Invoke-Git add Cargo.toml Cargo.lock CHANGELOG.md | Out-Null

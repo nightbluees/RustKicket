@@ -151,7 +151,7 @@ fn icerik(app: &Uygulama, ui: &mut egui::Ui, kisa: bool) -> (bool, Option<String
 }
 
 fn kart(ui: &mut egui::Ui, icerik: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::new().fill(YUZEY()).stroke(Stroke::new(1.0, CIZGI())).corner_radius(12.0).inner_margin(egui::Margin::same(16)).show(ui, |ui| {
+    egui::Frame::new().fill(YUZEY()).stroke(Stroke::new(1.0, CIZGI())).corner_radius(tema::KOSE_KART).inner_margin(egui::Margin::same(16)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         icerik(ui);
     });

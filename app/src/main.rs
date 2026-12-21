@@ -9,6 +9,7 @@ mod bolge;
 mod config;
 mod database;
 mod guncelleme;
+mod izleme_gecmisi;
 mod kick;
 mod localization;
 mod logging;

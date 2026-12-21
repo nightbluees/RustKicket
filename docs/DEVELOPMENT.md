@@ -52,6 +52,7 @@ satır `**BREAKING:**` ile başlar. Sürümü elle değiştirmeyin; betik deği�
 | Added, Changed, Removed | KÜÇÜK |
 | Yalnızca Fixed, Security | YAMA |
 
+Sürüme `-Ad "Kısa ad"` ile ad verilebilir; GitHub'daki başlık `RustKicket X.Y.Z - Kısa ad` olur.
 Düzey `-Tur yama|kucuk|buyuk`, sürüm `-Surum 1.0.0-rc.1` ile elle verilebilir. Hiç etiket yokken ilk sürüm
 `Cargo.toml`'daki sürümdür. Betik `main` dışında ve commit edilmemiş değişiklik varken çalışmaz.
 

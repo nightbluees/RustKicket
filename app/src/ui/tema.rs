@@ -1,6 +1,7 @@
 //! Tasarım sistemi: Kick'in koyu paletinden ilham alan, daha sakin ve modern yüzeyler.
 //! Yazı tipi: Inter (küçültülmüş, gömülü). Kalınlıklar için ayrı aileler: "yari" ve "kalin".
 
+use crate::ui::ikon::Ikon;
 use eframe::egui::{self, Color32, CornerRadius, FontFamily, FontId, RichText, Stroke};
 use std::sync::{Arc, OnceLock};
 
@@ -19,6 +20,16 @@ pub enum TemaTuru {
     Beyaz,
 }
 
+// Ortak köşe ölçüleri: her yerde aynı üç basamak
+/// Menü satırı, liste satırı, küçük düğme
+pub const KOSE_KUCUK: f32 = 9.0;
+/// Düğme, giriş kutusu, küçük resim
+pub const KOSE: f32 = 12.0;
+/// Kart ve açılır menü
+pub const KOSE_KART: f32 = 14.0;
+/// Düğme ve giriş kutusu yüksekliği
+pub const DUGME_H: f32 = 38.0;
+
 struct Palet {
     acik: bool,
     vurgu: Color32,
@@ -27,6 +38,10 @@ struct Palet {
     panel: Color32,
     yuzey: Color32,
     yuzey_ust: Color32,
+    /// Düğmelerin zemini: bekleme / fare üstünde / basılı
+    kontrol: Color32,
+    kontrol_ust: Color32,
+    kontrol_basili: Color32,
     cizgi: Color32,
     soluk: Color32,
     metin: Color32,
@@ -47,6 +62,9 @@ static AMOLED: Palet = Palet {
     panel: rgb(0x00, 0x00, 0x00),
     yuzey: rgb(0x0F, 0x10, 0x12),
     yuzey_ust: rgb(0x1B, 0x1D, 0x21),
+    kontrol: rgb(0x1D, 0x20, 0x23),
+    kontrol_ust: rgb(0x2A, 0x2E, 0x33),
+    kontrol_basili: rgb(0x35, 0x3A, 0x40),
     cizgi: rgb(0x1E, 0x21, 0x25),
     soluk: rgb(0x8B, 0x93, 0x9C),
     metin: rgb(0xEE, 0xF0, 0xF2),
@@ -63,6 +81,9 @@ static SIYAH: Palet = Palet {
     panel: rgb(0x10, 0x12, 0x15),
     yuzey: rgb(0x17, 0x1A, 0x1E),
     yuzey_ust: rgb(0x20, 0x24, 0x29),
+    kontrol: rgb(0x23, 0x27, 0x2C),
+    kontrol_ust: rgb(0x2F, 0x34, 0x3B),
+    kontrol_basili: rgb(0x3A, 0x40, 0x48),
     cizgi: rgb(0x24, 0x28, 0x2E),
     soluk: rgb(0x8B, 0x93, 0x9C),
     metin: rgb(0xEE, 0xF0, 0xF2),
@@ -76,10 +97,13 @@ static BEYAZ: Palet = Palet {
     acik: true,
     vurgu: rgb(0x1F, 0xA8, 0x0A),
     vurgu_koyu: rgb(0x17, 0x7D, 0x08),
-    arka_plan: rgb(0xF3, 0xF4, 0xF6),
+    arka_plan: rgb(0xF5, 0xF6, 0xF8),
     panel: rgb(0xFF, 0xFF, 0xFF),
-    yuzey: rgb(0xEC, 0xEE, 0xF1),
+    yuzey: rgb(0xEF, 0xF1, 0xF4),
     yuzey_ust: rgb(0xE1, 0xE4, 0xE8),
+    kontrol: rgb(0xE0, 0xE3, 0xE8),
+    kontrol_ust: rgb(0xD3, 0xD7, 0xDE),
+    kontrol_basili: rgb(0xC5, 0xCA, 0xD3),
     cizgi: rgb(0xDA, 0xDD, 0xE2),
     soluk: rgb(0x5C, 0x64, 0x70),
     metin: rgb(0x14, 0x17, 0x1A),
@@ -98,6 +122,16 @@ fn palet() -> &'static Palet {
     }
 }
 
+/// Ayarlardaki tema seçiminin küçük önizlemesi için o temanın renkleri: zemin, yüzey, düğme, çizgi, yazı, vurgu
+pub fn onizleme_renkleri(t: TemaTuru) -> [Color32; 6] {
+    let p = match t {
+        TemaTuru::Amoled => &AMOLED,
+        TemaTuru::Siyah => &SIYAH,
+        TemaTuru::Beyaz => &BEYAZ,
+    };
+    [p.arka_plan, p.yuzey, p.kontrol_ust, p.cizgi, p.soluk, p.vurgu]
+}
+
 /// Kullanıcı adı rengi gibi dışarıdan gelen renkleri zemin üzerinde okunur yap
 /// (açık temada çok açık renkler koyulaştırılır, koyu temada çok koyular açılır).
 pub fn okunur(renk: Color32) -> Color32 {
@@ -113,11 +147,6 @@ pub fn okunur(renk: Color32) -> Color32 {
     }
 }
 
-/// Açık tema mı (bazı çizimler buna göre ayarlanır)
-pub fn acik_tema() -> bool {
-    palet().acik
-}
-
 macro_rules! renkler {
     ($($ad:ident => $alan:ident),* $(,)?) => {$(
         #[allow(non_snake_case)]
@@ -127,7 +156,7 @@ macro_rules! renkler {
 }
 renkler! {
     VURGU => vurgu, VURGU_KOYU => vurgu_koyu, ARKA_PLAN => arka_plan, PANEL => panel, YUZEY => yuzey,
-    YUZEY_UST => yuzey_ust, CIZGI => cizgi, SOLUK => soluk, METIN => metin, UYARI => uyari, ETIKET_METIN => etiket_metin,
+    YUZEY_UST => yuzey_ust, KONTROL => kontrol, KONTROL_UST => kontrol_ust, KONTROL_BASILI => kontrol_basili, CIZGI => cizgi, SOLUK => soluk, METIN => metin, UYARI => uyari, ETIKET_METIN => etiket_metin,
 }
 
 static INTER_NORMAL: &[u8] = include_bytes!("../../assets/fonts/Inter-Regular.ttf");
@@ -193,28 +222,28 @@ pub fn tema_uygula(ctx: &egui::Context, tema: TemaTuru) {
     v.selection.bg_fill = VURGU().linear_multiply(0.30);
     v.selection.stroke = Stroke::new(1.0, VURGU());
     v.hyperlink_color = VURGU();
-    v.window_corner_radius = CornerRadius::same(14);
+    v.window_corner_radius = CornerRadius::same(18);
     v.window_stroke = Stroke::new(1.0, CIZGI());
     v.window_shadow = egui::epaint::Shadow { offset: [0, 10], blur: 28, spread: 0, color: Color32::from_black_alpha(pl.golge) };
     v.popup_shadow = egui::epaint::Shadow { offset: [0, 6], blur: 18, spread: 0, color: Color32::from_black_alpha(pl.golge.saturating_sub(20)) };
-    v.menu_corner_radius = CornerRadius::same(10);
+    v.menu_corner_radius = CornerRadius::same(KOSE_KART as u8);
     for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open, &mut v.widgets.noninteractive] {
-        w.corner_radius = CornerRadius::same(8);
+        w.corner_radius = CornerRadius::same(KOSE_KUCUK as u8);
     }
     v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, CIZGI());
     v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, METIN());
-    v.widgets.inactive.weak_bg_fill = YUZEY();
+    v.widgets.inactive.weak_bg_fill = KONTROL();
     v.widgets.inactive.bg_fill = YUZEY_UST();
     v.widgets.inactive.bg_stroke = Stroke::NONE;
     v.widgets.inactive.fg_stroke = Stroke::new(1.0, METIN());
-    v.widgets.hovered.weak_bg_fill = YUZEY_UST();
+    v.widgets.hovered.weak_bg_fill = KONTROL_UST();
     v.widgets.hovered.bg_fill = YUZEY_UST();
     v.widgets.hovered.bg_stroke = Stroke::NONE;
     v.widgets.hovered.fg_stroke = Stroke::new(1.5, METIN());
-    v.widgets.active.weak_bg_fill = pl.cizgi;
+    v.widgets.active.weak_bg_fill = KONTROL_BASILI();
     v.widgets.active.bg_fill = VURGU();
     v.widgets.active.fg_stroke = Stroke::new(1.5, METIN());
-    v.widgets.open.weak_bg_fill = YUZEY_UST();
+    v.widgets.open.weak_bg_fill = KONTROL_UST();
     v.slider_trailing_fill = true;
     // egui varsayılanı Windows'un açık/koyu moduna uyar ve iki ayrı stil tutar. Yalnızca o anki stili değiştirmek,
     // Windows açık moddayken (ör. yeni kurulu sanal makine) ilk karede açık stile geçilince ayarlar penceresinin ve
@@ -223,7 +252,7 @@ pub fn tema_uygula(ctx: &egui::Context, tema: TemaTuru) {
     ctx.set_theme(if pl.acik { egui::Theme::Light } else { egui::Theme::Dark });
     ctx.all_styles_mut(|st| {
         st.visuals = v.clone();
-        st.animation_time = 0.08;
+        st.animation_time = 0.10;
         st.spacing.item_spacing = egui::vec2(8.0, 8.0);
         st.spacing.button_padding = egui::vec2(12.0, 7.0);
         st.spacing.interact_size.y = 32.0;
@@ -231,9 +260,13 @@ pub fn tema_uygula(ctx: &egui::Context, tema: TemaTuru) {
         // Kaydırma çubuğu kendi yerini ayırır: yüzen çubuk sağ kenardaki düğme/izleyici sayısı/kartların
         // üstüne biniyordu (Windows ekran görüntüsü, 3 Aralık)
         let mut kaydirma = egui::style::ScrollStyle::solid();
-        kaydirma.bar_width = 8.0;
+        kaydirma.bar_width = 6.0;
         kaydirma.bar_inner_margin = 2.0;
         kaydirma.bar_outer_margin = 2.0;
+        // Ray zemini çizilmez, yalnızca tutamaç görünür
+        kaydirma.dormant_background_opacity = 0.0;
+        kaydirma.active_background_opacity = 0.0;
+        kaydirma.interact_background_opacity = 0.0;
         st.spacing.scroll = kaydirma;
         st.interaction.selectable_labels = false;
         st.text_styles.insert(egui::TextStyle::Body, FontId::proportional(14.0));
@@ -281,23 +314,249 @@ pub fn kaydirma<R>(ui: &mut egui::Ui, alan: egui::ScrollArea, icerik: impl FnOnc
     cikti
 }
 
-/// Aç/kapat anahtarının kapsülü (34×20): açıkken yeşil, kapalıyken `kapali` renginde
+/// Aç/kapat anahtarının genişliği
+pub const ANAHTAR_G: f32 = 40.0;
+
+/// Aç/kapat anahtarının kapsülü: açıkken yeşil, kapalıyken `kapali` renginde; üzerine gelince topuz hafifçe büyür
 pub fn anahtar_ciz(ui: &egui::Ui, cevap: &egui::Response, merkez: egui::Pos2, acik: bool, kapali: Color32) {
-    let k = egui::Rect::from_center_size(merkez, egui::vec2(34.0, 20.0));
-    let t = ui.ctx().animate_bool(cevap.id, acik);
-    ui.painter().rect_filled(k, 10.0, kapali.lerp_to_gamma(VURGU(), t));
-    ui.painter().circle_filled(egui::pos2(egui::lerp(k.left() + 10.0..=k.right() - 10.0, t), k.center().y), 7.0, Color32::WHITE);
+    let k = egui::Rect::from_center_size(merkez, egui::vec2(ANAHTAR_G, 22.0));
+    let t = ui.ctx().animate_bool_with_time(cevap.id, acik, 0.14);
+    let u = ui.ctx().animate_bool(cevap.id.with("ust"), cevap.hovered());
+    // Parlak yeşilin üstünde beyaz topuz seçilmiyor: koyu temada açıkken koyulaşır
+    let topuz = if palet().acik { Color32::WHITE } else { Color32::WHITE.lerp_to_gamma(rgb(0x0B, 0x0D, 0x0F), t) };
+    ui.painter().rect_filled(k, 11.0, kapali.lerp_to_gamma(VURGU(), t));
+    ui.painter().circle_filled(egui::pos2(egui::lerp(k.left() + 11.0..=k.right() - 11.0, t), k.center().y), 7.5 + u, topuz);
+}
+
+/// Klavye odağı halkası (tüm düğmelerde aynı)
+pub fn odak_halkasi(p: &egui::Painter, r: egui::Rect, kose: f32, c: &egui::Response) {
+    if c.has_focus() {
+        p.rect_stroke(r, kose, Stroke::new(2.0, VURGU()), egui::StrokeKind::Inside);
+    }
+}
+
+/// Düğme zemini: bekleme → fare üstünde yumuşak geçiş → basılı. `secili`: seçili ya da menüsü açık.
+pub fn kontrol_zemini(ui: &egui::Ui, c: &egui::Response, secili: bool) -> Color32 {
+    let t = ui.ctx().animate_bool(c.id.with("ust"), c.hovered() || secili);
+    if c.is_pointer_button_down_on() {
+        KONTROL_BASILI()
+    } else {
+        KONTROL().lerp_to_gamma(KONTROL_UST(), t)
+    }
+}
+
+/// Yeşil düğmenin zemini: üzerine gelince hafifçe, basılıyken belirgin koyulaşır
+pub fn vurgu_zemini(ui: &egui::Ui, c: &egui::Response) -> Color32 {
+    let t = ui.ctx().animate_bool(c.id.with("ust"), c.hovered());
+    let koyu = if c.is_pointer_button_down_on() { 0.45 } else { 0.22 * t };
+    VURGU().lerp_to_gamma(VURGU_KOYU(), koyu)
+}
+
+/// Tüm yazılı düğmelerin ortak çizimi: solda isteğe bağlı simge, yazı, sağda isteğe bağlı sayı rozeti
+fn dugme_ortak(ui: &mut egui::Ui, h: f32, simge: Option<Ikon>, metin: &str, boyut: f32, birincil: bool, secili: bool, rozet: usize) -> egui::Response {
+    let yazi_rengi = if birincil { Color32::BLACK } else { METIN() };
+    let kenar = (h * 0.38).round();
+    let gal = ui.painter().layout_no_wrap(metin.to_owned(), FontId::new(boyut, yari()), yazi_rengi);
+    let rozet_gal = (rozet > 0).then(|| ui.painter().layout_no_wrap(rozet.to_string(), FontId::new(11.5, kalin()), Color32::BLACK));
+    let rozet_g = rozet_gal.as_ref().map(|g| (g.size().x + 11.0).max(19.0));
+    let simge_g = if simge.is_some() { 26.0 } else { 0.0 };
+    let g = 2.0 * kenar + simge_g + gal.size().x + rozet_g.map_or(0.0, |g| g + 8.0);
+    let (r, c) = ui.allocate_exact_size(egui::vec2(g, h), egui::Sense::click());
+    c.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), metin));
+    if ui.is_rect_visible(r) {
+        let zemin = if birincil { vurgu_zemini(ui, &c) } else { kontrol_zemini(ui, &c, secili) };
+        let kose = (h * 0.32).min(KOSE);
+        let p = ui.painter();
+        p.rect_filled(r, kose, zemin);
+        if birincil && c.has_focus() {
+            // Yeşil düğmede yeşil halka görünmez: yazı renginde
+            p.rect_stroke(r.shrink(2.0), kose - 2.0, Stroke::new(1.5, Color32::BLACK), egui::StrokeKind::Inside);
+        } else {
+            odak_halkasi(p, r, kose, &c);
+        }
+        let mut x = r.left() + kenar;
+        if let Some(s) = simge {
+            crate::ui::ikon::ciz(p, egui::Rect::from_center_size(egui::pos2(x + 9.0, r.center().y), egui::vec2(18.0, 18.0)), s, yazi_rengi);
+            x += simge_g;
+        }
+        let yazi_g = gal.size().x;
+        p.galley(egui::pos2(x, r.center().y - gal.size().y / 2.0), gal, yazi_rengi);
+        if let (Some(rg), Some(w)) = (rozet_gal, rozet_g) {
+            let rr = egui::Rect::from_min_size(egui::pos2(x + yazi_g + 8.0, r.center().y - 9.5), egui::vec2(w, 19.0));
+            p.rect_filled(rr, 9.5, VURGU());
+            p.galley(rr.center() - rg.size() / 2.0, rg, Color32::BLACK);
+        }
+    }
+    if c.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    c
 }
 
 /// Birincil (yeşil) düğme
 pub fn birincil(ui: &mut egui::Ui, metin: &str) -> egui::Response {
-    ui.add(egui::Button::new(y(metin, 14.0).color(Color32::BLACK)).fill(VURGU()).corner_radius(8.0))
+    dugme_ortak(ui, 36.0, None, metin, 14.0, true, false, 0)
 }
 
-/// İkincil düğme: kart zemininde de görünen dolgu + ince kenarlık (kenarı, üstündeki/altındaki yazıyla aynı hizada)
+/// Dar yerler için birincil düğme (sohbet paneli)
+pub fn birincil_kucuk(ui: &mut egui::Ui, metin: &str) -> egui::Response {
+    dugme_ortak(ui, 30.0, None, metin, 13.0, true, false, 0)
+}
+
+/// İkincil düğme
 pub fn ikincil(ui: &mut egui::Ui, metin: &str) -> egui::Response {
-    let c = ui.add(egui::Button::new(y(metin, 13.0)).fill(YUZEY_UST()).stroke(Stroke::new(1.0, CIZGI())).corner_radius(8.0));
+    dugme_ortak(ui, 34.0, None, metin, 13.0, false, false, 0)
+}
+
+/// Simgeli araç düğmesi (sırala, filtrele). `acik`: menüsü açık; `rozet`: etkin filtre sayısı (0 = gösterilmez).
+pub fn arac_dugmesi(ui: &mut egui::Ui, simge: Ikon, metin: &str, acik: bool, rozet: usize) -> egui::Response {
+    dugme_ortak(ui, DUGME_H, Some(simge), metin, 14.0, false, acik, rozet)
+}
+
+/// Yalnızca yazıdan oluşan küçük eylem ("Temizle", "Daha fazla"): üzerine gelince belirginleşir
+pub fn yazi_dugmesi(ui: &mut egui::Ui, metin: &str, boyut: f32, renk: Color32) -> egui::Response {
+    let gal = ui.painter().layout_no_wrap(metin.to_owned(), FontId::new(boyut, yari()), renk);
+    let (r, c) = ui.allocate_exact_size(gal.size() + egui::vec2(16.0, 10.0), egui::Sense::click());
+    c.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), metin));
+    let t = ui.ctx().animate_bool(c.id.with("ust"), c.hovered());
+    let p = ui.painter();
+    p.rect_filled(r, KOSE_KUCUK, if c.is_pointer_button_down_on() { KONTROL_UST() } else { KONTROL().gamma_multiply(t) });
+    odak_halkasi(p, r, KOSE_KUCUK, &c);
+    // Yazı düğmenin rengiyle çizilir; soluk yazı üzerine gelince ana metin rengine döner
+    let son = if renk == SOLUK() { renk.lerp_to_gamma(METIN(), t) } else { renk };
+    p.galley_with_override_text_color(r.center() - gal.size() / 2.0, gal, son);
     if c.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    c
+}
+
+/// Açılır menülerin ortak çerçevesi
+pub fn menu_cercevesi() -> egui::Frame {
+    egui::Frame::new()
+        .fill(if palet().acik { PANEL() } else { YUZEY() })
+        .stroke(Stroke::new(1.0, CIZGI()))
+        .corner_radius(KOSE_KART)
+        .inner_margin(egui::Margin::same(6))
+        .shadow(egui::epaint::Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha(palet().golge) })
+}
+
+/// Düğmenin altında açılan menü. `coklu`: seçim yapınca kapanmaz (çoklu seçim, arama kutusu).
+pub fn menu<'a>(dugme: &egui::Response, coklu: bool) -> egui::Popup<'a> {
+    let kapanma = if coklu { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
+    egui::Popup::menu(dugme).align(egui::RectAlign::BOTTOM_END).gap(6.0).frame(menu_cercevesi()).close_behavior(kapanma)
+}
+
+/// Menü satırı: solda yazı, seçiliyse sağda onay işareti. `kutulu`: çoklu seçim (sağda hep onay kutusu).
+pub fn menu_satiri(ui: &mut egui::Ui, metin: &str, secili: bool, kutulu: bool) -> egui::Response {
+    let (r, c) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), egui::Sense::click());
+    c.widget_info(|| egui::WidgetInfo::selected(if kutulu { egui::Role::CheckBox } else { egui::Role::RadioButton }, true, secili, metin));
+    if ui.is_rect_visible(r) {
+        let p = ui.painter();
+        let ustunde = c.hovered() || c.has_focus();
+        if c.is_pointer_button_down_on() {
+            p.rect_filled(r, KOSE_KUCUK, KONTROL_BASILI());
+        } else if ustunde || (secili && !kutulu) {
+            p.rect_filled(r, KOSE_KUCUK, if ustunde { KONTROL_UST() } else { KONTROL() });
+        }
+        odak_halkasi(p, r, KOSE_KUCUK, &c);
+        let mut is = egui::text::LayoutJob::simple_singleline(
+            metin.to_owned(),
+            FontId::new(13.5, if secili { yari() } else { FontFamily::Proportional }),
+            if secili || ustunde { METIN() } else { ETIKET_METIN() },
+        );
+        is.wrap = egui::text::TextWrapping::truncate_at_width(r.width() - 48.0);
+        let gal = ui.fonts_mut(|f| f.layout_job(is));
+        let p = ui.painter();
+        p.galley(egui::pos2(r.left() + 12.0, r.center().y - gal.size().y / 2.0), gal, METIN());
+        let k = egui::Rect::from_center_size(egui::pos2(r.right() - 20.0, r.center().y), egui::vec2(18.0, 18.0));
+        if kutulu {
+            if secili {
+                p.rect_filled(k, 5.5, VURGU());
+                crate::ui::ikon::ciz(p, k.shrink(2.5), Ikon::Tik, Color32::BLACK);
+            } else {
+                p.rect_stroke(k, 5.5, Stroke::new(1.5, SOLUK().gamma_multiply(if ustunde { 1.0 } else { 0.6 })), egui::StrokeKind::Inside);
+            }
+        } else if secili {
+            crate::ui::ikon::ciz(p, k, Ikon::Tik, VURGU());
+        }
+    }
+    if c.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    c
+}
+
+/// Seçim kutusu (ör. arayüz dili): seçili değer ve aşağı ok; tıklayınca menü açılır. Dönüş: seçilen sıra.
+pub fn secim_kutusu(ui: &mut egui::Ui, genislik: f32, ad: &str, secili: usize, secenekler: &[&str]) -> Option<usize> {
+    let (r, c) = ui.allocate_exact_size(egui::vec2(genislik, DUGME_H), egui::Sense::click());
+    c.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, ad));
+    let acik = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&c));
+    let zemin = kontrol_zemini(ui, &c, acik);
+    let p = ui.painter();
+    p.rect_filled(r, KOSE, zemin);
+    odak_halkasi(p, r, KOSE, &c);
+    p.text(
+        egui::pos2(r.left() + 14.0, r.center().y),
+        egui::Align2::LEFT_CENTER,
+        secenekler.get(secili).copied().unwrap_or(""),
+        FontId::new(13.5, yari()),
+        METIN(),
+    );
+    crate::ui::ikon::ciz(p, egui::Rect::from_center_size(egui::pos2(r.right() - 20.0, r.center().y), egui::vec2(16.0, 16.0)), Ikon::AsagiOk, SOLUK());
+    if c.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    let mut yeni = None;
+    menu(&c, false).show(|ui| {
+        ui.set_width(genislik - 12.0);
+        ui.spacing_mut().item_spacing.y = 2.0;
+        for (i, s) in secenekler.iter().enumerate() {
+            if menu_satiri(ui, s, i == secili, false).clicked() {
+                yeni = Some(i);
+            }
+        }
+    });
+    yeni
+}
+
+/// Arama kutusu: solda büyüteç, odaktayken yeşil kenarlık
+pub fn arama_alani(ui: &mut egui::Ui, metin: &mut String, ipucu: &str, genislik: f32) -> egui::Response {
+    let (r, zemin) = ui.allocate_exact_size(egui::vec2(genislik, DUGME_H), egui::Sense::click());
+    ui.painter().rect_filled(r, KOSE, if zemin.hovered() { KONTROL_UST() } else { KONTROL() });
+    let simge = egui::Rect::from_center_size(egui::pos2(r.left() + 20.0, r.center().y), egui::vec2(16.0, 16.0));
+    crate::ui::ikon::menu_ikonu(ui.painter(), simge, crate::ui::ikon::MenuIkonu::Ara, SOLUK(), SOLUK());
+    let yazi_r = egui::Rect::from_min_max(egui::pos2(r.left() + 36.0, r.top()), egui::pos2(r.right() - 10.0, r.bottom()));
+    let mut ic = ui.new_child(egui::UiBuilder::new().max_rect(yazi_r).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    let c = ic.add(
+        egui::TextEdit::singleline(metin)
+            .hint_text(RichText::new(ipucu).color(SOLUK()))
+            .frame(egui::Frame::NONE)
+            .desired_width(f32::INFINITY)
+            .align(egui::Align2::LEFT_CENTER),
+    );
+    if zemin.clicked() {
+        c.request_focus();
+    }
+    odak_halkasi(ui.painter(), r, KOSE, &c);
+    c
+}
+
+/// Küçük etiket hapı (kategori, dil). `tiklanir`: üzerine gelince belirginleşir. Yazı `en_cok` genişliğinde "…" ile kısalır.
+pub fn etiket_hapi(ui: &mut egui::Ui, metin: &str, en_cok: f32, tiklanir: bool) -> egui::Response {
+    let mut is = egui::text::LayoutJob::simple_singleline(metin.to_owned(), FontId::new(12.0, yari()), ETIKET_METIN());
+    is.wrap = egui::text::TextWrapping::truncate_at_width((en_cok - 18.0).max(24.0));
+    let gal = ui.fonts_mut(|f| f.layout_job(is));
+    let (r, c) = ui.allocate_exact_size(egui::vec2(gal.size().x + 18.0, 24.0), if tiklanir { egui::Sense::click() } else { egui::Sense::hover() });
+    let ustunde = tiklanir && c.hovered();
+    let zemin = if tiklanir { kontrol_zemini(ui, &c, false) } else { KONTROL() };
+    let p = ui.painter();
+    p.rect_filled(r, 12.0, zemin);
+    if tiklanir {
+        odak_halkasi(p, r, 12.0, &c);
+    }
+    p.galley_with_override_text_color(r.center() - gal.size() / 2.0, gal, if ustunde { METIN() } else { ETIKET_METIN() });
+    if ustunde {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     c

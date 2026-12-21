@@ -69,6 +69,16 @@ pub enum Ikon {
     Video,
     /// Paneli daralt: sağa bakan ok ve ucunda dikey çizgi (→|, sohbeti gizle)
     PaneliDaralt,
+    /// Sırala: giderek kısalan çizgiler ve yanında aşağı ok
+    Sirala,
+    /// Filtrele: üzerinde topuz olan iki ayar çizgisi
+    Filtre,
+    /// Onay işareti (menüde seçili satır, onay kutusu)
+    Tik,
+    /// Sağ ok (kapalı bölüm)
+    SagOk,
+    /// Geçmiş: saat ve geriye dönen ok (izleme geçmişi)
+    Gecmis,
 }
 
 fn p(r: Rect, x: f32, y: f32) -> Pos2 {
@@ -106,11 +116,11 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
                             m + vec2(t.cos(), t.sin()) * r.width() * yc
                         })
                         .collect();
-                    painter.add(Shape::line(pts, st));
+                    yuvarlak_cizgi(painter, pts, st);
                 }
             } else {
-                painter.line_segment([p(r, 0.66, 0.36), p(r, 0.9, 0.64)], st);
-                painter.line_segment([p(r, 0.9, 0.36), p(r, 0.66, 0.64)], st);
+                yuvarlak_cizgi(painter, vec![p(r, 0.66, 0.36), p(r, 0.9, 0.64)], st);
+                yuvarlak_cizgi(painter, vec![p(r, 0.9, 0.36), p(r, 0.66, 0.64)], st);
             }
         }
         Ikon::TamEkran | Ikon::TamEkrandanCik => {
@@ -121,9 +131,9 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
                 let d = r.width() * 0.22;
                 let _ = (a, b);
                 if ikon == Ikon::TamEkran {
-                    painter.add(Shape::line(vec![k + vec2(0.0, sy * d), k, k + vec2(sx * d, 0.0)], st));
+                    yuvarlak_cizgi(painter, vec![k + vec2(0.0, sy * d), k, k + vec2(sx * d, 0.0)], st);
                 } else {
-                    painter.add(Shape::line(vec![k + vec2(-sx * d, 0.0), k, k + vec2(0.0, -sy * d)], st));
+                    yuvarlak_cizgi(painter, vec![k + vec2(-sx * d, 0.0), k, k + vec2(0.0, -sy * d)], st);
                 }
             }
         }
@@ -142,7 +152,7 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
         }
         Ikon::Tiyatro => {
             painter.rect_stroke(Rect::from_min_max(p(r, 0.08, 0.26), p(r, 0.92, 0.74)), 2.0, st, egui::StrokeKind::Middle);
-            painter.line_segment([p(r, 0.66, 0.26), p(r, 0.66, 0.74)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.66, 0.26), p(r, 0.66, 0.74)], st);
         }
         Ikon::YildizDolu | Ikon::Yildiz => {
             let m = r.center() + vec2(0.0, r.height() * 0.04);
@@ -193,34 +203,37 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
                 }
                 painter.add(Shape::mesh(mesh));
             } else {
-                painter.add(Shape::closed_line(pts, st));
+                // Üstteki çentik ve alttaki sivri uç iki yarının birleştiği yer: tek kapalı çizgide buralarda sivri
+                // çıkıntılar oluşuyordu
+                yuvarlak_cizgi(painter, pts[..=24].to_vec(), st);
+                yuvarlak_cizgi(painter, pts[24..].iter().chain(&pts[..1]).copied().collect(), st);
             }
         }
         Ikon::Kapat => {
-            painter.line_segment([p(r, 0.24, 0.24), p(r, 0.76, 0.76)], st);
-            painter.line_segment([p(r, 0.76, 0.24), p(r, 0.24, 0.76)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.24, 0.24), p(r, 0.76, 0.76)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.76, 0.24), p(r, 0.24, 0.76)], st);
         }
         Ikon::SolOk => {
-            painter.add(Shape::line(vec![p(r, 0.62, 0.22), p(r, 0.38, 0.5), p(r, 0.62, 0.78)], st));
+            yuvarlak_cizgi(painter, vec![p(r, 0.62, 0.22), p(r, 0.38, 0.5), p(r, 0.62, 0.78)], st);
         }
         Ikon::Sohbet => {
             painter.rect_stroke(Rect::from_min_max(p(r, 0.12, 0.18), p(r, 0.88, 0.7)), 3.0, st, egui::StrokeKind::Middle);
-            painter.add(Shape::line(vec![p(r, 0.3, 0.7), p(r, 0.26, 0.86), p(r, 0.46, 0.7)], st));
+            yuvarlak_cizgi(painter, vec![p(r, 0.3, 0.7), p(r, 0.26, 0.86), p(r, 0.46, 0.7)], st);
         }
         Ikon::Onay => {
             painter.circle_filled(r.center(), r.width() * 0.46, renk);
             let koyu = Stroke::new(w * 1.1, Color32::BLACK);
-            painter.add(Shape::line(vec![p(r, 0.29, 0.52), p(r, 0.44, 0.67), p(r, 0.72, 0.36)], koyu));
+            yuvarlak_cizgi(painter, vec![p(r, 0.29, 0.52), p(r, 0.44, 0.67), p(r, 0.72, 0.36)], koyu);
         }
         Ikon::Baglanti => {
             painter.rect_stroke(Rect::from_min_max(p(r, 0.16, 0.3), p(r, 0.7, 0.84)), 2.0, st, egui::StrokeKind::Middle);
-            painter.add(Shape::line(vec![p(r, 0.46, 0.54), p(r, 0.84, 0.16)], st));
-            painter.add(Shape::line(vec![p(r, 0.56, 0.16), p(r, 0.84, 0.16), p(r, 0.84, 0.44)], st));
+            yuvarlak_cizgi(painter, vec![p(r, 0.46, 0.54), p(r, 0.84, 0.16)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.56, 0.16), p(r, 0.84, 0.16), p(r, 0.84, 0.44)], st);
         }
         Ikon::Menu => {
             let st = Stroke::new((r.width() / 10.0).max(1.6), renk);
             for y in [0.27, 0.5, 0.73] {
-                painter.line_segment([p(r, 0.16, y), p(r, 0.84, y)], st);
+                yuvarlak_cizgi(painter, vec![p(r, 0.16, y), p(r, 0.84, y)], st);
             }
         }
         Ikon::Gonder => {
@@ -229,13 +242,13 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
             painter.add(Shape::convex_polygon(vec![p(r, 0.4, 0.5), p(r, 0.9, 0.5), p(r, 0.12, 0.86)], renk, Stroke::NONE));
         }
         Ikon::AsagiOk => {
-            painter.add(Shape::line(vec![p(r, 0.26, 0.38), p(r, 0.5, 0.62), p(r, 0.74, 0.38)], st));
+            yuvarlak_cizgi(painter, vec![p(r, 0.26, 0.38), p(r, 0.5, 0.62), p(r, 0.74, 0.38)], st);
         }
         Ikon::Dunya => {
             let m = r.center();
             let yr = r.width() * 0.4;
             painter.circle_stroke(m, yr, st);
-            painter.line_segment([m - vec2(yr, 0.0), m + vec2(yr, 0.0)], st);
+            yuvarlak_cizgi(painter, vec![m - vec2(yr, 0.0), m + vec2(yr, 0.0)], st);
             // Boylam: iki yay
             for yon in [-1.0f32, 1.0] {
                 let pts: Vec<Pos2> = (0..=12)
@@ -244,7 +257,7 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
                         m + vec2(yon * t.cos() * yr * 0.45, t.sin() * yr)
                     })
                     .collect();
-                painter.add(Shape::line(pts, st));
+                yuvarlak_cizgi(painter, pts, st);
             }
         }
         Ikon::Palet => {
@@ -256,8 +269,8 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
         }
         Ikon::Ekran => {
             painter.rect_stroke(Rect::from_min_max(p(r, 0.12, 0.2), p(r, 0.88, 0.7)), 2.0, st, egui::StrokeKind::Middle);
-            painter.line_segment([p(r, 0.5, 0.7), p(r, 0.5, 0.82)], st);
-            painter.line_segment([p(r, 0.32, 0.84), p(r, 0.68, 0.84)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.5, 0.7), p(r, 0.5, 0.82)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.32, 0.84), p(r, 0.68, 0.84)], st);
             painter.add(Shape::convex_polygon(vec![p(r, 0.43, 0.34), p(r, 0.62, 0.45), p(r, 0.43, 0.56)], renk, Stroke::NONE));
         }
         Ikon::Kisi => {
@@ -268,7 +281,7 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
                     p(r, 0.5, 0.88) + vec2(t.cos() * r.width() * 0.3, t.sin() * r.width() * 0.3)
                 })
                 .collect();
-            painter.add(Shape::line(pts, st));
+            yuvarlak_cizgi(painter, pts, st);
         }
         Ikon::Kulaklik => {
             let m = p(r, 0.5, 0.55);
@@ -279,32 +292,32 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
                     m + vec2(t.cos() * yr, t.sin() * yr)
                 })
                 .collect();
-            painter.add(Shape::line(pts, st));
+            yuvarlak_cizgi(painter, pts, st);
             painter.rect_filled(Rect::from_min_max(p(r, 0.12, 0.52), p(r, 0.28, 0.82)), 2.0, renk);
             painter.rect_filled(Rect::from_min_max(p(r, 0.72, 0.52), p(r, 0.88, 0.82)), 2.0, renk);
         }
         Ikon::Disk => {
             painter.rect_stroke(Rect::from_min_max(p(r, 0.16, 0.22), p(r, 0.84, 0.8)), 3.0, st, egui::StrokeKind::Middle);
-            painter.line_segment([p(r, 0.16, 0.5), p(r, 0.84, 0.5)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.16, 0.5), p(r, 0.84, 0.5)], st);
             painter.circle_filled(p(r, 0.7, 0.66), r.width() * 0.05, renk);
             painter.circle_filled(p(r, 0.7, 0.36), r.width() * 0.05, renk);
         }
         Ikon::Anahtar => {
             painter.circle_stroke(p(r, 0.32, 0.5), r.width() * 0.16, st);
-            painter.line_segment([p(r, 0.48, 0.5), p(r, 0.88, 0.5)], st);
-            painter.line_segment([p(r, 0.76, 0.5), p(r, 0.76, 0.66)], st);
-            painter.line_segment([p(r, 0.86, 0.5), p(r, 0.86, 0.62)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.48, 0.5), p(r, 0.88, 0.5)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.76, 0.5), p(r, 0.76, 0.66)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.86, 0.5), p(r, 0.86, 0.62)], st);
         }
         Ikon::Buyut => {
             painter.circle_stroke(p(r, 0.42, 0.42), r.width() * 0.26, st);
-            painter.line_segment([p(r, 0.61, 0.61), p(r, 0.86, 0.86)], st);
-            painter.line_segment([p(r, 0.42, 0.3), p(r, 0.42, 0.54)], st);
-            painter.line_segment([p(r, 0.3, 0.42), p(r, 0.54, 0.42)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.61, 0.61), p(r, 0.86, 0.86)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.42, 0.3), p(r, 0.42, 0.54)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.3, 0.42), p(r, 0.54, 0.42)], st);
         }
         Ikon::Bilgi => {
             painter.circle_stroke(r.center(), r.width() * 0.4, st);
             painter.circle_filled(p(r, 0.5, 0.32), r.width() * 0.055, renk);
-            painter.line_segment([p(r, 0.5, 0.45), p(r, 0.5, 0.7)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.5, 0.45), p(r, 0.5, 0.7)], st);
         }
         Ikon::Kilit => {
             painter.rect_filled(Rect::from_min_max(p(r, 0.2, 0.46), p(r, 0.8, 0.88)), r.width() * 0.08, renk);
@@ -317,7 +330,7 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
             let mut yay = vec![p(r, 0.3, 0.48)];
             yay.extend(pts);
             yay.push(p(r, 0.7, 0.48));
-            painter.add(Shape::line(yay, st));
+            yuvarlak_cizgi(painter, yay, st);
         }
         Ikon::Ortam => {
             // Ortada dolu ekran, çevresinde dışa yayılan ışınlar
@@ -332,7 +345,7 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
                 ((0.2, 0.75), (0.12, 0.83)),
                 ((0.8, 0.75), (0.88, 0.83)),
             ] {
-                painter.line_segment([p(r, a.0, a.1), p(r, b.0, b.1)], st);
+                yuvarlak_cizgi(painter, vec![p(r, a.0, a.1), p(r, b.0, b.1)], st);
             }
         }
         Ikon::Yenile => {
@@ -342,43 +355,75 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
             let (bas, son) = (-1.2f32, 3.9f32);
             let nokta = |a: f32| m + vec2(a.cos(), a.sin()) * yr;
             let pts: Vec<Pos2> = (0..=24).map(|i| nokta(bas + (son - bas) * i as f32 / 24.0)).collect();
-            painter.add(Shape::line(pts, st));
+            yuvarlak_cizgi(painter, pts, st);
             let uc = nokta(son);
             let yon = vec2(-son.sin(), son.cos()); // açı artarken (saat yönü) teğet
             let dis = vec2(son.cos(), son.sin());
             let d = r.width() * 0.2;
-            painter.add(Shape::line(vec![uc - yon * d + dis * d * 0.7, uc, uc - yon * d - dis * d * 0.7], st));
+            yuvarlak_cizgi(painter, vec![uc - yon * d + dis * d * 0.7, uc, uc - yon * d - dis * d * 0.7], st);
         }
         Ikon::Belge => {
             let (s, u, sg, a) = (0.22, 0.12, 0.78, 0.88);
             let kivrim = 0.22;
             painter.add(Shape::closed_line(vec![p(r, s, u), p(r, sg - kivrim, u), p(r, sg, u + kivrim), p(r, sg, a), p(r, s, a)], st));
-            painter.add(Shape::line(vec![p(r, sg - kivrim, u), p(r, sg - kivrim, u + kivrim), p(r, sg, u + kivrim)], st));
+            yuvarlak_cizgi(painter, vec![p(r, sg - kivrim, u), p(r, sg - kivrim, u + kivrim), p(r, sg, u + kivrim)], st);
             for y in [0.52, 0.7] {
-                painter.line_segment([p(r, 0.34, y), p(r, 0.66, y)], st);
+                yuvarlak_cizgi(painter, vec![p(r, 0.34, y), p(r, 0.66, y)], st);
             }
         }
         Ikon::Kod => {
-            painter.add(Shape::line(vec![p(r, 0.32, 0.28), p(r, 0.1, 0.5), p(r, 0.32, 0.72)], st));
-            painter.add(Shape::line(vec![p(r, 0.68, 0.28), p(r, 0.9, 0.5), p(r, 0.68, 0.72)], st));
-            painter.line_segment([p(r, 0.57, 0.2), p(r, 0.43, 0.8)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.32, 0.28), p(r, 0.1, 0.5), p(r, 0.32, 0.72)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.68, 0.28), p(r, 0.9, 0.5), p(r, 0.68, 0.72)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.57, 0.2), p(r, 0.43, 0.8)], st);
         }
         Ikon::Bayrak => {
-            painter.line_segment([p(r, 0.24, 0.1), p(r, 0.24, 0.9)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.24, 0.1), p(r, 0.24, 0.9)], st);
             painter.add(Shape::closed_line(vec![p(r, 0.24, 0.14), p(r, 0.8, 0.14), p(r, 0.66, 0.34), p(r, 0.8, 0.54), p(r, 0.24, 0.54)], st));
         }
         Ikon::Kopyala => {
             painter.rect_stroke(Rect::from_min_max(p(r, 0.34, 0.34), p(r, 0.86, 0.86)), 2.0, st, egui::StrokeKind::Middle);
-            painter.add(Shape::line(vec![p(r, 0.22, 0.66), p(r, 0.14, 0.66), p(r, 0.14, 0.14), p(r, 0.66, 0.14), p(r, 0.66, 0.22)], st));
+            yuvarlak_cizgi(painter, vec![p(r, 0.22, 0.66), p(r, 0.14, 0.66), p(r, 0.14, 0.14), p(r, 0.66, 0.14), p(r, 0.66, 0.22)], st);
         }
         Ikon::Video => {
             painter.rect_stroke(Rect::from_min_max(p(r, 0.1, 0.2), p(r, 0.9, 0.8)), 2.5, st, egui::StrokeKind::Middle);
             painter.add(Shape::convex_polygon(vec![p(r, 0.42, 0.36), p(r, 0.64, 0.5), p(r, 0.42, 0.64)], renk, Stroke::NONE));
         }
+        Ikon::Sirala => {
+            for (y, sag) in [(0.24, 0.56), (0.5, 0.46), (0.76, 0.36)] {
+                yuvarlak_cizgi(painter, vec![p(r, 0.08, y), p(r, sag, y)], st);
+            }
+            yuvarlak_cizgi(painter, vec![p(r, 0.76, 0.2), p(r, 0.76, 0.8)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.6, 0.64), p(r, 0.76, 0.8), p(r, 0.92, 0.64)], st);
+        }
+        Ikon::Filtre => {
+            for (y, topuz) in [(0.32, 0.66), (0.68, 0.34)] {
+                let yr = 0.12;
+                yuvarlak_cizgi(painter, vec![p(r, 0.08, y), p(r, topuz - yr, y)], st);
+                yuvarlak_cizgi(painter, vec![p(r, topuz + yr, y), p(r, 0.92, y)], st);
+                painter.circle_stroke(p(r, topuz, y), r.width() * yr, st);
+            }
+        }
+        Ikon::Tik => {
+            yuvarlak_cizgi(painter, vec![p(r, 0.18, 0.54), p(r, 0.4, 0.74), p(r, 0.82, 0.28)], st);
+        }
+        Ikon::SagOk => {
+            yuvarlak_cizgi(painter, vec![p(r, 0.38, 0.26), p(r, 0.62, 0.5), p(r, 0.38, 0.74)], st);
+        }
+        Ikon::Gecmis => {
+            // Solda ucu açık saat çemberi; açık uçta geriye bakan ok
+            let m = r.center();
+            let yr = r.width() * 0.38;
+            let bas = -2.75f32;
+            let pts: Vec<Pos2> = (0..=28).map(|i| m + Vec2::angled(bas + 5.5 * i as f32 / 28.0) * yr).collect();
+            let uc = pts[0];
+            yuvarlak_cizgi(painter, pts, st);
+            yuvarlak_cizgi(painter, vec![uc + vec2(-0.05, -0.24) * r.width(), uc, uc + vec2(0.24, -0.02) * r.width()], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.5, 0.3), p(r, 0.5, 0.52), p(r, 0.65, 0.61)], st);
+        }
         Ikon::PaneliDaralt => {
-            painter.line_segment([p(r, 0.14, 0.5), p(r, 0.66, 0.5)], st);
-            painter.add(Shape::line(vec![p(r, 0.44, 0.28), p(r, 0.66, 0.5), p(r, 0.44, 0.72)], st));
-            painter.line_segment([p(r, 0.84, 0.22), p(r, 0.84, 0.78)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.14, 0.5), p(r, 0.66, 0.5)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.44, 0.28), p(r, 0.66, 0.5), p(r, 0.44, 0.72)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.84, 0.22), p(r, 0.84, 0.78)], st);
         }
     }
 }
@@ -393,9 +438,11 @@ pub enum MenuIkonu {
     Ara,
 }
 
-/// Uçları yuvarlak çizgi (egui çizgileri düz keser)
+/// Uçları yuvarlak çizgi (egui çizgileri düz keser). Yarı saydam renkte uçlar çizgiyle üst üste binip koyulaşacağı
+/// için düz bırakılır.
 fn yuvarlak_cizgi(painter: &egui::Painter, pts: Vec<Pos2>, st: Stroke) {
-    for uc in [pts.first(), pts.last()].into_iter().flatten() {
+    let uclar = if st.color.is_opaque() { [pts.first(), pts.last()] } else { [None, None] };
+    for uc in uclar.into_iter().flatten() {
         painter.circle_filled(*uc, st.width / 2.0, st.color);
     }
     painter.add(Shape::line(pts, st));
@@ -491,27 +538,12 @@ pub fn yenile_simgesi(painter: &egui::Painter, r: Rect, renk: Color32) {
     yenile_ciz(painter, r, renk, 0.0);
 }
 
-/// Modern yenile düğmesi: yuvarlatılmış kare zemin, üzerine gelince belirginleşir; yükleniyorsa simge döner.
-/// `video`: video üzerindeki koyu çubuk için (her temada beyaz).
-pub fn yenile_dugmesi(ui: &mut egui::Ui, boyut: f32, yukleniyor: bool, video: bool, ipucu: &str) -> egui::Response {
+/// Yenile düğmesi: öteki simge düğmeleriyle aynı görünür; yükleniyorsa simge döner ve tıklanmaz
+pub fn yenile_dugmesi(ui: &mut egui::Ui, boyut: f32, yukleniyor: bool, ipucu: &str) -> egui::Response {
     let (rect, cevap) = ui.allocate_exact_size(vec2(boyut, boyut), if yukleniyor { egui::Sense::hover() } else { egui::Sense::click() });
     if ui.is_rect_visible(rect) {
-        let acik = crate::ui::tema::acik_tema() && !video;
         let ustunde = cevap.hovered() && !yukleniyor;
-        let zemin = match (acik, ustunde) {
-            (true, false) => Color32::from_black_alpha(10),
-            (true, true) => Color32::from_black_alpha(22),
-            (false, false) => Color32::from_white_alpha(if video { 18 } else { 10 }),
-            (false, true) => Color32::from_white_alpha(34),
-        };
-        ui.painter().rect_filled(rect, boyut * 0.3, zemin);
-        let renk = if acik {
-            crate::ui::tema::METIN()
-        } else if ustunde {
-            Color32::WHITE
-        } else {
-            Color32::from_rgb(0xE2, 0xE5, 0xE9)
-        };
+        let renk = simge_dugmesi_zemini(ui, rect, &cevap, !yukleniyor);
         let aci = if yukleniyor {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
             ui.input(|i| i.time) as f32 * 5.0
@@ -521,7 +553,7 @@ pub fn yenile_dugmesi(ui: &mut egui::Ui, boyut: f32, yukleniyor: bool, video: bo
         } else {
             0.0
         };
-        yenile_ciz(ui.painter(), rect.shrink(boyut * 0.22), if ui.is_enabled() { renk } else { renk.gamma_multiply(0.4) }, aci);
+        yenile_ciz(ui.painter(), rect.shrink(boyut * 0.22), renk, aci);
     }
     if cevap.hovered() {
         ui.ctx().set_cursor_icon(if yukleniyor { egui::CursorIcon::Progress } else { egui::CursorIcon::PointingHand });
@@ -533,15 +565,38 @@ pub fn yenile_dugmesi(ui: &mut egui::Ui, boyut: f32, yukleniyor: bool, video: bo
     }
 }
 
-/// Yuvarlak, üzerine gelince hafif vurgulu ikon düğmesi (temaya uyar)
+/// Simge düğmesinin zemini (beklerken saydam; üzerine gelince yumuşakça belirir, basılıyken koyulaşır, klavye
+/// odağında halka). Dönüş: simgenin rengi.
+fn simge_dugmesi_zemini(ui: &egui::Ui, rect: Rect, cevap: &egui::Response, tiklanir: bool) -> Color32 {
+    use crate::ui::tema::{odak_halkasi, ETIKET_METIN, KONTROL_BASILI, KONTROL_UST, METIN};
+    let t = ui.ctx().animate_bool(cevap.id.with("ust"), tiklanir && cevap.hovered());
+    let kose = rect.width() * 0.3;
+    let p = ui.painter();
+    if tiklanir && cevap.is_pointer_button_down_on() {
+        p.rect_filled(rect, kose, KONTROL_BASILI());
+    } else if t > 0.0 {
+        p.rect_filled(rect, kose, KONTROL_UST().gamma_multiply(t));
+    }
+    odak_halkasi(p, rect, kose, cevap);
+    ETIKET_METIN().lerp_to_gamma(METIN(), t)
+}
+
+/// Simge düğmesi (temaya uyar)
 pub fn dugme(ui: &mut egui::Ui, ikon: Ikon, boyut: f32, ipucu: &str) -> egui::Response {
-    let acik = crate::ui::tema::acik_tema();
-    let (zemin, normal, vurgulu) = if acik {
-        (Color32::from_black_alpha(14), crate::ui::tema::SOLUK(), crate::ui::tema::METIN())
+    let (rect, cevap) = ui.allocate_exact_size(vec2(boyut, boyut), egui::Sense::click());
+    cevap.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), ipucu));
+    if ui.is_rect_visible(rect) {
+        let renk = simge_dugmesi_zemini(ui, rect, &cevap, true);
+        ciz(ui.painter(), rect.shrink(boyut * 0.21), ikon, renk);
+    }
+    if cevap.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    if ipucu.is_empty() {
+        cevap
     } else {
-        (Color32::from_white_alpha(22), Color32::from_rgb(0xE2, 0xE5, 0xE9), Color32::WHITE)
-    };
-    dugme_ciz(ui, ikon, boyut, ipucu, zemin, normal, vurgulu)
+        cevap.on_hover_text(ipucu)
+    }
 }
 
 /// Video kontrol çubuğundaki her düğmenin boyutu (tıklama alanı)
@@ -633,21 +688,4 @@ pub fn video_yenile(ui: &mut egui::Ui, yukleniyor: bool, ad: &str) -> egui::Resp
         ui.ctx().set_cursor_icon(egui::CursorIcon::Progress);
     }
     cevap
-}
-
-fn dugme_ciz(ui: &mut egui::Ui, ikon: Ikon, boyut: f32, ipucu: &str, zemin: Color32, normal: Color32, vurgulu: Color32) -> egui::Response {
-    let (rect, cevap) = ui.allocate_exact_size(vec2(boyut, boyut), egui::Sense::click());
-    if ui.is_rect_visible(rect) {
-        let ustunde = cevap.hovered();
-        if ustunde {
-            ui.painter().rect_filled(rect, boyut * 0.25, zemin);
-        }
-        let renk = if ustunde { vurgulu } else { normal };
-        ciz(ui.painter(), rect.shrink(boyut * 0.2), ikon, if ui.is_enabled() { renk } else { renk.gamma_multiply(0.4) });
-    }
-    if ipucu.is_empty() {
-        cevap
-    } else {
-        cevap.on_hover_text(ipucu)
-    }
 }

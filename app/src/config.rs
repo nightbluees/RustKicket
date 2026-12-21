@@ -49,11 +49,10 @@ pub struct Ayarlar {
     /// Bu bilgisayarda giriş yapılmış Kick hesapları (hesap değiştirme menüsü). Token'lar burada DEĞİL,
     /// Windows Kimlik Bilgisi Yöneticisi'nde hesap başına saklanır.
     pub hesaplar: Vec<KayitliHesap>,
-    /// Son izlenen kanallar (adları; en fazla 5)
-    pub son_izlenenler: Vec<String>,
-    /// Son izlenen kanalların profil resmi adresleri (kanal adı → adres). Çevrimdışı kanalın resmi listelerde
-    /// görünmediği için hatırlanır.
-    pub son_izlenen_avatarlari: std::collections::HashMap<String, String>,
+    /// Son izlenen kanallar ve "İzleme Geçmişi" tercihi; yalnızca kendi işlevleriyle okunur/yazılır
+    /// (`izleme_gecmisi.rs`). Dosyada ayrı bir bölüm değil, en üst düzeyde durur.
+    #[serde(flatten)]
+    pub gecmis: crate::izleme_gecmisi::IzlemeGecmisi,
     /// Sol paneldeki "Önerilen Kanallar" bölümü kapalı mı (hatırlanır)
     pub onerilen_gizli: bool,
     /// En son çalışan sürüm: değiştiyse açılışta "güncellendi" bildirimi gösterilir
@@ -80,8 +79,7 @@ impl Default for Ayarlar {
             gozat_diller: Vec::new(),
             son_hesap: None,
             hesaplar: Vec::new(),
-            son_izlenenler: Vec::new(),
-            son_izlenen_avatarlari: Default::default(),
+            gecmis: Default::default(),
             onerilen_gizli: false,
             son_calisan_surum: String::new(),
         }

@@ -10,6 +10,25 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+### Added
+
+- Watch History switch in Settings → General, on by default. When it is off, the streams you watch are not saved and the
+  Recently Watched section disappears; the channels saved earlier come back when you turn it on again.
+- The theme picker in Settings → Appearance shows a small preview of each theme.
+
+### Changed
+
+- Refreshed interface in all three themes: one set of buttons, menus, cards and icons with the same corners, spacing and
+  hover, pressed, selected and keyboard focus states everywhere.
+- Sorting and the language filter are now two compact buttons next to the page title. The filter button shows how many
+  languages are selected.
+- Settings are grouped into cards, each with its own description and control.
+
+### Fixed
+
+- Clearing Recently Watched now also removes the saved profile picture addresses of those channels.
+- A thin black line under the top menu in the light theme.
+
 ## [0.7.0] — 2026-12-21
 
 ### Added

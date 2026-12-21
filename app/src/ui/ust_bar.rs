@@ -5,7 +5,7 @@
 use crate::app::{GozatSekme, Sayfa, Uygulama};
 use crate::localization::M;
 use crate::ui::ikon::{self, Ikon, MenuIkonu};
-use crate::ui::tema::{self, ARKA_PLAN, CIZGI, PANEL, SOLUK, VURGU, YUZEY};
+use crate::ui::tema::{self, ARKA_PLAN, CIZGI, SOLUK, VURGU};
 use eframe::egui;
 
 pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
@@ -25,7 +25,7 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                 app.gozata_git(GozatSekme::Canli);
             }
             let ipucu = if app.ayarlar.sol_panel_acik { app.m(M::PaneliDaralt) } else { app.m(M::PaneliGenislet) };
-            let c = ikon::dugme(ui, Ikon::Menu, 34.0, ipucu);
+            let c = ikon::dugme(ui, Ikon::Menu, 36.0, ipucu);
             sol_son = c.rect.right();
             if c.clicked() {
                 app.ayarlar.sol_panel_acik = !app.ayarlar.sol_panel_acik;
@@ -36,10 +36,15 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                 match app.oturum_kullanici.clone() {
                     Some(ad) => {
                         let gal = ui.painter().layout_no_wrap(ad.clone(), egui::FontId::new(13.5, tema::yari()), tema::METIN());
-                        let (r, cevap) = ui.allocate_exact_size(egui::vec2(gal.size().x + 46.0, 34.0), egui::Sense::click());
-                        ui.painter().rect_filled(r, 17.0, if cevap.hovered() { tema::YUZEY_UST() } else { YUZEY() });
-                        tema::avatar_ciz(ui, egui::pos2(r.left() + 17.0, r.center().y), 13.0, None, &ad);
-                        ui.painter().galley(egui::pos2(r.left() + 36.0, r.center().y - gal.size().y / 2.0), gal, tema::METIN());
+                        let (r, cevap) = ui.allocate_exact_size(egui::vec2(gal.size().x + 50.0, 36.0), egui::Sense::click());
+                        let zemin = tema::kontrol_zemini(ui, &cevap, false);
+                        ui.painter().rect_filled(r, KOSE, zemin);
+                        tema::odak_halkasi(ui.painter(), r, KOSE, &cevap);
+                        if cevap.hovered() {
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                        }
+                        tema::avatar_ciz(ui, egui::pos2(r.left() + 19.0, r.center().y), 12.0, None, &ad);
+                        ui.painter().galley(egui::pos2(r.left() + 38.0, r.center().y - gal.size().y / 2.0), gal, tema::METIN());
                         let cevap = cevap.on_hover_text(app.m(M::HesapKick));
                         hesap_menusu(app, &cevap);
                     }
@@ -62,19 +67,19 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                         }
                     }
                 }
-                if ikon::dugme(ui, Ikon::Ayar, 34.0, app.m(M::Ayarlar)).clicked() {
+                if ikon::dugme(ui, Ikon::Ayar, 36.0, app.m(M::Ayarlar)).clicked() {
                     app.ayarlar_acik = true;
                 }
                 // Ana sayfanın (Gözat) yenile düğmesi: Ayarlar'ın hemen solunda
                 if app.sayfa == Sayfa::Kesfet {
                     ui.add_space(2.0);
-                    if ikon::yenile_dugmesi(ui, 34.0, app.gozat_yukleniyor(), false, app.m(M::Yenile)).clicked() {
+                    if ikon::yenile_dugmesi(ui, 36.0, app.gozat_yukleniyor(), app.m(M::Yenile)).clicked() {
                         app.yayinlari_yenile();
                     }
                 } else if app.sayfa == Sayfa::Takip && (app.kick_listesi_var() || !app.yerel.liste.is_empty()) {
                     ui.add_space(2.0);
                     let yukleniyor = app.takip_yukleniyor || app.takip_cekiliyor || app.yerel_yukleniyor;
-                    if ikon::yenile_dugmesi(ui, 34.0, yukleniyor, false, app.m(M::Yenile)).clicked() {
+                    if ikon::yenile_dugmesi(ui, 36.0, yukleniyor, app.m(M::Yenile)).clicked() {
                         // Elle yenileme: Kick takipleri (girişliyse) ve yerel favoriler (tek toplu istek)
                         if app.kick_listesi_var() {
                             app.takip_yenile();
@@ -100,7 +105,7 @@ const OGE_H: f32 = 44.0;
 const OGE_IC: f32 = 12.0;
 const SIMGE: f32 = 20.0;
 const SIMGE_YAZI: f32 = 7.0;
-const KOSE: f32 = 12.0;
+const KOSE: f32 = tema::KOSE;
 
 /// Ortalanmış menü: yazılar yalnızca pencerenin ortasında, yandaki düğmelere değmeden sığıyorsa gösterilir
 fn menu_ogeleri(app: &mut Uygulama, ui: &mut egui::Ui, merkez: egui::Pos2, alan: egui::Rect) {
@@ -133,12 +138,15 @@ fn menu_ogeleri(app: &mut Uygulama, ui: &mut egui::Ui, merkez: egui::Pos2, alan:
         c.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, secili, ad));
         let p = ui.painter();
         // Seçili değilken kutu çizilmez: Sinematik ışık menünün arkasından kesintisiz geçer
-        if secili || c.hovered() {
-            p.rect_filled(r, KOSE, if secili { tema::YUZEY_UST() } else { YUZEY() });
+        let t = ui.ctx().animate_bool(c.id.with("ust"), c.hovered());
+        if c.is_pointer_button_down_on() {
+            p.rect_filled(r, KOSE, tema::KONTROL_BASILI());
+        } else if secili {
+            p.rect_filled(r, KOSE, tema::KONTROL().lerp_to_gamma(tema::KONTROL_UST(), t));
+        } else if t > 0.0 {
+            p.rect_filled(r, KOSE, tema::KONTROL().gamma_multiply(t));
         }
-        if c.has_focus() {
-            p.rect_stroke(r, KOSE, egui::Stroke::new(2.0, VURGU()), egui::StrokeKind::Inside);
-        }
+        tema::odak_halkasi(p, r, KOSE, &c);
         let simge_x = if yazisi_var(i, yazili) { r.left() + OGE_IC + SIMGE / 2.0 } else { r.center().x };
         let simge_r = egui::Rect::from_center_size(egui::pos2(simge_x, r.center().y), egui::Vec2::splat(SIMGE));
         ikon::menu_ikonu(p, simge_r, simge, tema::METIN(), VURGU());
@@ -179,7 +187,7 @@ fn arama_kutusu(app: &mut Uygulama, ui: &mut egui::Ui, merkez: egui::Pos2, alan:
     let x = (merkez.x - genislik / 2.0).min(alan.right() - genislik).max(alan.left());
     let r = egui::Rect::from_min_size(egui::pos2(x, merkez.y - 20.0), egui::vec2(genislik, 40.0));
     let kutu = egui::Rect::from_min_max(r.min, egui::pos2(r.right() - KAPAT - 6.0, r.bottom()));
-    ui.painter().rect_filled(kutu, KOSE, YUZEY());
+    ui.painter().rect_filled(kutu, KOSE, tema::KONTROL());
     let simge = egui::Rect::from_center_size(kutu.left_center() + egui::vec2(22.0, 0.0), egui::Vec2::splat(18.0));
     if app.araniyor {
         egui::Spinner::new().size(16.0).paint_at(ui, simge);
@@ -227,8 +235,7 @@ fn hesap_menusu(app: &mut Uygulama, cevap: &egui::Response) {
     let mut kaldir: Option<u64> = None;
     let mut giris = false;
     let mut cikis = false;
-    let menu = egui::Popup::menu(cevap)
-        .frame(egui::Frame::new().fill(PANEL()).stroke(egui::Stroke::new(1.0, CIZGI())).corner_radius(12.0).inner_margin(egui::Margin::same(6)));
+    let menu = egui::Popup::menu(cevap).gap(6.0).frame(tema::menu_cercevesi());
     menu.show(|ui| {
         ui.set_width(MENU_GENISLIK);
         ui.spacing_mut().item_spacing.y = 2.0;
@@ -259,7 +266,7 @@ fn hesap_menusu(app: &mut Uygulama, cevap: &egui::Response) {
                     let kaldir_c = ui.interact(kaldir_r, c.id.with("kaldir"), egui::Sense::click()).on_hover_text(app.m(M::HesabiKaldir));
                     let ustunde = c.hovered() || kaldir_c.hovered();
                     if ustunde {
-                        ui.painter().rect_filled(r, 8.0, tema::YUZEY_UST());
+                        ui.painter().rect_filled(r, tema::KOSE_KUCUK, tema::KONTROL_UST());
                         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                     }
                     tema::avatar_ciz(ui, egui::pos2(r.left() + 22.0, r.center().y), 14.0, None, &h.ad);
@@ -306,9 +313,9 @@ fn menu_ogesi(ui: &mut egui::Ui, simge: Ikon, metin: &str, renk: Option<egui::Co
     if ustunde {
         let zemin = match renk {
             Some(k) => k.linear_multiply(0.12),
-            None => tema::YUZEY_UST(),
+            None => tema::KONTROL_UST(),
         };
-        ui.painter().rect_filled(r, 8.0, zemin);
+        ui.painter().rect_filled(r, tema::KOSE_KUCUK, zemin);
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     let yazi_rengi = renk.unwrap_or(tema::METIN());

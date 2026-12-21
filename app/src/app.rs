@@ -159,7 +159,6 @@ pub struct Uygulama {
     /// Son istenen önerilerin dilleri (öncelik sırasıyla)
     oneri_dilleri: Vec<String>,
     istek_no: u64,
-    pub dil_menusu: bool,
     pub dil_arama: String,
     pub kat_arama: String,
     /// Kategori araması en son ne zaman değişti (yazmayı bitirince Kick'e sorulur)
@@ -240,8 +239,6 @@ pub struct Uygulama {
     son_gecikme_gunlugu: Option<Instant>,
     /// Ekran boyutu öğrenildikten sonra ölçek bir kez yeniden uygulandı mı (ekrana sığdırma)
     olcek_ekrana_gore: bool,
-    /// Son temizlenen "son izlenenler" (geri almak için kısa süre tutulur)
-    pub son_izlenen_yedek: Option<(Vec<String>, Instant)>,
     /// Sohbet paneli gizlendiği an (uzun süre gizli kalırsa bağlantı bellek için kapatılır)
     sohbet_gizlendi: Option<Instant>,
     /// Sohbet, panel gizli olduğu için geçici olarak kapatıldı (panel açılınca yeniden bağlanır)
@@ -369,7 +366,6 @@ impl Uygulama {
             onerilen: Vec::new(),
             oneri_dilleri: Vec::new(),
             istek_no: 0,
-            dil_menusu: false,
             dil_arama: String::new(),
             kat_arama: String::new(),
             kat_arama_zamani: None,
@@ -438,7 +434,6 @@ impl Uygulama {
             dusuk_gecici_kapali: false,
             son_gecikme_gunlugu: None,
             olcek_ekrana_gore: false,
-            son_izlenen_yedek: None,
             sohbet_gizlendi: None,
             sohbet_askida: false,
             avatar_istenen: HashSet::new(),
@@ -635,7 +630,6 @@ impl Uygulama {
         if self.sekme != s || self.kategori_secili.is_some() {
             self.sekme = s;
             self.kategori_secili = None;
-            self.dil_menusu = false;
             self.gozat_iste();
         }
     }
@@ -1013,8 +1007,8 @@ impl Uygulama {
         let mut sluglar: Vec<String> =
             self.favoriler.iter().filter(|f| f.avatar.is_none() && self.avatar_istenen.insert(f.slug.clone())).map(|f| f.slug.clone()).collect();
         // Son izlenenler de (resmi hatırlanmayanlar; en fazla 5 kanal)
-        for s in &self.ayarlar.son_izlenenler {
-            if !self.ayarlar.son_izlenen_avatarlari.contains_key(s) && self.avatar_istenen.insert(s.clone()) {
+        for s in self.ayarlar.gecmis.kanallar() {
+            if self.ayarlar.gecmis.avatar(s).is_none() && self.avatar_istenen.insert(s.clone()) {
                 sluglar.push(s.clone());
             }
         }
@@ -1039,11 +1033,9 @@ impl Uygulama {
 
     /// Son izlenen kanalın profil resmini hatırla (çevrimdışıyken de sol panelde görünsün)
     fn son_izlenen_avatari(&mut self, slug: &str, url: &str) {
-        if !self.ayarlar.son_izlenenler.iter().any(|s| s == slug) || self.ayarlar.son_izlenen_avatarlari.get(slug).map(String::as_str) == Some(url) {
-            return;
+        if self.ayarlar.gecmis.avatar_yaz(slug, url) {
+            self.ayarlari_kaydet_sessiz();
         }
-        self.ayarlar.son_izlenen_avatarlari.insert(slug.to_string(), url.to_string());
-        self.ayarlari_kaydet_sessiz();
     }
 
     pub fn mesaj_gonder(&mut self) {
@@ -1340,25 +1332,18 @@ impl Uygulama {
     // ------------------------------------------------------------ İzleme
 
     pub fn yayini_ac(&mut self, k: SeciliKanal) {
-        tracing::info!("yayın seçildi: {}", k.slug);
+        // Günlük bir geçmiş kaydına dönüşmesin: kullanıcı geçmişi kapattıysa kanal adı yazılmaz
+        tracing::info!("yayın seçildi: {}", if self.ayarlar.gecmis.acik() { k.slug.as_str() } else { "(geçmiş kapalı)" });
         // Kart önizlemesi ana oynatıcı açılmadan önce kapanır (iki ses / iki hat üst üste olmasın)
         self.onizleme.durdur();
         let ayni = self.secili.as_ref().is_some_and(|s| s.slug == k.slug);
         if !ayni {
             self.izlemeyi_durdur();
         }
-        // Son izlenenler (en fazla 5, en yenisi başta; yalnızca kanal adları, bu bilgisayarda)
-        let son = &mut self.ayarlar.son_izlenenler;
-        son.retain(|s| s != &k.slug);
-        son.insert(0, k.slug.clone());
-        son.truncate(5);
-        let son = son.clone();
-        let avatarlar = &mut self.ayarlar.son_izlenen_avatarlari;
-        avatarlar.retain(|s, _| son.contains(s));
-        if let Some(a) = k.avatar.as_ref().filter(|a| a.starts_with("http")) {
-            avatarlar.insert(k.slug.clone(), a.clone());
+        // Geçmiş kapalıysa hiçbir şey kaydedilmez, diske de yazılmaz
+        if self.ayarlar.gecmis.ekle(&k.slug, k.avatar.as_deref()) {
+            self.ayarlari_kaydet_sessiz();
         }
-        self.ayarlari_kaydet_sessiz();
         self.secili = Some(k);
         self.sayfaya_git(Sayfa::Izle);
     }
@@ -2087,25 +2072,24 @@ impl Uygulama {
         }
     }
 
-    /// "Son İzlenenler" listesini temizle (8 sn içinde geri alınabilir); kalıcı ayara yazılır
-    pub fn son_izlenenleri_temizle(&mut self) {
-        if self.ayarlar.son_izlenenler.is_empty() {
-            return;
+    /// Ayarlar → Genel → "İzleme Geçmişi". Anında etkili olur ve kaydedilir; eski kayıtlara dokunulmaz.
+    pub fn izleme_gecmisi_ayarla(&mut self, acik: bool) {
+        if self.ayarlar.gecmis.ayarla(acik) {
+            self.ayarlari_kaydet_sessiz();
+            // Yeniden açıldı: geri gelen kanallardan resmi bilinmeyenler tamamlanır
+            self.eksik_avatarlari_iste();
         }
-        let eski = std::mem::take(&mut self.ayarlar.son_izlenenler);
-        self.son_izlenen_yedek = Some((eski, Instant::now()));
-        self.ayarlari_kaydet_sessiz();
+    }
+
+    /// "Son İzlenenler" listesini temizle (kısa süre geri alınabilir); kalıcı ayara yazılır
+    pub fn son_izlenenleri_temizle(&mut self) {
+        if self.ayarlar.gecmis.temizle() {
+            self.ayarlari_kaydet_sessiz();
+        }
     }
 
     pub fn son_izlenenleri_geri_al(&mut self) {
-        if let Some((eski, _)) = self.son_izlenen_yedek.take() {
-            // Bu arada yeni izlenen olduysa o başta kalır
-            for s in eski {
-                if !self.ayarlar.son_izlenenler.contains(&s) {
-                    self.ayarlar.son_izlenenler.push(s);
-                }
-            }
-            self.ayarlar.son_izlenenler.truncate(5);
+        if self.ayarlar.gecmis.geri_al() {
             self.ayarlari_kaydet_sessiz();
         }
     }
@@ -2817,7 +2801,7 @@ impl Uygulama {
             .show(ui.ctx(), |ui| {
                 egui::Frame::new()
                     .fill(ui::tema::YUZEY_UST())
-                    .corner_radius(10.0)
+                    .corner_radius(ui::tema::KOSE)
                     .stroke(egui::Stroke::new(1.0, ui::tema::CIZGI()))
                     .inner_margin(egui::Margin::symmetric(14, 10))
                     .shadow(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: egui::Color32::from_black_alpha(120) })
@@ -2839,8 +2823,8 @@ fn kart_goster(ctx: &egui::Context, id: &str, genislik: f32, ikon: ui::ikon::Iko
     );
     egui::Area::new(egui::Id::unique(id)).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0)).show(ctx, |ui| {
         egui::Frame::new()
-            .fill(ui::tema::YUZEY_UST())
-            .corner_radius(14.0)
+            .fill(ui::tema::YUZEY())
+            .corner_radius(18.0)
             .stroke(egui::Stroke::new(1.0, ui::tema::CIZGI()))
             .inner_margin(egui::Margin::symmetric(22, 18))
             .shadow(egui::epaint::Shadow { offset: [0, 6], blur: 28, spread: 0, color: egui::Color32::from_black_alpha(140) })
@@ -2861,12 +2845,7 @@ fn kart_goster(ctx: &egui::Context, id: &str, genislik: f32, ikon: ui::ikon::Iko
 
 /// Bilgi kartlarındaki "İptal" düğmesi; basıldıysa true
 fn kart_iptal_dugmesi(ui: &mut egui::Ui, metin: &str) -> bool {
-    let d = egui::Button::new(ui::tema::y(metin, 13.5).color(ui::tema::METIN()))
-        .fill(ui::tema::YUZEY())
-        .stroke(egui::Stroke::new(1.0, ui::tema::CIZGI()))
-        .corner_radius(8.0)
-        .min_size(egui::vec2(84.0, 30.0));
-    ui.add(d).clicked()
+    ui::tema::ikincil(ui, metin).clicked()
 }
 
 /// Arama kutusuna yazılandan kanal adını çıkar: "kick.com/ad", "@ad" ya da "Ad" yazılabilir (ilk geçerli olan)
@@ -2899,6 +2878,11 @@ pub fn sayi_bicimle(n: u64) -> String {
 }
 
 impl eframe::App for Uygulama {
+    /// Panellerin arasında kalan ince dikişlerde görünen renk: sayfa zemini (yoksa açık temada siyah çizgi oluyordu)
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        ui::tema::ARKA_PLAN().to_normalized_gamma_f32()
+    }
+
     /// eframe bunu her kareden önce, pencere küçültülmüşken/tamamen örtülüyken ise TEK BAŞINA (`ui` olmadan) çağırır.
     /// Görünürken her şey `ui` içinde yürür. Gizliyken gelen olaylar burada tüketilir: yoksa sohbet mesajları ve
     /// resimler kanalda birikiyordu (uzun süre küçültülmüş izlemede bellek şişmesi) ve kopan yayın kendini

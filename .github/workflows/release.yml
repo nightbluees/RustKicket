@@ -96,7 +96,11 @@ jobs:
           $on = $env:SURUM -match '-'
           # @( ) en dista olmali: tek ogeli dizi if'ten cikinca metne doner, @ek de onu harf harf gonderir (0.7.0 bu yuzden takildi)
           $ek = @(if ($on) { '--prerelease' })
-          gh release create $env:ETIKET $setup $zip --draft --title "RustKicket $env:SURUM" --notes-file "$env:RUNNER_TEMP\notlar.md" --verify-tag @ek
+          # CHANGELOG basligindaki istege bagli ad: "## [0.8.0] <tire> 2026-12-21 <tire> Ad" (release.ps1 -Ad)
+          $baslik = "RustKicket $env:SURUM"
+          $ad = [regex]::Match([IO.File]::ReadAllText("$PWD\CHANGELOG.md"), "(?m)^## \[$([regex]::Escape($env:SURUM))\] \S+ \d{4}-\d\d-\d\d \S+ ([^\r\n]+)")
+          if ($ad.Success) { $baslik += " - $($ad.Groups[1].Value.Trim())" }
+          gh release create $env:ETIKET $setup $zip --draft --title $baslik --notes-file "$env:RUNNER_TEMP\notlar.md" --verify-tag @ek
           if ($LASTEXITCODE -ne 0) { throw 'Release taslağı oluşturulamadı' }
 
           # Uygulama bu adları ve özetleri arar: eksik ya da farklıysa taslak yayımlanmaz
