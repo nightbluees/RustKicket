@@ -10,6 +10,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-21 — Tasarım iyileştirmeleri ve gizlilik seçenekleri
+
 ### Added
 
 - Watch History switch in Settings → General, on by default. When it is off, the streams you watch are not saved and the
