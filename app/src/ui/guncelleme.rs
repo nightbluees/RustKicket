@@ -10,6 +10,10 @@ use crate::ui::tema::{self, k, y, CIZGI, METIN, SOLUK, UYARI, VURGU, YUZEY, YUZE
 use eframe::egui::{self, pos2, vec2, Align, Align2, Color32, FontId, Layout, Rect, RichText, Sense, Stroke};
 
 const GENISLIK: f32 = 560.0;
+/// Bundan alçak alanda ad yazılmaz (başlık çubuğunda zaten var): ilerleme ve notlar pencereye sığsın
+const KISA: f32 = 460.0;
+/// Notlar kartı en az bu kadar yer varsa çizilir (yarım kart kalmasın)
+const NOTLAR_EN_AZ: f32 = 108.0;
 
 pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
     let (mut tekrar, mut sayfa) = (false, None::<String>);
@@ -20,10 +24,13 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
             return;
         }
         let en = GENISLIK.min(alan.width() - 48.0);
-        let ust = (alan.height() * 0.07).clamp(16.0, 72.0);
-        let sutun = Rect::from_min_max(pos2(alan.center().x - en / 2.0, alan.top() + ust), pos2(alan.center().x + en / 2.0, alan.bottom() - 20.0));
+        let ust = ((alan.height() - KISA) * 0.2).clamp(12.0, 72.0);
+        let sutun = Rect::from_min_max(
+            pos2(alan.center().x - en / 2.0, alan.top() + ust),
+            pos2(alan.center().x + en / 2.0, alan.bottom() - if alan.height() < KISA { 10.0 } else { 20.0 }),
+        );
         ui.scope_builder(egui::UiBuilder::new().max_rect(sutun).layout(Layout::top_down(Align::Min)), |ui| {
-            let (tekrar_, sayfa_) = icerik(app, ui);
+            let (tekrar_, sayfa_) = icerik(app, ui, alan.height() < KISA);
             (tekrar, sayfa) = (tekrar_, sayfa_);
         });
     });
@@ -56,7 +63,7 @@ fn logo(ui: &egui::Ui, orta: egui::Pos2, boyut: f32) {
 }
 
 /// (tekrar denensin mi, açılacak sayfa)
-fn icerik(app: &Uygulama, ui: &mut egui::Ui) -> (bool, Option<String>) {
+fn icerik(app: &Uygulama, ui: &mut egui::Ui, kisa: bool) -> (bool, Option<String>) {
     let (yeni, hata): (&YeniSurum, Option<&Hata>) = match &app.guncelleme.durum {
         Durum::Yeni(y) | Durum::Suruyor { yeni: y, .. } | Durum::Hazir { yeni: y, .. } => (y, None),
         Durum::Hata { yeni: Some(y), hata } => (y, Some(hata)),
@@ -66,18 +73,21 @@ fn icerik(app: &Uygulama, ui: &mut egui::Ui) -> (bool, Option<String>) {
     let (mut tekrar, mut sayfa) = (false, false);
 
     ui.vertical_centered(|ui| {
-        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
-        logo(ui, r.center(), 28.0);
-        ui.add_space(14.0);
+        if !kisa {
+            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
+            logo(ui, r.center(), 28.0);
+            ui.add_space(14.0);
+        }
+        let ara = if kisa { 2.0 } else { 8.0 };
         ui.label(k(app.m(M::GuncellemeGerekli), 22.0).color(METIN()));
-        ui.add_space(8.0);
+        ui.add_space(ara);
         surumler(ui, &yeni.surum.to_string());
-        ui.add_space(8.0);
+        ui.add_space(ara);
         if hata.is_none() && !yazilamaz {
             ui.add(egui::Label::new(RichText::new(app.m(M::GuncellemeGerekliMetin)).size(13.5).color(SOLUK())).wrap());
         }
     });
-    ui.add_space(14.0);
+    ui.add_space(if kisa { 4.0 } else { 12.0 });
 
     kart(ui, |ui| {
         if hata.is_some() || yazilamaz {
@@ -100,13 +110,13 @@ fn icerik(app: &Uygulama, ui: &mut egui::Ui) -> (bool, Option<String>) {
         }
     });
 
-    if !yeni.notlar.is_empty() {
-        ui.add_space(12.0);
+    if !yeni.notlar.is_empty() && ui.available_height() >= NOTLAR_EN_AZ {
+        ui.add_space(if kisa { 4.0 } else { 12.0 });
         kart(ui, |ui| {
             ui.label(y(app.m(M::GuncellemeNotlar), 14.0).color(METIN()));
             ui.add_space(6.0);
-            let yukseklik = (ui.available_height() - 16.0).max(60.0);
-            tema::kaydirma(ui, egui::ScrollArea::vertical().max_height(yukseklik).auto_shrink([false, true]), |ui| {
+            let yukseklik = (ui.available_height() - 16.0).max(40.0);
+            tema::kaydirma(ui, egui::ScrollArea::vertical().max_height(yukseklik).min_scrolled_height(yukseklik.min(64.0)).auto_shrink([false, true]), |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
                 for (baslik, metin) in &yeni.notlar {
                     let yazi = if *baslik { y(metin, 13.0).color(METIN()) } else { RichText::new(metin).size(13.0).color(SOLUK().lerp_to_gamma(METIN(), 0.3)) };

@@ -29,6 +29,7 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 - Updates could not be downloaded while GitHub's request limit was reached.
 - If an update can't be installed, the previous version is restored, the app says so and offers to try again.
+- Arabic text was drawn with the letters of each word in reverse order.
 
 ### Security
 

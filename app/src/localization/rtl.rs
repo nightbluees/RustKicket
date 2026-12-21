@@ -4,6 +4,10 @@
 //! 2. Unicode çift yönlü algoritmasıyla (`unicode-bidi`) satır görsel sıraya (soldan sağa çizilecek
 //!    sıraya) çevrilir. Arapça içindeki Latin sözcükler ve sayılar kendi yönlerinde kalır.
 //!
+//! Sözcüklerin sırası çevrilir ama Arapça harf öbeklerinin İÇİ mantıksal sırada bırakılır: egui (harfrust) aynı yazı
+//! tipinden gelen her öbeği ayrı şekillendirir ve Arapça öbeği kendisi sağdan sola dizer. Burada da çevrilirse harfler iki
+//! kez döner. Öbek sınırları tutar, çünkü Arapça harfler yedek yazı tipinden, boşluk ve noktalama Inter'den gelir.
+//!
 //! Sınırlama: egui uzun bir metni satırlara bölerken soldan başlar; çok satıra bölünen Arapça
 //! paragraflarda satırların sırası ters görünebilir (kısa etiketler, düğmeler, başlıklar doğru görünür).
 
@@ -13,7 +17,11 @@ use std::sync::{Mutex, OnceLock};
 
 /// Metinde Arapça harf var mı (şekillendirme yalnızca o zaman yapılır)
 pub fn arapca_var(s: &str) -> bool {
-    s.chars().any(|c| matches!(c as u32, 0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF))
+    s.chars().any(arapca_mi)
+}
+
+fn arapca_mi(c: char) -> bool {
+    matches!(c as u32, 0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF)
 }
 
 /// Mantıksal sıradaki metni çizilecek görsel sıraya çevir (her satır ayrı)
@@ -25,8 +33,8 @@ pub fn gorsel(s: &str) -> String {
     sekilli.split('\n').map(gorsel_satir).collect::<Vec<_>>().join("\n")
 }
 
-/// Tek satırı görsel sıraya çevir: sağdan sola parçalar ters çevrilir ve içlerindeki ayna karakterler
-/// (parantez vb.) çevrilir; soldan sağa parçalar (Latin, sayılar) olduğu gibi kalır.
+/// Tek satırı görsel sıraya çevir: sağdan sola parçalarda öbekler ters sıralanır (Arapça öbeğin içi olduğu gibi kalır,
+/// bkz. modül açıklaması) ve ayna karakterler (parantez vb.) çevrilir; soldan sağa parçalar (Latin, sayılar) olduğu gibi kalır.
 fn gorsel_satir(satir: &str) -> String {
     let bilgi = unicode_bidi::BidiInfo::new(satir, None);
     let Some(p) = bilgi.paragraphs.first() else { return satir.to_string() };
@@ -35,7 +43,12 @@ fn gorsel_satir(satir: &str) -> String {
     for parca in parcalar {
         let metin = &satir[parca.clone()];
         if seviyeler.get(parca.start).is_some_and(|l| l.is_rtl()) {
-            cikti.extend(metin.chars().rev().map(ayna));
+            let mut son = metin.len();
+            while let Some(c) = metin[..son].chars().next_back() {
+                let bas = if arapca_mi(c) { metin[..son].trim_end_matches(arapca_mi).len() } else { son - c.len_utf8() };
+                cikti.extend(metin[bas..son].chars().map(ayna));
+                son = bas;
+            }
         } else {
             cikti.push_str(metin);
         }
@@ -89,7 +102,7 @@ mod testler {
 
     #[test]
     fn sekillendirme_ve_siralama() {
-        // "سلام" → bağlı biçimler, ters sırada (soldan sağa çizilince doğru okunur)
+        // "سلام" → bağlı biçimler
         let g = gorsel("سلام");
         assert!(!g.contains('س'), "bağlanmamış harf kaldı: {g}");
         assert_eq!(g.chars().count(), 3); // lam-elif bitişik yazılır
@@ -100,5 +113,15 @@ mod testler {
         // Parantezler sağdan sola akışta aynalanır: "(مثال: xqc)" görsel olarak "(xqc :...)" biçiminde
         let g = gorsel("اسم القناة (مثال: xqc)");
         assert!(g.starts_with('('), "{g}");
+    }
+
+    #[test]
+    fn harfler_iki_kez_cevrilmez() {
+        // Sözcükler ters sıralanır; harfler mantıksal sırada kalır (öbeği egui çevirir): "عليك" ayn ile, "سلام" sin ile başlar
+        let g = gorsel("سلام عليك.");
+        let kodlar: Vec<Vec<char>> = g.split(' ').map(|s| s.chars().collect()).collect();
+        assert_eq!(kodlar.len(), 2, "{g:?}");
+        assert_eq!((kodlar[0][0], kodlar[0][1]), ('.', '\u{FECB}'), "{g:?}");
+        assert_eq!(kodlar[1][0], '\u{FEB3}', "{g:?}");
     }
 }

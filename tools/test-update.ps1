@@ -2,6 +2,7 @@
 #
 #   .\tools\test-update.ps1                          bütün senaryolar
 #   .\tools\test-update.ps1 -Senaryo tamam,ozet      yalnızca seçilenler
+#                                                    (zip'ler hazırsa farklı senaryolar aynı anda ayrı ayrı çalışabilir)
 #   .\tools\test-update.ps1 -Derleme                 exe'leri baştan derle (kod değiştiyse gerekir)
 #
 # Ne yapar: geçici klasörde uygulamanın iki GELİŞTİRME derlemesini hazırlar (biri bu sürüm, diğeri 99.0.0), yerel bir
@@ -56,6 +57,8 @@ $YeniExe = New-Exe $YeniSurum
 
 function New-Zip([string] $exe, [string] $ad) {
     $zip = "$Is\$ad.zip"
+    # exe ve paket değişmediyse hazır zip kullanılır
+    if ((Test-Path $zip) -and (Get-Item $zip).LastWriteTime -ge (Get-Item $exe).LastWriteTime -and (Get-Item $zip).LastWriteTime -ge $Paket.LastWriteTime) { return $zip }
     if (Test-Path $zip) { Remove-Item -Force $zip }
     $k = "$Is\zip\$PaketAdi"
     if (Test-Path "$Is\zip") { Remove-Item -Recurse -Force "$Is\zip" }
@@ -85,6 +88,8 @@ $Sunucu = {
         $r = $c.Response
         try {
             $yol = $c.Request.Url.AbsolutePath
+            if ($yol -eq '/dur') { $r.Close(); break }
+            if ($yol -eq '/hazir') { $r.Close(); continue }
             $govde = $null
             if ($yol -eq '/depo/releases/latest') {
                 $r.StatusCode = 302
@@ -116,7 +121,7 @@ $Sunucu = {
     }
 }
 
-function Get-Surecler { Get-Process rustkicket -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Is\*" } }
+function Get-Surecler { Get-Process rustkicket -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$k\*" } }
 function Stop-Surecler {
     foreach ($i in 1..20) {
         $s = Get-Surecler
@@ -141,13 +146,13 @@ function Get-Ozet([string] $yol) { (Get-FileHash $yol -Algorithm SHA256).Hash }
 $OzetEski = Get-Ozet $EskiExe
 $OzetYeni = Get-Ozet $YeniExe
 $sonuclar = @()
-$port = 53990
 $onceki = @{}
 foreach ($d in 'APPDATA', 'LOCALAPPDATA', 'RUSTKICKET_TEST_GUNCELLEME') { $onceki[$d] = [Environment]::GetEnvironmentVariable($d) }
 
 foreach ($ad in $Senaryo) {
     Write-Host "`n== $ad" -ForegroundColor Cyan
-    $port++
+    # Windows giden bağlantılara 49152 ve üstünü dağıtır: çakışmasın diye altından seçilir
+    $port = 47991 + [array]::IndexOf(@('tamam', 'api', 'guncel', 'kesik', 'ozet', 'calismaz', 'kilitli', 'cevrimdisi'), $ad)
     $k = "$Is\calisma\$ad"
     if (Test-Path $k) { Remove-Item -Recurse -Force $k }
     New-Item -ItemType Directory -Force "$k\veri", "$k\yerel" | Out-Null
@@ -164,10 +169,12 @@ foreach ($ad in $Senaryo) {
         $zip = if ($ad -eq 'calismaz') { $ZipCalismaz } else { $ZipTamam }
         $surum = if ($ad -eq 'guncel') { $EskiSurum } else { $YeniSurum }
         $sunucuIsi = Start-Job -ScriptBlock $Sunucu -ArgumentList $port, $zip, $ad, $surum, $PaketAdi
-        # Sunucu dinlemeye başlayana kadar bekle
-        foreach ($i in 1..100) {
-            try { $t = New-Object Net.Sockets.TcpClient; $t.Connect('127.0.0.1', $port); $t.Close(); break } catch { Start-Sleep -Milliseconds 100 }
+        # Sunucu yanıt verene kadar bekle
+        $hazir = $false
+        foreach ($i in 1..60) {
+            try { [void](Invoke-WebRequest "http://127.0.0.1:$port/hazir" -UseBasicParsing -TimeoutSec 5); $hazir = $true; break } catch { Start-Sleep -Milliseconds 200 }
         }
+        if (-not $hazir) { Remove-Job $sunucuIsi -Force; throw "yerel deneme sunucusu açılmadı (port $port)" }
     }
     $kilit = $null
     $hata = $null
@@ -216,7 +223,12 @@ foreach ($ad in $Senaryo) {
         foreach ($d in $onceki.Keys) { [Environment]::SetEnvironmentVariable($d, $onceki[$d]) }
         if ($kilit) { $kilit.Close() }
         Stop-Surecler
-        if ($sunucuIsi) { Stop-Job $sunucuIsi; Remove-Job $sunucuIsi -Force }
+        if ($sunucuIsi) {
+            # İstek bekleyen dinleyici Stop-Job ile ~2 dk'da kapanıyor: kendisi çıksın
+            try { [void](Invoke-WebRequest "http://127.0.0.1:$port/dur" -UseBasicParsing -TimeoutSec 5) } catch {}
+            [void](Wait-Job $sunucuIsi -Timeout 5)
+            Remove-Job $sunucuIsi -Force
+        }
     }
     if (Test-Path $log) { [IO.File]::ReadAllLines($log) | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray } }
     if ($hata) { Write-Host "HATA: $hata" -ForegroundColor Red } else { Write-Host 'TAMAM' -ForegroundColor Green }
