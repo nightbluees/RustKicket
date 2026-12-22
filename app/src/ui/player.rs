@@ -153,7 +153,10 @@ fn ortam_isigi(app: &Uygulama, ctx: &egui::Context, p: &egui::Painter, video: eg
 
 fn ses_modu_ekrani(app: &mut Uygulama, ui: &mut egui::Ui, p: &egui::Painter, video: egui::Rect, koseler: f32) {
     p.rect_filled(video, koseler, tema::YUZEY());
-    tema::dikey_gecis(&p.with_clip_rect(video), video, Color32::TRANSPARENT, Color32::from_black_alpha(90));
+    // Açık temada karartma yok: beyaz yüzey griye dönüp kirli görünüyordu (kontrol çubuğunun kendi karartması var)
+    if app.ayarlar.tema != tema::TemaTuru::Beyaz {
+        tema::dikey_gecis_alt_koseli(&p.with_clip_rect(video), video, Color32::TRANSPARENT, Color32::from_black_alpha(90), koseler);
+    }
     let m = video.center() - egui::vec2(0.0, 26.0);
     let k = app.secili.clone();
     if let Some(k) = &k {
@@ -220,7 +223,9 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
     let ust = egui::Rect::from_min_max(egui::pos2(video.left(), cubuk.top() - 56.0), egui::pos2(video.right(), cubuk.top()));
     tema::dikey_gecis(&p, ust, Color32::TRANSPARENT, Color32::from_black_alpha(150));
     let alt = egui::Rect::from_min_max(egui::pos2(video.left(), cubuk.top()), video.right_bottom());
-    tema::dikey_gecis(&p, alt, Color32::from_black_alpha(150), Color32::from_black_alpha(220));
+    // Alt köşeler videonunki gibi yuvarlak (açık temada karartmanın sivri köşeleri dışarı taşıyordu)
+    let kose = if app.tam_ekran || app.tiyatro { 0.0 } else { tema::KOSE_KART };
+    tema::dikey_gecis_alt_koseli(&p, alt, Color32::from_black_alpha(150), Color32::from_black_alpha(220), kose);
     let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(cubuk).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let cui = &mut cui;
     cui.spacing_mut().item_spacing.x = GRUP_ICI;
@@ -321,9 +326,11 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
     // Ölçülen canlı gecikme (iki modda da, Kick listesi yayın saati içeriyorsa). Geniş çubukta CANLI'nın
     // yanında, dar çubukta CANLI'nın ipucunda (sağdaki düğmelerin üstüne binmesin).
     if let Some(g) = app.olculen_gecikme {
-        let metin = if app.ayarlar.dil == crate::localization::Dil::Turkce { format!("{g:.1} sn").replace('.', ",") } else { format!("{g:.1} s") };
+        let dil = app.ayarlar.dil;
+        let sayi = if dil.ondalik_virgul() { format!("{g:.1}").replace('.', ",") } else { format!("{g:.1}") };
+        let metin = format!("{sayi} {}", if dil == crate::localization::Dil::Turkce { "sn" } else { "s" });
         if genislik >= 640.0 {
-            cui.label(tema::y(&metin, 13.0).color(ikon::VIDEO_METIN)).on_hover_text(tema::ipucu_metni(&cui, app.m(M::GecikmeIpucu)));
+            cui.label(tema::y(&metin, 13.0).color(ikon::VIDEO_METIN)).on_hover_text(tema::ipucu_metni(cui, app.m(M::GecikmeIpucu)));
         } else {
             canli_cevap.on_hover_text(format!("{metin} — {}", app.m(M::GecikmeIpucu)));
         }
@@ -594,12 +601,6 @@ fn cevrimdisi_karti(app: &mut Uygulama, ui: &mut egui::Ui, w: f32) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::hover());
     let p = ui.painter();
     p.rect_filled(r, tema::KOSE_KART, YUZEY());
-    tema::dikey_gecis(
-        &p.with_clip_rect(r.shrink(1.0)),
-        egui::Rect::from_min_max(egui::pos2(r.left(), r.center().y), r.right_bottom()),
-        Color32::TRANSPARENT,
-        Color32::from_black_alpha(40),
-    );
     let v2 = app.v2.clone();
     let ad = v2.as_ref().map(|v| v.ad.clone()).filter(|a| !a.is_empty()).unwrap_or_else(|| if k.ad.is_empty() { k.slug.clone() } else { k.ad.clone() });
     let doku = k.avatar.clone().or_else(|| v2.as_ref().and_then(|v| v.avatar.clone())).and_then(|u| app.resim(&u, ResimTuru::Avatar));

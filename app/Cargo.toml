@@ -10,7 +10,8 @@ description = "Kick için hafif, reklamsız, telemetrisiz Windows masaüstü ist
 [dependencies]
 # Arayüz: glow (OpenGL) — wgpu'dan daha küçük; ileride video karelerini doğrudan çizmeye uygun
 # default_fonts kapalı: yerine küçültülmüş Inter gömülü (daha az bellek, daha modern görünüm)
-eframe = { version = "0.38", default-features = false, features = ["glow", "clipboard", "accesskit"] }
+# system_fonts: Inter'de olmayan harfler (Japonca, Korece, emoji…) yalnızca gerekince Windows'un yazı tiplerinden okunur
+eframe = { version = "0.38", default-features = false, features = ["glow", "clipboard", "accesskit", "system_fonts"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"

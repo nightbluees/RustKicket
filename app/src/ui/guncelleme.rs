@@ -250,7 +250,7 @@ fn ilerleme_metni(alinan: u64, toplam: u64, dil: Dil) -> String {
 }
 
 /// Türkçede "%43", diğer dillerde "43%"
-fn yuzde(n: u64, dil: Dil) -> String {
+pub fn yuzde(n: u64, dil: Dil) -> String {
     if dil == Dil::Turkce {
         format!("%{n}")
     } else {

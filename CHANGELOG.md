@@ -14,6 +14,22 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 - Arabic text that wraps onto several lines now reads from top to bottom. The end of the sentence used to appear on the
   first line, for example in Settings, the side panel, information cards, long stream titles and chat messages.
+- Channels you follow no longer disappear from the side panel, and pinned ones no longer lose their pin, when Kick does not
+  answer for some of them at startup. The list now comes from a few requests instead of one more request per channel.
+- A followed channel that is live is no longer shown as offline for two minutes after a single failed request.
+- If Kick briefly refuses to give a channel's information, the stream is retried up to three times before an error is shown.
+- You stay signed in when Kick can't confirm your account at startup because of a temporary block.
+- The Kick channel page (follow, subscribe) is no longer closed after five and a half minutes; it stays open up to 15 minutes.
+- Leaving a stream while it was buffering could keep its connections open for eight more seconds.
+- Chat emotes no longer all turn into text at once and reload in chats with many different emotes.
+- The Arabic word "الله" was drawn as an empty space.
+- Interface scale percentages and the live latency value now follow the number format of the selected language.
+- Log files saved under the app's old name are now cleaned up after seven days like the others.
+- Japanese, Korean, Chinese, Thai and other scripts, symbols and emoji were drawn as empty space in chat, stream titles and
+  names. They are now shown, emoji in color, using the fonts that come with Windows.
+- In the White theme the offline channel card and audio mode no longer fade to gray, and the shading behind the player
+  controls no longer sticks out of the rounded corners.
+- Short notifications no longer cover the chat message box and its Send button.
 
 ## [0.8.0] — 2026-12-21 — Tasarım iyileştirmeleri ve gizlilik seçenekleri
 

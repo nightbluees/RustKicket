@@ -33,6 +33,7 @@ pub fn baslat() -> Option<WorkerGuard> {
     cokme_yakalayicilari_kur();
     let dosya =
         RollingFileAppender::builder().rotation(Rotation::DAILY).filename_prefix("rustkicket").filename_suffix("log").max_log_files(7).build(&klasor).ok()?;
+    eski_adli_gunlukleri_sil(&klasor);
     let (yazici, guard) = tracing_appender::non_blocking(dosya);
     // Geliştirme derlemesinde (cargo run) günlük konsola da yazılır; son kullanıcı sürümünde yalnızca dosyaya
     #[cfg(debug_assertions)]
@@ -42,6 +43,19 @@ pub fn baslat() -> Option<WorkerGuard> {
     };
     tracing_subscriber::fmt().with_writer(yazici).with_ansi(false).with_target(false).with_max_level(tracing::Level::INFO).try_init().ok()?;
     Some(guard)
+}
+
+/// Uygulamanın eski adıyla (`rustkick.<gün>.log`) yazılmış günlükler: 7 dosya sınırı yalnızca yeni adı saydığı için hiç
+/// silinmiyordu. Aynı süre (7 gün) geçince silinir.
+fn eski_adli_gunlukleri_sil(klasor: &std::path::Path) {
+    let Ok(ic) = std::fs::read_dir(klasor) else { return };
+    for g in ic.flatten() {
+        let ad = g.file_name().to_string_lossy().into_owned();
+        let eski = g.metadata().and_then(|m| m.modified()).ok().and_then(|z| z.elapsed().ok()).is_some_and(|y| y.as_secs() > 7 * 86_400);
+        if ad.starts_with("rustkick.") && ad.ends_with(".log") && eski {
+            let _ = std::fs::remove_file(g.path());
+        }
+    }
 }
 
 fn cokme_dosyasi() -> PathBuf {

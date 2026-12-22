@@ -29,6 +29,13 @@ pub enum Hata {
     Bulunamadi,
 }
 
+/// Takip listesinin canlı durumu: yayında olanlar ve geçici bir hata yüzünden durumu öğrenilemeyen kanallar
+#[derive(Debug, Default)]
+pub struct CanliSonuc {
+    pub canli: Vec<Yayin>,
+    pub alinamayan: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Yayin {
     pub yayinci_id: u64,
@@ -415,10 +422,11 @@ impl Istemci {
         crate::kick::anonim::kategori_ayrintisi(&self.http, k).await
     }
 
-    /// Birden çok kanal adını (en fazla 50) çözümle — takip listesine toplu ekleme için
+    /// Birden çok kanal adını (en fazla 50) tek istekle çözümle. Yalnızca geliştirici uygulamasıyla: hesapsız kullanımda
+    /// toplu sorgu yoktur, takip listesinin kimliğe ihtiyacı da yoktur.
     pub async fn kanallar(&self, sluglar: &[String]) -> Result<Vec<Kanal>, Hata> {
         if !self.kimlikli() {
-            return crate::kick::anonim::kanallar(&self.http, sluglar).await;
+            return Err(Hata::KimlikYok);
         }
         let q: Vec<(&str, String)> = sluglar.iter().take(50).map(|s| ("slug", s.trim().trim_start_matches('@').to_lowercase())).collect();
         if q.is_empty() {
@@ -430,10 +438,10 @@ impl Istemci {
 
     /// Verilen kanallardan (yayıncı kimliği, ad) şu an canlı olanlar (takip listesi için). Kimlik yoksa
     /// ya da hesapsız kullanımda kanal adıyla herkese açık uçtan sorulur.
-    pub async fn canli_durumlari(&self, kanallar: &[(u64, String)]) -> Result<Vec<Yayin>, Hata> {
+    pub async fn canli_durumlari(&self, kanallar: &[(u64, String)]) -> Result<CanliSonuc, Hata> {
         let kimlikler: Vec<u64> = if self.kimlikli() { kanallar.iter().map(|k| k.0).filter(|k| *k > 0).collect() } else { Vec::new() };
         let adla: Vec<String> = kanallar.iter().filter(|k| !self.kimlikli() || k.0 == 0).map(|k| k.1.clone()).collect();
-        let mut hepsi = if adla.is_empty() { Vec::new() } else { crate::kick::anonim::canli_durumlari(&self.http, &adla).await? };
+        let mut hepsi = if adla.is_empty() { CanliSonuc::default() } else { crate::kick::anonim::canli_durumlari(&self.http, &adla).await? };
         if kimlikler.is_empty() {
             return Ok(hepsi);
         }
@@ -442,7 +450,7 @@ impl Istemci {
             let mut sorgu: Vec<(&str, String)> = parca.iter().map(|k| ("broadcaster_user_id", k.to_string())).collect();
             sorgu.push(("limit", "100".into()));
             let v = self.get("/v1/livestreams", &sorgu).await?;
-            hepsi.extend(Self::yayinlari_ayir(&v));
+            hepsi.canli.extend(Self::yayinlari_ayir(&v));
         }
         Ok(hepsi)
     }

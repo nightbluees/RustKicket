@@ -274,7 +274,7 @@ fn olcek_karti(ui: &mut egui::Ui, app: &mut Uygulama) {
         ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 34.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_min_height(34.0);
             ui.spacing_mut().item_spacing.x = 10.0;
-            ui.label(k(format!("%{yuzde}"), 26.0));
+            ui.label(k(crate::ui::guncelleme::yuzde(yuzde as u64, app.ayarlar.dil), 26.0));
             let ad = match yuzde {
                 100 => M::OlcekStandart,
                 n if n < 100 => M::OlcekKompakt,
@@ -375,7 +375,9 @@ fn olcek_karti(ui: &mut egui::Ui, app: &mut Uygulama) {
                 yeni = Some(v);
             }
             let yazi = egui::FontId::new(11.5, if secili { kalin() } else { yari() });
-            ui.painter().text(egui::pos2(x, lr.center().y), egui::Align2::CENTER_CENTER, format!("%{yz}"), yazi, renk);
+            let etiket = crate::ui::guncelleme::yuzde(yz as u64, app.ayarlar.dil);
+            c.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, secili, &etiket));
+            ui.painter().text(egui::pos2(x, lr.center().y), egui::Align2::CENTER_CENTER, etiket, yazi, renk);
         }
     });
     if let Some(o) = yeni {

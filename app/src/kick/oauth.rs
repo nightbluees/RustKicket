@@ -134,7 +134,7 @@ async fn geri_donusu_bekle(v4: TcpListener, v6: Option<TcpListener>, state: &str
         let html = format!(
             "<!doctype html><html><meta charset=\"utf-8\"><title>RustKicket</title>\
 <body style=\"margin:0;height:100vh;display:grid;place-items:center;background:#0b0d0f;color:#eef0f2;font-family:system-ui,sans-serif\">\
-<div style=\"text-align:center\"><div style=\"font-size:28px;font-weight:700\">Rust<span style=\"color:#53fc18\">Kick</span></div>\
+<div style=\"text-align:center\"><div style=\"font-size:28px;font-weight:700\">Rust<span style=\"color:#53fc18\">Kicket</span></div>\
 <h2>{baslik}</h2><p style=\"color:#8b939c\">{alt}</p></div></body></html>"
         );
         let yanit = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}", html.len());

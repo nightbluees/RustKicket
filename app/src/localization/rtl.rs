@@ -33,8 +33,13 @@ pub fn gorsel(s: &str) -> String {
     if !arapca_var(s) {
         return s.to_string();
     }
-    let sekilli = ar_reshaper::reshape_line(s);
-    sekilli.split('\n').map(gorsel_satir).collect::<Vec<_>>().join("\n")
+    sekillendir(s).split('\n').map(gorsel_satir).collect::<Vec<_>>().join("\n")
+}
+
+/// Harflerin bağlı biçimleri. ar-reshaper "الله" sözcüğünü tek karaktere (U+FDF2) çevirir; bu karakter uygulamanın Arapça
+/// yazı tipinde yok ve sözcük boş görünüyordu. Bu yüzden dört harfin bağlı biçimleri yazılır.
+fn sekillendir(s: &str) -> String {
+    ar_reshaper::reshape_line(s).replace('\u{FDF2}', "\u{FE8D}\u{FEDF}\u{FEE0}\u{FEEA}")
 }
 
 /// Tek satırı görsel sıraya çevir
@@ -77,7 +82,7 @@ pub fn sar(metin: &str, sagdan: bool, girintili: bool, mut sigar: impl FnMut(&st
             return tek;
         }
     }
-    let sekilli = ar_reshaper::reshape_line(metin);
+    let sekilli = sekillendir(metin);
     let mut satirlar: Vec<String> = Vec::new();
     for satir in sekilli.split('\n') {
         if satir.trim().is_empty() {
@@ -196,6 +201,22 @@ mod testler {
         // Parantezler sağdan sola akışta aynalanır: "(مثال: xqc)" görsel olarak "(xqc :...)" biçiminde
         let g = gorsel("اسم القناة (مثال: xqc)");
         assert!(g.starts_with('('), "{g}");
+    }
+
+    /// Çizilecek hiçbir karakter yazı tipinde eksik olmasın (eksik karakter ekranda boş görünür)
+    #[test]
+    fn arapca_karakterler_yazi_tipinde_var() {
+        let ctx = eframe::egui::Context::default();
+        crate::ui::tema::uygula(&ctx, crate::ui::tema::TemaTuru::Amoled);
+        let _ = ctx.run_ui(Default::default(), |_| {});
+        let sohbet = ["الله", "إن شاء الله", "والله ريال مدريد", "بسم الله الرحمن الرحيم", "ما شاء الله 123 lol"];
+        let metinler = M::TUMU.iter().map(|m| crate::localization::ar::ceviri(*m)).chain(sohbet);
+        for metin in metinler {
+            for yazi in [eframe::egui::FontId::proportional(14.0), eframe::egui::FontId::new(14.0, crate::ui::tema::kalin())] {
+                let eksik: Vec<char> = gorsel(metin).chars().filter(|c| !c.is_control() && !ctx.fonts_mut(|f| f.has_glyph(&yazi, *c))).collect();
+                assert!(eksik.is_empty(), "{metin}: {eksik:?}");
+            }
+        }
     }
 
     #[test]

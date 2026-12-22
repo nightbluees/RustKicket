@@ -307,9 +307,13 @@ mod gst_oynatici {
         if let Some(j) = veri_yolu_is {
             let _ = j.join();
         }
-        let (sonuc, simdiki, bekleyen) = playbin.state(gst::ClockTime::from_seconds(KAPATMA_HAZIRLIK_BEKLEME_SN));
+        // Hat zaten oynuyorsa açılış yarışı geçmiştir. O sırada yalnızca tampon beklemesi (Playing → Paused) sürüyor olabilir;
+        // veri gelmediği için o geçiş bitmez ve kapanış boşuna 8 sn beklerdi.
+        let (_, su_an, _) = playbin.state(gst::ClockTime::ZERO);
+        let bekleme = if su_an == gst::State::Playing { gst::ClockTime::ZERO } else { gst::ClockTime::from_seconds(KAPATMA_HAZIRLIK_BEKLEME_SN) };
+        let (sonuc, simdiki, bekleyen) = playbin.state(bekleme);
         let hazirlik_ms = bas.elapsed().as_millis();
-        if bekleyen != gst::State::VoidPending && sonuc.is_ok() {
+        if su_an != gst::State::Playing && bekleyen != gst::State::VoidPending && sonuc.is_ok() {
             // Süre doldu ve geçiş hâlâ sürüyor (ağ takılmış): yine kapatılır, iz bırakılır
             tracing::warn!("{ad} kapatılıyor: durum geçişi {KAPATMA_HAZIRLIK_BEKLEME_SN} sn'de bitmedi ({simdiki:?} → {bekleyen:?})");
         }

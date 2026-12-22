@@ -131,6 +131,8 @@ pub enum VideoDurumu {
 }
 
 pub const SOHBET_SINIRI: usize = 250;
+/// Kanal bilgisi erişim kontrolüne takılırsa en çok bu kadar kez yeniden sorulur (3, 6, 12 sn arayla)
+const ENGELDE_DENEME: u32 = 3;
 const KONTROL_GIZLEME: Duration = Duration::from_millis(2600);
 
 pub enum Liste {
@@ -245,8 +247,6 @@ pub struct Uygulama {
     sohbet_askida: bool,
     /// Bu oturumda profil resmi istenmiş kanallar (aynı kanal tekrar tekrar sorulmasın)
     avatar_istenen: HashSet<String>,
-    /// Web anahtarıyla gelen takip listesindeki profil resimleri (kanallar eklenince kaydedilir)
-    takip_avatarlari: HashMap<String, String>,
     // Sohbet
     pub sohbet: VecDeque<Mesaj>,
     pub sohbet_durumu: Option<SohbetDurumu>,
@@ -437,7 +437,6 @@ impl Uygulama {
             sohbet_gizlendi: None,
             sohbet_askida: false,
             avatar_istenen: HashSet::new(),
-            takip_avatarlari: HashMap::new(),
             sohbet: VecDeque::new(),
             sohbet_durumu: None,
             sohbet_odasi: None,
@@ -907,7 +906,6 @@ impl Uygulama {
         self.takip_hatasi = None;
         self.takip_cekiliyor = false;
         self.takip_cekilen.clear();
-        self.takip_avatarlari.clear();
         self.takip_hepsi = false;
         // Kanalla ilişki (takip/abone), sohbet taslağı, bekleyen takip işlemleri
         self.kanal_iliski = None;
@@ -994,6 +992,34 @@ impl Uygulama {
     fn favorileri_yukle(&mut self) {
         self.favoriler = if self.kick_listesi_var() { self.db.as_ref().and_then(|d| d.favoriler(&self.hesap).ok()).unwrap_or_default() } else { Vec::new() };
         self.eksik_avatarlari_iste();
+    }
+
+    /// Kick'teki takip listesi (kanal adı + profil resmi) geldi: yerel kopya onunla EŞİTLENİR (Kick'te bırakılanlar
+    /// silinir, sabitlenenler ve bilinen kimlikler korunur). Kanallar tek tek ayrıca SORULMAZ: önceden her açılışta
+    /// kanal başına bir istek atılıyor, yanıtı gelmeyen kanal takipten çıkarılmış sayılıp listeden siliniyordu.
+    fn takip_listesi_geldi(&mut self, kanallar: Vec<crate::kick::resmi_olmayan::TakipKanali>) {
+        let adet = kanallar.len();
+        let liste: Vec<Favori> = kanallar.into_iter().map(|(slug, avatar)| Favori { slug, yayinci_id: 0, avatar, sabit: false }).collect();
+        if let Some(db) = &mut self.db {
+            match db.listeyi_esitle(&self.hesap, &liste) {
+                Ok(silinen) => tracing::info!("takip listesi Kick ile eşitlendi: {adet} kanal, {silinen} çıkarıldı"),
+                Err(e) => tracing::error!("takip listesi eşitlenemedi: {e}"),
+            }
+        }
+        // Son izlenenlerdeki aynı kanalların resimleri de güncellensin (eksik resim aranmadan önce)
+        for f in &liste {
+            if let Some(a) = &f.avatar {
+                self.son_izlenen_avatari(&f.slug, a);
+            }
+        }
+        self.favorileri_yukle();
+        self.bildir(format!("{}: {adet}", self.m(M::TakipListesiGuncellendi)));
+        // Resmî API canlı durumu kimlikle (toplu) sorar: kimliği bilinmeyenler bir kez çözümlenir
+        let kimliksiz: Vec<String> = self.favoriler.iter().filter(|f| f.yayinci_id == 0).map(|f| f.slug.clone()).collect();
+        if self.kimlik_hazir() && !kimliksiz.is_empty() {
+            self.isci.gonder(Komut::KanallariBul { hesap: self.hesap.clone(), sluglar: kimliksiz });
+        }
+        self.favori_durumu_iste();
     }
 
     /// Kick'teki takip listesi bu hesap için alınabilir mi (Kick hesabıyla giriş yapılmış)
@@ -1803,11 +1829,15 @@ impl Uygulama {
             _ => {}
         }
         if self.emoteler.len() > 400 {
-            // Önce başarısızları at; ekrandaki dokular ve yoldaki indirmeler korunur (hepsini silmek yeniden indirme fırtınası yapıyordu)
-            self.emoteler.retain(|_, d| !matches!(d, ResimDurumu::Yok(_)));
-            if self.emoteler.len() > 400 {
-                self.emoteler.clear();
-            }
+            // Sohbette artık görünmeyen emotelerin dokuları bırakılır. Önceden hepsi siliniyordu: çok emoteli sohbette ekrandaki
+            // bütün emoteler bir anda yazıya dönüp yeniden yükleniyordu.
+            let gerekli: HashSet<u64> = self
+                .sohbet
+                .iter()
+                .flat_map(|m| &m.parcalar)
+                .filter_map(|p| if let crate::kick::sohbet::Parca::Emote { id, .. } = p { Some(*id) } else { None })
+                .collect();
+            self.emoteler.retain(|id, d| gerekli.contains(id) && !matches!(d, ResimDurumu::Yok(_)));
         }
         self.emoteler.insert(id, ResimDurumu::Yukleniyor);
         self.isci.gonder(Komut::Emote { id });
@@ -2198,14 +2228,7 @@ impl Uygulama {
                             if kanallar.is_empty() {
                                 self.bildir(self.m(M::TakipBos));
                             } else {
-                                let mut sluglar = Vec::with_capacity(kanallar.len());
-                                for (slug, avatar) in kanallar {
-                                    if let Some(a) = avatar {
-                                        self.takip_avatarlari.insert(slug.clone(), a);
-                                    }
-                                    sluglar.push(slug);
-                                }
-                                self.isci.gonder(Komut::KanallariBul { hesap, sluglar });
+                                self.takip_listesi_geldi(kanallar);
                             }
                         }
                         Ok(_) => {}
@@ -2217,43 +2240,20 @@ impl Uygulama {
                         }
                     }
                 }
-                // Yanıt geldiğinde başka hesaba geçilmiş ya da çıkış yapılmışsa eski hesabın listesi YAZILMAZ
-                // (önceden çıkış sırasında gelen yanıt eski listeyi oturumsuz kayda yazabiliyordu)
-                Olay::KanallarBulundu { hesap, .. } if hesap != self.hesap || !self.kick_listesi_var() => {
-                    tracing::info!("eski hesabın takip listesi yanıtı yok sayıldı");
-                    self.takip_avatarlari.clear();
-                }
-                Olay::KanallarBulundu { sonuc: Ok(kanallar), .. } => {
-                    // Kick'teki takip listesi geldi: yerel kopya onunla EŞİTLENİR (Kick'te bırakılanlar silinir)
-                    if let Some(db) = &mut self.db {
-                        // Web anahtarıyla gelen listede profil resmi varsa hemen kaydedilir
-                        let liste: Vec<Favori> = kanallar
-                            .iter()
-                            .map(|k| Favori {
-                                slug: k.slug.clone(),
-                                yayinci_id: k.yayinci_id,
-                                avatar: self.takip_avatarlari.get(&k.slug).cloned(),
-                                sabit: false,
-                            })
-                            .collect();
-                        match db.listeyi_esitle(&self.hesap, &liste) {
-                            Ok(silinen) => tracing::info!("takip listesi Kick ile eşitlendi: {} kanal, {silinen} çıkarıldı", liste.len()),
-                            Err(e) => tracing::error!("takip listesi eşitlenemedi: {e}"),
+                // Kimlikler yalnızca hâlâ listede olan kanallara yazılır: bu yanıt listeye kanal eklemez, silmez
+                Olay::KanallarBulundu { hesap, sonuc: Ok(kanallar) } => {
+                    if hesap == self.hesap && self.kick_listesi_var() {
+                        for k in kanallar.iter().filter(|k| k.yayinci_id > 0) {
+                            let Some(f) = self.favoriler.iter_mut().find(|f| f.slug.eq_ignore_ascii_case(&k.slug)) else { continue };
+                            f.yayinci_id = k.yayinci_id;
+                            if let Some(Err(e)) = self.db.as_ref().map(|db| db.favori_ekle(&hesap, f)) {
+                                tracing::error!("takip edilen kanalın kimliği kaydedilemedi: {e}");
+                            }
                         }
                     }
-                    // Zaten listede olan kanalların resimleri de güncellensin (eksik resim aranmadan önce)
-                    self.favoriler = self.db.as_ref().and_then(|d| d.favoriler(&self.hesap).ok()).unwrap_or_default();
-                    for (slug, a) in std::mem::take(&mut self.takip_avatarlari) {
-                        self.avatar_kaydet(&slug, &a);
-                    }
-                    self.favorileri_yukle();
-                    self.bildir(format!("{}: {}", self.m(M::TakipListesiGuncellendi), kanallar.len()));
-                    self.favori_durumu_iste();
                 }
-                Olay::KanallarBulundu { sonuc: Err(h), .. } => {
-                    let m = self.hata_metni(&h);
-                    self.bildir(m);
-                }
+                // Kimliksiz kanalların canlı durumu adla soruluyor: liste eksik kalmaz
+                Olay::KanallarBulundu { sonuc: Err(e), .. } => tracing::info!("takip edilen kanalların kimlikleri alınamadı: {e:?}"),
                 Olay::Yayinlar { sonuc: Ok(liste), .. } => {
                     if matches!(self.liste, Liste::Yukleniyor) && !self.ilk_liste_geldi {
                         self.ilk_liste_geldi = true;
@@ -2413,7 +2413,7 @@ impl Uygulama {
                 }
                 // Başka hesabın (ya da çıkış öncesinin) canlı durumu: yok sayılır
                 Olay::FavoriDurum { hesap, .. } if hesap != self.hesap => {}
-                Olay::FavoriDurum { sonuc: Ok(liste), .. } => {
+                Olay::FavoriDurum { sonuc: Ok(crate::kick::resmi::CanliSonuc { canli: liste, alinamayan }), .. } => {
                     self.takip_yukleniyor = false;
                     self.takip_hatasi = None;
                     // Canlı olanların profil resmi resmî yanıtta zaten var: kaydedilir (ayrı istek gerekmez)
@@ -2426,7 +2426,7 @@ impl Uygulama {
                             }
                         }
                     }
-                    self.favori_canli = liste.into_iter().map(|y| (y.slug.clone(), y)).collect();
+                    canli_durumu_yenile(&mut self.favori_canli, liste, &alinamayan);
                 }
                 Olay::Avatar { slug, url } => self.avatar_kaydet(&slug, &url),
                 // Eski (yerini yenisi almış) istek yanıtı yok sayılır
@@ -2443,7 +2443,9 @@ impl Uygulama {
                     }
                     match sonuc {
                         Ok(v2) => self.kanal_v2_geldi(ctx, *v2),
-                        Err(Hata::Engellendi) => {
+                        // Kick'in erişim kontrolü bazen kısa süreli 403 veriyor. Aynı istek artan aralıklarla birkaç kez yinelenir;
+                        // sürüyorsa durulur ve söylenir (engel aşılmaya çalışılmaz)
+                        Err(Hata::Engellendi) if self.video_deneme >= ENGELDE_DENEME => {
                             self.video_durumu = VideoDurumu::Hata(self.m(M::ResmiOlmayanEngel).into());
                         }
                         Err(h) => {
@@ -2793,10 +2795,12 @@ impl Uygulama {
         }
         ui.ctx().request_repaint_after(SURE - zaman.elapsed());
         let metin = m.clone();
-        // Bildirimler sağ altta küçük bir balon olarak gösterilir
+        // Bildirimler sağ altta küçük bir balon olarak gösterilir; sohbet açıkken mesaj kutusunun üstünde durur
+        let sohbet_var = self.sayfa == Sayfa::Izle && self.ayarlar.sohbet_paneli_acik && !self.tam_ekran;
+        let alttan = if sohbet_var { -124.0 } else { -20.0 };
         egui::Area::new(egui::Id::unique("bildirim"))
             .order(egui::Order::Foreground)
-            .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, -20.0))
+            .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, alttan))
             .interactable(false)
             .show(ui.ctx(), |ui| {
                 egui::Frame::new()
@@ -3216,9 +3220,31 @@ pub fn olcek_uygula(ctx: &egui::Context, olcek: f32) {
     ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(en_kucuk));
 }
 
+/// Takip listesinin canlı durumunu yenile. Durumu alınamayan kanal son bilinen hâliyle kalır: önceden geçici bir hata,
+/// yayındaki kanalı iki dakikalığına "çevrimdışı" gösteriyordu.
+fn canli_durumu_yenile(kayit: &mut HashMap<String, Yayin>, canli: Vec<Yayin>, alinamayan: &[String]) {
+    kayit.retain(|slug, _| alinamayan.contains(slug));
+    kayit.extend(canli.into_iter().map(|y| (y.slug.clone(), y)));
+}
+
 #[cfg(test)]
 mod testler {
-    use super::{kanal_adi_ayikla, olcek_sinirla};
+    use super::{canli_durumu_yenile, kanal_adi_ayikla, olcek_sinirla};
+    use crate::kick::resmi::Yayin;
+
+    #[test]
+    fn durumu_alinamayan_kanal_canli_kalir() {
+        let y = |slug: &str, izleyici: u64| {
+            let yanit = serde_json::json!({"data":{"viewers": izleyici}});
+            (slug.to_string(), crate::kick::anonim::canli_kaydi(slug, &yanit).unwrap())
+        };
+        let mut kayit: std::collections::HashMap<String, Yayin> = [y("a", 1), y("b", 2), y("c", 3)].into();
+        // a: yeni sayı; b: istek başarısız (eski hâli kalır); c: yanıt geldi, yayında değil; d: hiç bilinmiyordu
+        canli_durumu_yenile(&mut kayit, vec![y("a", 10).1], &["b".to_string(), "d".to_string()]);
+        let mut kalan: Vec<_> = kayit.values().map(|y| (y.slug.as_str(), y.izleyici)).collect();
+        kalan.sort();
+        assert_eq!(kalan, [("a", 10), ("b", 2)]);
+    }
 
     #[test]
     fn kanal_adi() {

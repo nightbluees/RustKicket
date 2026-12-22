@@ -34,8 +34,8 @@ pub enum Komut {
     },
     /// Kategori sayfasının başlığı için takipçi, etiketler, güncel izleyici
     KategoriAyrintisi(crate::kick::resmi::KategoriOzet),
-    /// Takip listesine toplu ekleme: kanal adlarını çözümle. `hesap`: isteği yapan hesap (yanıt geldiğinde başka
-    /// hesaba geçilmiş ya da çıkış yapılmışsa sonuç yok sayılır)
+    /// Takip edilen kanalların kimliklerini çözümle (yalnızca geliştirici uygulamasıyla, toplu istek). `hesap`: isteği yapan
+    /// hesap (yanıt geldiğinde başka hesaba geçilmiş ya da çıkış yapılmışsa sonuç yok sayılır)
     KanallariBul {
         hesap: String,
         sluglar: Vec<String>,
@@ -204,7 +204,7 @@ pub enum Olay {
     },
     FavoriDurum {
         hesap: String,
-        sonuc: Result<Vec<Yayin>, Hata>,
+        sonuc: Result<crate::kick::resmi::CanliSonuc, Hata>,
     },
     YerelFavoriDurum {
         no: u64,
@@ -393,8 +393,7 @@ impl Isci {
                                             }
                                         }
                                     }
-                                    tracing::info!("Kick takip listesi çözümlendi: {} ad istendi, {} kanal bulundu", sluglar.len(), hepsi.len());
-                                    // Liste Kick'teki takiplerle EŞİTLENİR (olmayanlar silinir): eksik sonuçla silme yapılmasın
+                                    tracing::info!("takip edilen kanalların kimlikleri: {} istendi, {} bulundu", sluglar.len(), hepsi.len());
                                     Some(Olay::KanallarBulundu {
                                         hesap,
                                         sonuc: match hata {
@@ -712,9 +711,10 @@ impl Isci {
                                             *wo.lock().await = Some((kul.id, anahtar));
                                             OturumOlayi::Acildi { ad: kul.ad, id: kul.id, web: true }
                                         }
-                                        // Kayıtlı oturum, geçici bir ağ/sunucu sorununda yine açılır (mesaj gönderirken anlaşılır)
-                                        Err(Hata::Ag(_) | Hata::Sunucu(_) | Hata::TooManyRequests) => {
-                                            tracing::warn!("Kick oturumu doğrulanamadı (ağ); kayıtlı oturumla devam ediliyor");
+                                        // Kayıtlı oturum, geçici bir ağ/sunucu sorununda ya da erişim engelinde yine açılır: hiçbiri anahtarın
+                                        // geçersiz olduğunu göstermez (mesaj gönderirken anlaşılır)
+                                        Err(h @ (Hata::Ag(_) | Hata::Sunucu(_) | Hata::TooManyRequests | Hata::Engellendi)) => {
+                                            tracing::warn!("Kick oturumu doğrulanamadı ({h:?}); kayıtlı oturumla devam ediliyor");
                                             *wo.lock().await = Some((id, anahtar));
                                             OturumOlayi::Acildi { ad: String::new(), id, web: true }
                                         }

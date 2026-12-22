@@ -152,7 +152,7 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                     }
                     if let Some(h) = app.takip_hatasi.clone() {
                         tema::uzun(ui, egui::RichText::new(h).size(11.5).color(tema::UYARI()));
-                        if ui.small_button(app.m(M::Yenile)).clicked() {
+                        if tema::yazi_dugmesi(ui, app.m(M::Yenile), 13.0, SOLUK()).clicked() {
                             app.takip_yenile();
                         }
                     }

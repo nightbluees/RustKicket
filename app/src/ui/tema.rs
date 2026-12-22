@@ -424,8 +424,18 @@ pub fn vurgu_zemini(ui: &egui::Ui, c: &egui::Response) -> Color32 {
     VURGU().lerp_to_gamma(VURGU_KOYU(), koyu)
 }
 
+/// Yazılı düğmenin görünüşü. `secili`: menüsü açık; `rozet`: sağdaki sayı (0 = gösterilmez)
+#[derive(Default)]
+struct DugmeBicimi {
+    simge: Option<Ikon>,
+    birincil: bool,
+    secili: bool,
+    rozet: usize,
+}
+
 /// Tüm yazılı düğmelerin ortak çizimi: solda isteğe bağlı simge, yazı, sağda isteğe bağlı sayı rozeti
-fn dugme_ortak(ui: &mut egui::Ui, h: f32, simge: Option<Ikon>, metin: &str, boyut: f32, birincil: bool, secili: bool, rozet: usize) -> egui::Response {
+fn dugme_ortak(ui: &mut egui::Ui, h: f32, metin: &str, boyut: f32, bicim: DugmeBicimi) -> egui::Response {
+    let DugmeBicimi { simge, birincil, secili, rozet } = bicim;
     let yazi_rengi = if birincil { Color32::BLACK } else { METIN() };
     let kenar = (h * 0.38).round();
     let gal = ui.painter().layout_no_wrap(metin.to_owned(), FontId::new(boyut, yari()), yazi_rengi);
@@ -467,22 +477,22 @@ fn dugme_ortak(ui: &mut egui::Ui, h: f32, simge: Option<Ikon>, metin: &str, boyu
 
 /// Birincil (yeşil) düğme
 pub fn birincil(ui: &mut egui::Ui, metin: &str) -> egui::Response {
-    dugme_ortak(ui, 36.0, None, metin, 14.0, true, false, 0)
+    dugme_ortak(ui, 36.0, metin, 14.0, DugmeBicimi { birincil: true, ..Default::default() })
 }
 
 /// Dar yerler için birincil düğme (sohbet paneli)
 pub fn birincil_kucuk(ui: &mut egui::Ui, metin: &str) -> egui::Response {
-    dugme_ortak(ui, 30.0, None, metin, 13.0, true, false, 0)
+    dugme_ortak(ui, 30.0, metin, 13.0, DugmeBicimi { birincil: true, ..Default::default() })
 }
 
 /// İkincil düğme
 pub fn ikincil(ui: &mut egui::Ui, metin: &str) -> egui::Response {
-    dugme_ortak(ui, 34.0, None, metin, 13.0, false, false, 0)
+    dugme_ortak(ui, 34.0, metin, 13.0, DugmeBicimi::default())
 }
 
 /// Simgeli araç düğmesi (sırala, filtrele). `acik`: menüsü açık; `rozet`: etkin filtre sayısı (0 = gösterilmez).
 pub fn arac_dugmesi(ui: &mut egui::Ui, simge: Ikon, metin: &str, acik: bool, rozet: usize) -> egui::Response {
-    dugme_ortak(ui, DUGME_H, Some(simge), metin, 14.0, false, acik, rozet)
+    dugme_ortak(ui, DUGME_H, metin, 14.0, DugmeBicimi { simge: Some(simge), secili: acik, rozet, ..Default::default() })
 }
 
 /// Yalnızca yazıdan oluşan küçük eylem ("Temizle", "Daha fazla"): üzerine gelince belirginleşir
@@ -660,6 +670,32 @@ pub fn dikey_gecis(painter: &egui::Painter, rect: egui::Rect, ust: Color32, alt:
     m.colored_vertex(rect.right_bottom(), alt);
     m.add_triangle(0, 1, 2);
     m.add_triangle(1, 3, 2);
+    painter.add(egui::Shape::mesh(m));
+}
+
+/// `dikey_gecis`, alt köşeleri `kose` yarıçapıyla yuvarlatılmış (yuvarlak köşeli yüzeyin dışına taşmaz)
+pub fn dikey_gecis_alt_koseli(painter: &egui::Painter, rect: egui::Rect, ust: Color32, alt: Color32, kose: f32) {
+    const DILIM: u32 = 8;
+    let kose = kose.clamp(0.0, rect.height().min(rect.width() / 2.0));
+    if kose <= 0.0 {
+        return dikey_gecis(painter, rect, ust, alt);
+    }
+    let mut m = egui::Mesh::default();
+    let mut satir = |y: f32, iceri: f32| {
+        let renk = ust.lerp_to_gamma(alt, (y - rect.top()) / rect.height());
+        let i = m.vertices.len() as u32;
+        m.colored_vertex(egui::pos2(rect.left() + iceri, y), renk);
+        m.colored_vertex(egui::pos2(rect.right() - iceri, y), renk);
+        if i > 0 {
+            m.add_triangle(i - 2, i - 1, i);
+            m.add_triangle(i - 1, i + 1, i);
+        }
+    };
+    satir(rect.top(), 0.0);
+    for d in 0..=DILIM {
+        let aci = d as f32 / DILIM as f32 * std::f32::consts::FRAC_PI_2;
+        satir(rect.bottom() - kose + kose * aci.sin(), kose * (1.0 - aci.cos()));
+    }
     painter.add(egui::Shape::mesh(m));
 }
 

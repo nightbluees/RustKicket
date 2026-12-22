@@ -97,14 +97,16 @@ pub fn eski_tarayici_verisini_tasi() {
     }
 }
 
-/// Yardımcının kendi zaman aşımı 5 dk; bu yalnızca son güvenlik sınırı
-const EN_UZUN: Duration = Duration::from_secs(330);
+/// Son güvenlik sınırları: yardımcı pencereyi kendisi kapatır (giriş 5 dk, kanal sayfası 15 dk), bunlar biraz daha uzundur.
+/// Önceden tek sınır (330 sn) kanal sayfasını da, ör. abonelik ödemesinin ortasında, 5,5 dakikada kapatıyordu.
+const EN_UZUN_GIRIS: Duration = Duration::from_secs(330);
+const EN_UZUN_SAYFA: Duration = Duration::from_secs(930);
 
 /// Yardımcıyı çalıştır ve oturum anahtarını al (süreç bitene kadar bloklar; çağıran ayrı iş parçacığında
 /// çağırmalı). Anahtar yalnızca stdout borusundan (bellekte) gelir; diske/argümana/ortama yazılmaz.
 pub fn oturum_anahtari_al() -> Sonuc {
     use crate::localization::{sistem_metni, M};
-    calistir(&[("RUSTKICKET_GIRIS_BASLIK", sistem_metni(M::GirisPencereBasligi).to_string())])
+    calistir(&[("RUSTKICKET_GIRIS_BASLIK", sistem_metni(M::GirisPencereBasligi).to_string())], EN_UZUN_GIRIS)
 }
 
 /// Kick'te takip işlemi: uygulama bunu Kick'in API'siyle KENDİSİ YAPMAZ (takip ucu Kasada korumalı); yardımcı
@@ -142,7 +144,7 @@ pub fn kanal_sayfasi_ac(slug: &str, eylem: Option<TakipEylemi>) -> Sonuc {
     if let Some(e) = eylem {
         ortam.push(("RUSTKICKET_SAYFA_EYLEM", e.ad().to_string()));
     }
-    calistir(&ortam)
+    calistir(&ortam, EN_UZUN_SAYFA)
 }
 
 /// Çıkışta: yardımcının WebView profilindeki Kick çerezlerini (oturum dahil) sil. Yardımcı görünmez açılır,
@@ -150,7 +152,7 @@ pub fn kanal_sayfasi_ac(slug: &str, eylem: Option<TakipEylemi>) -> Sonuc {
 /// sonraki girişte de hızlı açılır). Açık bir giriş/kanal sayfası penceresi varsa önce kapatılır.
 /// Bloklar (genelde 1–2 sn); çağıran ayrı iş parçacığında çağırmalı. Silindiyse true.
 pub fn kick_cerezlerini_sil() -> bool {
-    match calistir(&[("RUSTKICKET_CEREZ_SIL", "1".to_string())]) {
+    match calistir(&[("RUSTKICKET_CEREZ_SIL", "1".to_string())], EN_UZUN_GIRIS) {
         Sonuc::Anahtar(m) => m == "cerez-silindi",
         // Yardımcı yoksa silinecek çerez de yoktur (WebView hiç açılmamış)
         Sonuc::Hata(_) => yardimci_yolu().is_some_and(|y| !y.exists()),
@@ -158,7 +160,7 @@ pub fn kick_cerezlerini_sil() -> bool {
     }
 }
 
-fn calistir(ortam: &[(&str, String)]) -> Sonuc {
+fn calistir(ortam: &[(&str, String)], en_uzun: Duration) -> Sonuc {
     let Some(yol) = yardimci_yolu() else {
         return Sonuc::Hata("giriş yardımcısının yolu belirlenemedi".into());
     };
@@ -232,7 +234,7 @@ fn calistir(ortam: &[(&str, String)]) -> Sonuc {
                     if !matches!(c.cocuk.try_wait(), Ok(None)) {
                         break; // süreç bitti (giriş tamam, pencere kapandı ya da iptal)
                     }
-                    if baslangic.elapsed() > EN_UZUN {
+                    if baslangic.elapsed() > en_uzun {
                         c.sonlandir();
                     }
                 }

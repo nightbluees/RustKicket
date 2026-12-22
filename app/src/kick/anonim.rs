@@ -342,28 +342,6 @@ pub async fn kanal(http: &reqwest::Client, slug: &str) -> Result<Kanal, Hata> {
     Ok(Kanal { yayinci_id: v.yayinci_id, slug: v.slug, baslik: v.baslik, kategori: v.kategori, canli: v.canli, izleyici: v.izleyici })
 }
 
-/// Birden çok kanal adı (aynı anda en fazla 3 istek). Bulunamayanlar atlanır.
-pub async fn kanallar(http: &reqwest::Client, sluglar: &[String]) -> Result<Vec<Kanal>, Hata> {
-    let mut sonuc = Vec::new();
-    let mut ilk_hata = None;
-    for parca in sluglar.chunks(3) {
-        let istekler = parca.iter().map(|s| kanal(http, s));
-        for r in futures_util::future::join_all(istekler).await {
-            match r {
-                Ok(k) => sonuc.push(k),
-                Err(Hata::Bulunamadi) => {}
-                Err(e) => {
-                    ilk_hata.get_or_insert(e);
-                }
-            }
-        }
-    }
-    match ilk_hata {
-        Some(e) if sonuc.is_empty() => Err(e),
-        _ => Ok(sonuc),
-    }
-}
-
 /// Yerel favorilerin durumu (hesapsız). Kick'in herkese açık uçlarında toplu kanal sorgusu YOK: kanal başına bir
 /// `kick.com/api/v2/channels/{slug}` isteği, aynı anda en çok 3. Bu yanıt kimlik, görünen ad, profil resmi ve canlı
 /// durumu birlikte verir (ayrı profil isteği gerekmez). Bulunamayan kanal atlanır (listeden silinmez).
@@ -441,9 +419,11 @@ pub fn canli_kaydi(slug: &str, v: &Value) -> Option<Yayin> {
     })
 }
 
-/// Takip listesinin canlı durumu (kanal başına bir istek; aynı anda en fazla 4)
-pub async fn canli_durumlari(http: &reqwest::Client, sluglar: &[String]) -> Result<Vec<Yayin>, Hata> {
+/// Takip listesinin canlı durumu (kanal başına bir istek; aynı anda en fazla 4). Yanıtı gelmeyen kanallar
+/// `alinamayan` içinde döner; hiçbir yanıt gelmezse hata.
+pub async fn canli_durumlari(http: &reqwest::Client, sluglar: &[String]) -> Result<crate::kick::resmi::CanliSonuc, Hata> {
     let mut canli = Vec::new();
+    let mut alinamayan = Vec::new();
     let mut basarili = 0usize;
     let mut ilk_hata = None;
     for parca in sluglar.chunks(4) {
@@ -462,6 +442,7 @@ pub async fn canli_durumlari(http: &reqwest::Client, sluglar: &[String]) -> Resu
                 }
                 Err(Hata::Bulunamadi) => basarili += 1,
                 Err(e) => {
+                    alinamayan.push(slug);
                     ilk_hata.get_or_insert(e);
                 }
             }
@@ -469,7 +450,7 @@ pub async fn canli_durumlari(http: &reqwest::Client, sluglar: &[String]) -> Resu
     }
     match ilk_hata {
         Some(e) if basarili == 0 => Err(e),
-        _ => Ok(canli),
+        _ => Ok(crate::kick::resmi::CanliSonuc { canli, alinamayan }),
     }
 }
 
