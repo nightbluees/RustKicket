@@ -10,8 +10,21 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+### Changed
+
+- Switching between video and audio mode no longer interrupts the sound. Turning the picture off is immediate and keeps the
+  same connection; it used to restart the stream and go silent for up to four seconds. Turning it back on prepares the
+  picture in the background while the sound keeps playing.
+- Settings has a new design: a wider panel with a sidebar, related options grouped in one card, a short description under each
+  playback and latency choice, a single control for the interface scale, and account and update status in one row each.
+- Settings now closes with Esc or by clicking outside it. The interface scale slider also works with the arrow keys.
+- On/off switches and drop-down arrows respond more smoothly.
+
 ### Fixed
 
+- Video qualities in the player menu are listed from highest to lowest; 720p60 could appear above 1080p.
+- The text in the chat message box is vertically centered again.
+- The live dot in the collapsed side panel is green like everywhere else, instead of red.
 - Arabic text that wraps onto several lines now reads from top to bottom. The end of the sentence used to appear on the
   first line, for example in Settings, the side panel, information cards, long stream titles and chat messages.
 - Channels you follow no longer disappear from the side panel, and pinned ones no longer lose their pin, when Kick does not

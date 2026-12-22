@@ -366,11 +366,11 @@ fn mesaj_alani(app: &mut Uygulama, ui: &mut egui::Ui) {
                         .id(kutu_id)
                         .hint_text(egui::RichText::new(ipucu).color(SOLUK()))
                         .char_limit(MESAJ_SINIRI)
-                        .frame(egui::Frame::NONE)
+                        // Boşluk çerçevede verilir: çerçeve verilince `margin` yok sayılıyor, yazı kutunun üstüne yapışıyordu
+                        .frame(egui::Frame::NONE.inner_margin(egui::Margin { left: 0, right: 0, top: 8, bottom: 6 }))
                         .desired_rows(1)
                         .desired_width(metin_g)
-                        .font(yazi.clone())
-                        .margin(egui::Margin { left: 0, right: 0, top: 8, bottom: 6 });
+                        .font(yazi.clone());
                     // En çok 4 satır; daha uzunsa kutu içinde kaydırılır
                     egui::ScrollArea::vertical()
                         .max_height(kutu_h)

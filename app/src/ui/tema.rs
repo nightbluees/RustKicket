@@ -389,15 +389,28 @@ pub fn kaydirma<R>(ui: &mut egui::Ui, alan: egui::ScrollArea, icerik: impl FnOnc
 /// Aç/kapat anahtarının genişliği
 pub const ANAHTAR_G: f32 = 40.0;
 
-/// Aç/kapat anahtarının kapsülü: açıkken yeşil, kapalıyken `kapali` renginde; üzerine gelince topuz hafifçe büyür
+/// Aç/kapat anahtarının kapsülü: açıkken yeşil, kapalıyken `kapali` renginde; üzerine gelince topuz hafifçe büyür,
+/// basılıyken gideceği yöne doğru uzar
 pub fn anahtar_ciz(ui: &egui::Ui, cevap: &egui::Response, merkez: egui::Pos2, acik: bool, kapali: Color32) {
     let k = egui::Rect::from_center_size(merkez, egui::vec2(ANAHTAR_G, 22.0));
     let t = ui.ctx().animate_bool_with_time(cevap.id, acik, 0.14);
     let u = ui.ctx().animate_bool(cevap.id.with("ust"), cevap.hovered());
     // Parlak yeşilin üstünde beyaz topuz seçilmiyor: koyu temada açıkken koyulaşır
     let topuz = if palet().acik { Color32::WHITE } else { Color32::WHITE.lerp_to_gamma(rgb(0x0B, 0x0D, 0x0F), t) };
+    let basili = ui.ctx().animate_bool(cevap.id.with("basili"), cevap.is_pointer_button_down_on());
+    let yaricap = 7.5 + u;
+    let uzama = 5.0 * basili;
+    let x = egui::lerp(k.left() + 11.0..=k.right() - 11.0 - uzama, t);
+    let topuz_r = egui::Rect::from_min_max(egui::pos2(x - yaricap, k.center().y - yaricap), egui::pos2(x + uzama + yaricap, k.center().y + yaricap));
     ui.painter().rect_filled(k, 11.0, kapali.lerp_to_gamma(VURGU(), t));
-    ui.painter().circle_filled(egui::pos2(egui::lerp(k.left() + 11.0..=k.right() - 11.0, t), k.center().y), 7.5 + u, topuz);
+    ui.painter().rect_filled(topuz_r, yaricap, topuz);
+}
+
+/// Açılır bölüm ve seçim kutusunun oku: kapalıyken aşağı (t=0), açıkken yukarı (t=1) bakar, arada döner
+pub fn acilir_ok(p: &egui::Painter, m: egui::Pos2, t: f32, renk: Color32) {
+    let don = egui::emath::Rot2::from_angle(std::f32::consts::PI * t);
+    let nokta = |x: f32, y: f32| m + don * egui::vec2(x, y);
+    p.add(egui::Shape::line(vec![nokta(-4.0, -2.0), nokta(0.0, 2.0), nokta(4.0, -2.0)], Stroke::new(1.6, renk)));
 }
 
 /// Klavye odağı halkası (tüm düğmelerde aynı)
@@ -575,6 +588,7 @@ pub fn secim_kutusu(ui: &mut egui::Ui, genislik: f32, ad: &str, secili: usize, s
     c.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, ad));
     let acik = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&c));
     let zemin = kontrol_zemini(ui, &c, acik);
+    let t = ui.ctx().animate_bool_with_time(c.id.with("ok"), acik, 0.14);
     let p = ui.painter();
     p.rect_filled(r, KOSE, zemin);
     odak_halkasi(p, r, KOSE, &c);
@@ -585,7 +599,7 @@ pub fn secim_kutusu(ui: &mut egui::Ui, genislik: f32, ad: &str, secili: usize, s
         FontId::new(13.5, yari()),
         METIN(),
     );
-    crate::ui::ikon::ciz(p, egui::Rect::from_center_size(egui::pos2(r.right() - 20.0, r.center().y), egui::vec2(16.0, 16.0)), Ikon::AsagiOk, SOLUK());
+    acilir_ok(p, egui::pos2(r.right() - 18.0, r.center().y), t, SOLUK().lerp_to_gamma(METIN(), t));
     if c.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }

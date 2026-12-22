@@ -1,3 +1,4 @@
+pub mod ayar_parcalari;
 pub mod baslik_cubugu;
 pub mod chat;
 pub mod guncelleme;

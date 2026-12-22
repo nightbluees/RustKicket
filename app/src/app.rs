@@ -200,6 +200,9 @@ pub struct Uygulama {
     /// Açık kanalın bilgisi (paylaşımlı: çizim kodu her karede ucuza kopyalar)
     pub v2: Option<std::sync::Arc<KanalV2>>,
     pub video: Option<Oynatici>,
+    /// Ses modundan görüntüye dönüş: ses `video`'da çalarken arkada sessizce açılan görüntülü oynatıcı (ve açıldığı an). İlk
+    /// karesi gelince `video`'nun yerine geçer (`goruntu_yedegini_isle`).
+    goruntu_yedegi: Option<(Oynatici, Instant)>,
     pub video_doku: Option<egui::TextureHandle>,
     /// Sinematik ışığın küçük dokusu (`video::ortam`); görüntü yokken None
     pub isik_doku: Option<egui::TextureHandle>,
@@ -405,6 +408,7 @@ impl Uygulama {
             durum: None,
             v2: None,
             video: None,
+            goruntu_yedegi: None,
             video_doku: None,
             isik_doku: None,
             isik_yerleri: Vec::new(),
@@ -1496,7 +1500,7 @@ impl Uygulama {
     pub fn izlemeyi_durdur(&mut self) {
         self.sohbet_askida = false;
         self.sohbet_gizlendi = None;
-        self.video = None;
+        self.oynaticiyi_birak();
         self.video_doku = None;
         self.video_durumu = VideoDurumu::Yok;
         self.video_deneme = 0;
@@ -1541,8 +1545,12 @@ impl Uygulama {
         self.secili_varyant().map(|v| v.bant).filter(|b| *b > 0)
     }
 
-    /// Video / Ses modunu değiştir (kaydedilir). İzleniyorsa oynatıcı yeni modda yeniden açılır
-    /// (ses modunda görüntü hattı hiç kurulmaz; geri dönüşte yeniden kurulmalı).
+    /// Video / Ses modunu değiştir (kaydedilir). İzlenen yayında ses KESİLMEZ:
+    /// - video → ses: açık oynatıcı görüntü izini bırakır (`Oynatici::sese_gec`), yeniden bağlanma ve tampon beklemesi yok.
+    /// - ses → video: görüntülü oynatıcı arkada sessiz açılır, ilk karesine kadar ses eskisinden sürer. Bu sırada yeniden ses
+    ///   moduna dönülürse yalnızca arkadaki bırakılır.
+    ///
+    /// Oynatıcı henüz açılırken (ilk kare gelmeden) mod değişirse yeni modda baştan açılır.
     pub fn ses_modu_ayarla(&mut self, ctx: &egui::Context, acik: bool) {
         if self.ayarlar.ses_modu == acik {
             return;
@@ -1550,13 +1558,75 @@ impl Uygulama {
         self.ayarlar.ses_modu = acik;
         self.ayarlari_kaydet_sessiz();
         tracing::info!("oynatma modu: {}", if acik { "ses" } else { "video" });
-        if self.video.is_some() || matches!(self.video_durumu, VideoDurumu::Duraklatildi | VideoDurumu::Tampon(_)) {
-            self.video_doku = None;
-            self.videoyu_baslat(ctx);
+        // Duraklatılmış yayın duraklatılmış kalır: devam edince zaten seçili modda canlıdan açılır
+        if self.video.is_none() || self.video_durumu == VideoDurumu::Duraklatildi {
+            return;
         }
+        let bas = Instant::now();
+        let oynuyor = matches!(self.video_durumu, VideoDurumu::Oynuyor | VideoDurumu::Tampon(_));
         if acik {
-            self.video_doku = None;
+            if self.goruntu_yedegi.take().is_some() {
+                return;
+            }
+            let bant = self.kilit_bant();
+            if oynuyor && self.kare_geldi && self.video.as_ref().is_some_and(|v| v.sese_gec(bant)) {
+                self.video_doku = None;
+                self.isik_doku = None;
+                self.gecikme_taban = None;
+                tracing::info!("ses moduna geçildi: ses kesilmeden, {} ms", bas.elapsed().as_millis());
+                return;
+            }
+        } else if oynuyor {
+            if let Some(Ok(o)) = self.master_uri().map(|uri| self.oynatici_kur(ctx, &uri, true)) {
+                self.goruntu_yedegi = Some((o, bas));
+                return;
+            }
         }
+        self.video_doku = None;
+        self.videoyu_baslat(ctx);
+    }
+
+    /// Açık oynatıcı yalnızca ses mi çalıyor (ses modu ya da görüntüye dönüş sürerken): kare beklenmez, ses ekranı görünür
+    pub fn yalniz_ses_caliyor(&self) -> bool {
+        self.ayarlar.ses_modu || self.goruntu_yedegi.is_some()
+    }
+
+    /// Ses modundan dönülüyor, görüntü henüz gelmedi
+    pub fn goruntu_aciliyor(&self) -> bool {
+        self.goruntu_yedegi.is_some()
+    }
+
+    /// Oynatıcıyı (ve arkada açılan varsa onu) bırak
+    fn oynaticiyi_birak(&mut self) {
+        self.video = None;
+        self.goruntu_yedegi = None;
+    }
+
+    /// Arkada açılan görüntülü oynatıcının ilk karesi geldiyse sesi ona devret; açılamadıysa her zamanki yolla yeniden aç
+    fn goruntu_yedegini_isle(&mut self, ctx: &egui::Context) {
+        let Some((o, bas)) = self.goruntu_yedegi.take() else { return };
+        if self.video.is_none() {
+            return;
+        }
+        if o.kare_sayisi() > 0 {
+            tracing::info!("görüntü hazır: ses kesilmeden devralındı ({} ms)", bas.elapsed().as_millis());
+            // Önce yenisinin sesi açılır, sonra eskisi bırakılır (bırakılınca hemen susar)
+            self.video = Some(o);
+            self.ses_uygula();
+            self.oynatici_degisti();
+            self.kare_geldi = true;
+            self.video_durumu = VideoDurumu::Oynuyor;
+            return;
+        }
+        let hata = std::iter::from_fn(|| o.olaylar.try_recv().ok()).any(|e| matches!(e, VideoOlayi::Hata(_) | VideoOlayi::Bitti));
+        if hata || bas.elapsed() > ACILIS_SURESI {
+            tracing::warn!("görüntü arka planda açılamadı; yayın yeniden açılıyor");
+            drop(o);
+            self.videoyu_baslat(ctx);
+            return;
+        }
+        ctx.request_repaint_after(Duration::from_millis(500));
+        self.goruntu_yedegi = Some((o, bas));
     }
 
     /// Sinematik ışıklandırma (kaydedilir). Ayarlar penceresi ve oynatıcının çark menüsü aynı ayarı gösterir.
@@ -1712,7 +1782,7 @@ impl Uygulama {
     }
 
     pub fn videoyu_baslat(&mut self, ctx: &egui::Context) {
-        self.video = None;
+        self.oynaticiyi_birak();
         let Some(uri) = self.master_uri() else { return };
         self.oynaticiyi_ac(ctx, &uri);
     }
@@ -1727,24 +1797,10 @@ impl Uygulama {
             return;
         }
         self.video_bekliyor = None;
-        let genislik = self.istenen_genislik.map(|(w, _)| w).unwrap_or(1280).min(self.kaynak_genisligi());
-        // RUSTKICKET_TEST_KADEME: yalnızca ölçüm testleri için başlangıç kademesi
-        let kademe = std::env::var("RUSTKICKET_TEST_KADEME").ok().and_then(|k| k.parse().ok()).unwrap_or(self.canli_kademe);
-        let gmod = crate::video::GecikmeModu { dusuk: self.ayarlar.dusuk_gecikme && !self.dusuk_gecici_kapali, kademe };
-        let sessiz = self.ayarlar.sessiz || test_kancasi::perf_acik();
-        match Oynatici::baslat(ctx.clone(), uri, self.ayarlar.ses as f64, sessiz, genislik, self.kilit_bant(), self.ayarlar.ses_modu, gmod) {
+        match self.oynatici_kur(ctx, uri, false) {
             Ok(o) => {
                 self.video = Some(o);
-                // Gecikme takibi bu oynatıcı için sıfırdan
-                self.olculen_gecikme = None;
-                self.gecikme_taban = None;
-                self.gecikme_asim = None;
-                self.son_tampon_sayisi = 0;
-                self.oynatma_baslangic = None;
-                self.son_kare = Instant::now();
-                self.kare_geldi = false;
-                self.son_kare_sayisi = 0;
-                self.kararlilik_baslangic = Instant::now();
+                self.oynatici_degisti();
                 self.video_durumu = VideoDurumu::Hazirlaniyor;
             }
             Err(e) => {
@@ -1752,6 +1808,34 @@ impl Uygulama {
                 self.video_durumu = VideoDurumu::Hata(if crate::video::hazir_mi().is_err() { self.m(M::GstreamerYok).into() } else { e });
             }
         }
+    }
+
+    /// Ayarlara göre yeni oynatıcı. `sessiz`: ses açık olsa da susturulmuş başlar (arkada açılan görüntü).
+    fn oynatici_kur(&self, ctx: &egui::Context, uri: &str, sessiz: bool) -> Result<Oynatici, String> {
+        let genislik = self.istenen_genislik.map(|(w, _)| w).unwrap_or(1280).min(self.kaynak_genisligi());
+        // RUSTKICKET_TEST_KADEME: yalnızca ölçüm testleri için başlangıç kademesi
+        let kademe = std::env::var("RUSTKICKET_TEST_KADEME").ok().and_then(|k| k.parse().ok()).unwrap_or(self.canli_kademe);
+        let gmod = crate::video::GecikmeModu { dusuk: self.ayarlar.dusuk_gecikme && !self.dusuk_gecici_kapali, kademe };
+        let sessiz = sessiz || self.sessiz_cal();
+        Oynatici::baslat(ctx.clone(), uri, self.ayarlar.ses as f64, sessiz, genislik, self.kilit_bant(), self.ayarlar.ses_modu, gmod)
+    }
+
+    /// Kullanıcı sesi kapattı ya da ölçüm yapılıyor
+    fn sessiz_cal(&self) -> bool {
+        self.ayarlar.sessiz || test_kancasi::perf_acik()
+    }
+
+    /// `video` yeni bir oynatıcı oldu: gecikme, takılma ve donma takibi sıfırdan başlar
+    fn oynatici_degisti(&mut self) {
+        self.olculen_gecikme = None;
+        self.gecikme_taban = None;
+        self.gecikme_asim = None;
+        self.son_tampon_sayisi = 0;
+        self.oynatma_baslangic = None;
+        self.son_kare = Instant::now();
+        self.kare_geldi = false;
+        self.son_kare_sayisi = 0;
+        self.kararlilik_baslangic = Instant::now();
     }
 
     /// Oynatıcı alanının fiziksel piksel genişliği değişince kareleri o boyuta ölçekle (gecikmeli).
@@ -1781,6 +1865,7 @@ impl Uygulama {
             self.videoyu_baslat(ctx);
         } else if let Some(v) = &self.video {
             v.duraklat();
+            self.goruntu_yedegi = None;
             self.video_durumu = VideoDurumu::Duraklatildi;
         }
     }
@@ -1803,7 +1888,8 @@ impl Uygulama {
         let bant = self.kilit_bant();
         let genislik = self.istenen_genislik.map(|(w, _)| w).unwrap_or(1280).min(self.kaynak_genisligi());
         let duraklatildi = self.video_durumu == VideoDurumu::Duraklatildi;
-        match &mut self.video {
+        // Görüntüye dönülürken kalite arkada açılan oynatıcınındır; sesi çalan eskisi birazdan bırakılacak
+        match self.goruntu_yedegi.as_mut().map(|(o, _)| o).or(self.video.as_mut()) {
             // Duraklatılmışsa devamda zaten canlıdan yeniden açılır; kilit yine de saklanır
             Some(v) => {
                 v.kalite_kilitle(bant);
@@ -1816,7 +1902,7 @@ impl Uygulama {
 
     pub fn ses_uygula(&self) {
         if let Some(v) = &self.video {
-            v.ses_ayarla(self.ayarlar.ses as f64, self.ayarlar.sessiz);
+            v.ses_ayarla(self.ayarlar.ses as f64, self.sessiz_cal());
         }
     }
 
@@ -1846,7 +1932,7 @@ impl Uygulama {
 
     /// Kopma/hata sonrası artan beklemeyle yeniden dene (taze, imzalı yayın adresiyle)
     fn yeniden_dene_planla(&mut self) {
-        self.video = None;
+        self.oynaticiyi_birak();
         let sn = (3u64 << self.video_deneme.min(4)).min(30);
         self.video_deneme += 1;
         self.yeniden_deneme = Some(Instant::now() + Duration::from_secs(sn));
@@ -1862,7 +1948,7 @@ impl Uygulama {
         let bekleniyor = match self.video_durumu {
             VideoDurumu::Hazirlaniyor | VideoDurumu::Tampon(_) => true,
             // Oynarken yalnızca bu oynatıcıdan daha önce kare geldiyse (görüntüsüz yayında sürekli yeniden açılmasın)
-            VideoDurumu::Oynuyor => self.kare_geldi && !self.ayarlar.ses_modu,
+            VideoDurumu::Oynuyor => self.kare_geldi && !self.yalniz_ses_caliyor(),
             _ => false,
         };
         if !bekleniyor {
@@ -1902,25 +1988,35 @@ impl Uygulama {
             }
             ctx.request_repaint_after(Duration::from_millis(500));
         }
+        self.goruntu_yedegini_isle(ctx);
+        // Yalnızca test: video ↔ ses geçiş senaryosu
+        if test_kancasi::mod_acik() && self.kare_geldi {
+            if let Some(ses) = test_kancasi::mod_senaryosu(self.video.as_ref().and_then(|v| v.konum_sn())) {
+                self.ses_modu_ayarla(ctx, ses);
+            }
+            ctx.request_repaint_after(Duration::from_millis(8));
+        }
         let mut olaylar = Vec::new();
+        let yalniz_ses = self.yalniz_ses_caliyor();
         if let Some(v) = &self.video {
             while let Ok(o) = v.olaylar.try_recv() {
                 olaylar.push(o);
             }
-            // Pencere gizliyken oynatıcı kareyi hiç hazırlamaz (kopya ve uyandırma yok); görününce yeniden başlar
-            v.goruntu_gerekli(!self.pencere_gizli);
+            // Pencere gizliyken ve ses modunda oynatıcı kareyi hiç hazırlamaz (kopya ve uyandırma yok)
+            let ciz = !self.pencere_gizli && !yalniz_ses;
+            v.goruntu_gerekli(ciz);
             // Sinematik ışık tam ekranda görünmez: orada hesaplanmaz
             v.isik_gerekli(self.ayarlar.ortam_modu && !self.tam_ekran);
             let kare = v.kare.lock().ok().and_then(|mut k| k.take());
             if let Some(img) = kare {
                 test_kancasi::video_karesi();
-                // Gizlenmeden hemen önce hazırlanmış kare: ekrana yüklenmez (çizim yok: yüklemeler birikirdi)
-                if !self.pencere_gizli {
+                // Gizlenmeden ya da ses moduna geçmeden hemen önce hazırlanmış kare ekrana yüklenmez
+                if ciz {
                     crate::video::doku_guncelle(ctx, &mut self.video_doku, "video", img);
                 }
             }
             let isik = v.isik.lock().ok().and_then(|mut i| i.take());
-            if let Some(img) = isik.filter(|_| !self.pencere_gizli) {
+            if let Some(img) = isik.filter(|_| ciz) {
                 crate::video::doku_guncelle(ctx, &mut self.isik_doku, "ortam-isigi", img);
             }
             // Görüntü akıyor mu: kare sayacı (pencere gizliyken de artar; donma bekçisi gizliyken yanılmasın)
@@ -1943,7 +2039,7 @@ impl Uygulama {
             match &o {
                 // Ses modunda kare gelmez: hat oynamaya geçince oynuyor sayılır
                 VideoOlayi::Calisiyor => {
-                    if self.ayarlar.ses_modu && matches!(self.video_durumu, VideoDurumu::Hazirlaniyor | VideoDurumu::Tampon(_)) {
+                    if yalniz_ses && matches!(self.video_durumu, VideoDurumu::Hazirlaniyor | VideoDurumu::Tampon(_)) {
                         self.video_durumu = VideoDurumu::Oynuyor;
                         self.video_deneme = 0;
                     }
@@ -1951,7 +2047,7 @@ impl Uygulama {
                 VideoOlayi::Tampon(p) => {
                     if self.video_durumu != VideoDurumu::Duraklatildi {
                         // Ses modunda kare gelmez: takılma süresi tamponun boşaldığı andan sayılır
-                        if self.ayarlar.ses_modu && self.video_durumu == VideoDurumu::Oynuyor {
+                        if yalniz_ses && self.video_durumu == VideoDurumu::Oynuyor {
                             self.son_kare = Instant::now();
                         }
                         self.video_durumu = if *p < 100 { VideoDurumu::Tampon(*p) } else { VideoDurumu::Oynuyor };
@@ -1978,7 +2074,10 @@ impl Uygulama {
         // Canlıya yetişme: takılmalarda biriken gecikme eşiği aşınca canlı uca yeniden bağlan
         // (Kick'in web oynatıcısı hızlanarak yetişir; GStreamer'da canlı HLS hız değişimi güvenilir değil).
         // Ölçüm GStreamer'a konum sorar: saniyede 60 kez (her karede) değil, yarım saniyede bir yapılır.
-        let olc = self.video_durumu == VideoDurumu::Oynuyor && self.gecikme_olcum.is_none_or(|t| t.elapsed() >= Duration::from_millis(450));
+        // Görüntüye dönülürken bekler: yeni oynatıcı zaten canlı uçtan açılıyor.
+        let olc = self.video_durumu == VideoDurumu::Oynuyor
+            && self.goruntu_yedegi.is_none()
+            && self.gecikme_olcum.is_none_or(|t| t.elapsed() >= Duration::from_millis(450));
         if olc {
             self.gecikme_olcum = Some(Instant::now());
         }
@@ -2033,6 +2132,12 @@ impl Uygulama {
                 self.bildir(self.m(M::AyarlarKaydedilemedi));
             }
         }
+    }
+
+    /// Ayarlar panelini kapat; yazılıp kaydedilmemiş Secret bellekte kalmaz
+    pub fn ayarlari_kapat(&mut self) {
+        self.secret_girdisi.clear();
+        self.ayarlar_acik = false;
     }
 
     /// Arayüz dilini anında değiştir ve kaydet
@@ -2476,7 +2581,7 @@ impl Uygulama {
                         self.ses_varyanti = ses.into_iter().next();
                         self.kaliteler = goruntu;
                         let bant = self.kilit_bant();
-                        match &self.video {
+                        match self.goruntu_yedegi.as_ref().map(|(o, _)| o).or(self.video.as_ref()) {
                             // Oynatıcı zaten açıksa seçili kaliteyi kilitle (yeniden açmadan)
                             Some(v) => v.kalite_kilitle(bant),
                             // Liste bekleniyordu (liste alınamadıysa da oynatıcı kilitsiz açılır)
@@ -2624,7 +2729,7 @@ impl Uygulama {
             if k.canli && !canli {
                 // Yayın bitti
                 k.canli = false;
-                self.video = None;
+                self.oynaticiyi_birak();
                 self.video_doku = None;
                 self.video_durumu = VideoDurumu::Cevrimdisi;
                 self.tiyatro = false;
@@ -2734,7 +2839,7 @@ impl Uygulama {
             }
         }
         if !canli {
-            self.video = None;
+            self.oynaticiyi_birak();
             self.video_doku = None;
             self.video_durumu = VideoDurumu::Cevrimdisi;
             // Çevrimdışı kanalda oynatıcı gösterilmez: tiyatro modundan çıkılır
@@ -2768,6 +2873,11 @@ impl Uygulama {
         } else if esc && self.kalite_menusu {
             // Esc önce oynatıcının ayar menüsünü kapatır (tam ekrandan çıkmaz)
             self.kalite_menusu = false;
+        } else if esc && self.ayarlar_acik {
+            // Açık menü ya da odaktaki metin kutusu Esc'yi önce kendisi alır
+            if !ctx.text_edit_focused() && !egui::Popup::is_any_open(ctx) {
+                self.ayarlari_kapat();
+            }
         } else if esc && self.tam_ekran {
             self.tam_ekran_ayarla(ctx, false);
         } else if esc && self.tiyatro && self.sayfa == Sayfa::Izle && !ctx.egui_wants_keyboard_input() {
@@ -2776,7 +2886,7 @@ impl Uygulama {
         }
         // Bir düğme klavye odağındaysa Boşluk o düğmeye basar (egui); ayrıca oynat/duraklat tetiklenmez
         let dugme_odakta = ctx.memory(|m| m.focused().is_some());
-        if self.sayfa == Sayfa::Izle && !yazi_odakta {
+        if self.sayfa == Sayfa::Izle && !yazi_odakta && !self.ayarlar_acik {
             if bosluk && !dugme_odakta {
                 self.oynat_duraklat(ctx);
             }
@@ -2967,7 +3077,7 @@ impl eframe::App for Uygulama {
             _ => ui::player::goster(self, ui),
         }
         ui::baslik_cubugu::kenarlar(self, ui);
-        ui::settings::goster(self, &ctx);
+        ui::settings::goster(self, &ctx, if self.tam_ekran { 0.0 } else { ui::baslik_cubugu::YUKSEKLIK });
         self.web_giris_karti_goster(&ctx);
         self.takip_giris_karti_goster(&ctx);
         // Sağ altta bildirim varsa üst üste gelmesin
@@ -3056,6 +3166,62 @@ pub mod test_kancasi {
     static KONUM: OnceLock<Option<String>> = OnceLock::new();
     pub fn konum_acik() -> bool {
         deger("RUSTKICKET_TEST_KONUM", &KONUM).is_some()
+    }
+
+    static MOD: OnceLock<Option<String>> = OnceLock::new();
+    /// (başlangıç, son adım, son konum, konumun son değiştiği an, adımdaki en uzun duraklama ms)
+    #[allow(clippy::type_complexity)]
+    static MOD_DURUM: std::sync::Mutex<Option<(Instant, usize, f64, Instant, u128)>> = std::sync::Mutex::new(None);
+
+    pub fn mod_acik() -> bool {
+        deger("RUSTKICKET_TEST_MOD", &MOD).is_some()
+    }
+
+    /// RUSTKICKET_TEST_MOD=1: ilk kareden sonra video ↔ ses geçişleri (tek tek, sonra art arda çok hızlı; ~45 sn). Her adımda o
+    /// aradaki en uzun ses duraklamasını, yaşayan hat sayısını ve belleği günlüğe yazar. Dönüş: istenen mod (true = ses).
+    pub fn mod_senaryosu(konum: Option<f64>) -> Option<bool> {
+        // (saniye, ses modu)
+        const ADIMLAR: [(f64, bool); 19] = [
+            (0.0, false),
+            (6.0, true),
+            (12.0, false),
+            (18.0, true),
+            (18.1, false),
+            (18.2, true),
+            (18.35, false),
+            (18.5, true),
+            (18.9, false),
+            (19.2, true),
+            (20.0, false),
+            (21.0, true),
+            (23.0, false),
+            (24.8, true),
+            (26.6, false),
+            (33.0, true),
+            (33.05, false),
+            (39.0, true),
+            (45.0, true),
+        ];
+        let mut d = MOD_DURUM.lock().unwrap_or_else(|e| e.into_inner());
+        let simdi = Instant::now();
+        let (bas, adim, son, degisti, en_uzun) = d.get_or_insert((simdi, 0, 0.0, simdi, 0));
+        *en_uzun = (*en_uzun).max(degisti.elapsed().as_millis());
+        if konum.is_some_and(|k| k != *son) {
+            *son = konum.unwrap_or_default();
+            *degisti = simdi;
+        }
+        let t = bas.elapsed().as_secs_f64();
+        if ADIMLAR.get(*adim + 1).is_some_and(|(s, _)| t >= *s) {
+            tracing::info!(
+                "test-mod t={t:.2} adım {} ({}) bitti: en uzun duraklama {en_uzun} ms, canlı hat {}",
+                *adim,
+                if ADIMLAR[*adim].1 { "ses" } else { "video" },
+                crate::video::canli_hat_sayisi()
+            );
+            *adim += 1;
+            *en_uzun = 0;
+        }
+        Some(ADIMLAR[*adim].1)
     }
 
     static ONIZLEME: OnceLock<Option<String>> = OnceLock::new();

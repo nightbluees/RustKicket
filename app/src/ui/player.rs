@@ -68,7 +68,7 @@ fn video_alani(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, video
     let p = ui.painter().clone();
     p.rect_filled(video, koseler, Color32::BLACK);
     let mut cizildi = false;
-    if app.ayarlar.ses_modu && matches!(app.video_durumu, VideoDurumu::Oynuyor | VideoDurumu::Duraklatildi | VideoDurumu::Tampon(_)) {
+    if app.yalniz_ses_caliyor() && matches!(app.video_durumu, VideoDurumu::Oynuyor | VideoDurumu::Duraklatildi | VideoDurumu::Tampon(_)) {
         // Ses modu: görüntü yok; sabit (canlandırmasız, ek çizim yükü yok) bilgi ekranı
         ses_modu_ekrani(app, ui, &p, video, koseler);
         cizildi = true;
@@ -172,10 +172,18 @@ fn ses_modu_ekrani(app: &mut Uygulama, ui: &mut egui::Ui, p: &egui::Painter, vid
     p.text(m + egui::vec2(0.0, 86.0), egui::Align2::CENTER_CENTER, app.m(M::SesModuAciklamaKisa), egui::FontId::proportional(13.0), SOLUK());
     // "Görüntüyü aç": ses modundan tek tıkla çıkış (giriş çark menüsünde). Kontrol çubuğuyla çakışacak kadar
     // alçak videoda çizilmez (çıkış yine çark menüsünden).
-    let metin = app.m(M::VideoModunaGec);
+    // Görüntü arkada açılırken ses sürer: düğme yerini durum yazısına bırakır (yeniden tıklanmaz).
+    let aciliyor = app.goruntu_aciliyor();
+    let metin = app.m(if aciliyor { M::GoruntuAciliyor } else { M::VideoModunaGec });
     let gal = p.layout_no_wrap(metin.to_string(), egui::FontId::new(13.5, tema::yari()), tema::METIN());
     let dugme = egui::Rect::from_center_size(m + egui::vec2(0.0, 124.0), egui::vec2(gal.size().x + 50.0, 36.0));
     if dugme.bottom() > video.bottom() - CUBUK_KENAR_ALT - ikon::VIDEO_DUGME - 12.0 {
+        return;
+    }
+    if aciliyor {
+        let r = egui::Rect::from_center_size(egui::pos2(dugme.left() + 20.0, dugme.center().y), egui::vec2(16.0, 16.0));
+        egui::Spinner::new().size(16.0).color(VURGU()).paint_at(ui, r);
+        p.galley(egui::pos2(dugme.left() + 34.0, dugme.center().y - gal.size().y / 2.0), gal, tema::METIN());
         return;
     }
     let cevap = ui.interact(dugme, ui.scope_id().with("ses_modu_cikis"), egui::Sense::click());
@@ -452,7 +460,9 @@ fn ayar_menusu(app: &mut Uygulama, ctx: &egui::Context, dugme: egui::Rect) {
                         MENU_SOLUK,
                     );
                     let gecerli = app.secili_varyant().map(|v| v.ad.clone());
-                    let kaliteler = app.kaliteler.clone();
+                    // Yüksekten alçağa: yayıncının listesi bit hızına göre gelir, 720p60 bazen 1080p'nin üstünde kalıyordu
+                    let mut kaliteler = app.kaliteler.clone();
+                    kaliteler.sort_by_key(|v| std::cmp::Reverse(v.cozunurluk.map_or(0, |(w, h)| u64::from(w) * u64::from(h))));
                     ui.add_enabled_ui(!app.ayarlar.ses_modu, |ui| {
                         for v in &kaliteler {
                             let secili = !app.ayarlar.ses_modu && gecerli.as_deref() == Some(v.ad.as_str());

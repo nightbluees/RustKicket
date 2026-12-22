@@ -222,6 +222,9 @@ mod gst_oynatici {
             .clone()
     }
 
+    /// Ses moduna geçişte ayrıştırıcının iz değiştirmesine tanınan süre (ölçülen: 30–170 ms)
+    const IZ_DEGISIM_SURESI: std::time::Duration = std::time::Duration::from_millis(1500);
+
     /// Tampon dolana kadar en fazla bu kadar beklenir
     const TAMPON_EN_FAZLA_SN: u64 = 8;
 
@@ -282,6 +285,10 @@ mod gst_oynatici {
         yeniden_tampon: Arc<std::sync::atomic::AtomicU32>,
         /// Veri yolu iş parçacığı: kapatmada hat Null'a geçmeden ÖNCE bitmesi beklenir (bkz. `hatti_kapat`)
         veri_yolu_is: Option<std::thread::JoinHandle<()>>,
+        /// Yayındaki izler (ses, görüntü): ses moduna geçerken hangi izin süreceği buradan seçilir
+        izler: Arc<Mutex<Option<gst::StreamCollection>>>,
+        /// Son iz değişiminin anı: hemen ardından gelen geçici "%0 tampon" bildirimi oynatmayı durdurmaz
+        iz_degisimi: Arc<Mutex<Option<std::time::Instant>>>,
         /// Günlük için: "video hattı" / "önizleme hattı"
         ad: &'static str,
     }
@@ -611,6 +618,10 @@ mod gst_oynatici {
             let mut tampon_baslangic = std::time::Instant::now();
             let yeniden_tampon = Arc::new(std::sync::atomic::AtomicU32::new(0));
             let yt2 = yeniden_tampon.clone();
+            let izler: Arc<Mutex<Option<gst::StreamCollection>>> = Arc::new(Mutex::new(None));
+            let iz_degisimi: Arc<Mutex<Option<std::time::Instant>>> = Arc::new(Mutex::new(None));
+            let (izler2, iz_degisimi2) = (izler.clone(), iz_degisimi.clone());
+            let mut ertelenen: Option<i32> = None;
             let veri_yolu_is = std::thread::Builder::new()
                 .name(if onizleme { "rustkicket-onizleme-bus" } else { "rustkicket-video-bus" }.into())
                 .spawn(move || {
@@ -633,63 +644,71 @@ mod gst_oynatici {
                                 let _ = pb.set_state(gst::State::Playing);
                             }
                         }
-                        let Some(msg) = msg else { continue };
+                        // Ses moduna geçilirken ayrıştırıcı izleri değiştirir ve tampon doluyken birkaç ms "%0" bildirir. Buna
+                        // uyup durmak sesi kesiyordu: geçişte boş tampon bildirimi bekletilir, süre bitince hâlâ geçerliyse uyulur
+                        let iz_degisiyor = iz_degisimi2.lock().unwrap_or_else(|x| x.into_inner()).is_some_and(|t| t.elapsed() < IZ_DEGISIM_SURESI);
+                        let mut yuzde = if iz_degisiyor { None } else { ertelenen.take() };
                         use gst::MessageView;
-                        match msg.view() {
-                            MessageView::Error(e) => {
+                        match msg.as_ref().map(|m| m.view()) {
+                            None => {}
+                            Some(MessageView::Error(e)) => {
                                 tracing::warn!("video hatası: {} ({:?})", e.error(), e.debug());
                                 gonder(VideoOlayi::Hata(e.error().to_string()));
                             }
-                            MessageView::Eos(_) => gonder(VideoOlayi::Bitti),
-                            MessageView::Buffering(b) => {
-                                // Ağdan gelen veri bitince oynatmayı tampon dolana kadar beklet: aksi halde
-                                // görüntü takılır, ses kopar ve senkron bozulur (GStreamer'ın önerdiği yöntem).
-                                let yuzde = b.percent();
-                                if tampon_gunlugu {
-                                    tracing::info!(
-                                        "test-tampon {yuzde} duraklatti={tampon_duraklatti} ilk={ilk_dolum_bitti} t={:.1}",
-                                        tampon_baslangic.elapsed().as_secs_f32()
-                                    );
-                                }
-                                if let Some(pb) = pb2.upgrade() {
-                                    // Kararlı: %100'ün altında dur, %100'de devam (önceki davranış). Düşük gecikme: canlı uca
-                                    // yakın oynarken yüzde doğal olarak %100'ün biraz altında gidip gelir; orada durmak hem
-                                    // mini takılma hem fazladan gecikme demek → yalnızca neredeyse boşken (<%10) durulur,
-                                    // tam eşikte (GStreamer önerisi: 1,5 parça, canlı başlangıç mesafesini aşmaz) devam edilir.
-                                    // Düşük gecikmede %20 (3 sn eşikte ~0,6 sn): tamamen kurumadan durmak, kod çözücü aç kalıp
-                                    // görüntü/ses kesik kesik oynamasından (5 Aralık raporundaki "ciddi takılma") iyidir.
-                                    // Önizleme de küçük tamponla oynar: düşük gecikmenin eşikleri
-                                    let (dur_alti, devam) = if dusuk || onizleme { (20, 100) } else { (100, 100) };
-                                    if yuzde < dur_alti && !tampon_duraklatti && !kd2.load(Ordering::Relaxed) {
-                                        tampon_duraklatti = true;
-                                        tampon_baslangic = std::time::Instant::now();
-                                        if ilk_dolum_bitti {
-                                            yt2.fetch_add(1, Ordering::Relaxed);
-                                        }
-                                        let _ = pb.set_state(gst::State::Paused);
-                                        tracing::debug!("tampon boşaldı, bekleniyor");
-                                    } else if yuzde >= devam && tampon_duraklatti {
-                                        tampon_duraklatti = false;
-                                        if ilk_dolum_bitti {
-                                            bb2.fetch_add(tampon_baslangic.elapsed().as_millis() as u64, Ordering::Relaxed);
-                                        }
-                                        if !kd2.load(Ordering::Relaxed) {
-                                            let _ = pb.set_state(gst::State::Playing);
-                                        }
-                                    }
-                                }
-                                if yuzde >= 100 {
-                                    ilk_dolum_bitti = true;
-                                }
-                                gonder(VideoOlayi::Tampon(yuzde));
-                            }
-                            MessageView::StateChanged(d)
-                                if d.current() == gst::State::Playing && msg.src().is_some_and(|k| k.downcast_ref::<gst::Pipeline>().is_some()) =>
+                            Some(MessageView::Eos(_)) => gonder(VideoOlayi::Bitti),
+                            Some(MessageView::StreamCollection(c)) => *izler2.lock().unwrap_or_else(|x| x.into_inner()) = Some(c.stream_collection()),
+                            Some(MessageView::Buffering(b)) => yuzde = Some(b.percent()),
+                            Some(MessageView::StateChanged(d))
+                                if d.current() == gst::State::Playing && d.src().is_some_and(|k| k.downcast_ref::<gst::Pipeline>().is_some()) =>
                             {
                                 gonder(VideoOlayi::Calisiyor)
                             }
-                            _ => {}
+                            Some(_) => {}
                         }
+                        // Ağdan gelen veri bitince oynatmayı tampon dolana kadar beklet: aksi halde görüntü takılır, ses kopar ve
+                        // senkron bozulur (GStreamer'ın önerdiği yöntem).
+                        let Some(yuzde) = yuzde else { continue };
+                        if tampon_gunlugu {
+                            tracing::info!(
+                                "test-tampon {yuzde} duraklatti={tampon_duraklatti} ilk={ilk_dolum_bitti} iz_degisiyor={iz_degisiyor} t={:.1}",
+                                tampon_baslangic.elapsed().as_secs_f32()
+                            );
+                        }
+                        // Kararlı: %100'ün altında dur, %100'de devam (önceki davranış). Düşük gecikme: canlı uca yakın oynarken yüzde
+                        // doğal olarak %100'ün biraz altında gidip gelir; orada durmak hem mini takılma hem fazladan gecikme demek →
+                        // yalnızca neredeyse boşken durulur, tam eşikte (GStreamer önerisi: 1,5 parça, canlı başlangıç mesafesini
+                        // aşmaz) devam edilir. %20 (3 sn eşikte ~0,6 sn): tamamen kurumadan durmak, kod çözücü aç kalıp görüntü/ses
+                        // kesik kesik oynamasından (5 Aralık raporundaki "ciddi takılma") iyidir.
+                        // Önizleme de küçük tamponla oynar: düşük gecikmenin eşikleri
+                        let (dur_alti, devam) = if dusuk || onizleme { (20, 100) } else { (100, 100) };
+                        if iz_degisiyor && !tampon_duraklatti && yuzde < devam {
+                            ertelenen = Some(yuzde);
+                            continue;
+                        }
+                        ertelenen = None;
+                        if let Some(pb) = pb2.upgrade() {
+                            if yuzde < dur_alti && !tampon_duraklatti && !kd2.load(Ordering::Relaxed) {
+                                tampon_duraklatti = true;
+                                tampon_baslangic = std::time::Instant::now();
+                                if ilk_dolum_bitti {
+                                    yt2.fetch_add(1, Ordering::Relaxed);
+                                }
+                                let _ = pb.set_state(gst::State::Paused);
+                                tracing::debug!("tampon boşaldı, bekleniyor");
+                            } else if yuzde >= devam && tampon_duraklatti {
+                                tampon_duraklatti = false;
+                                if ilk_dolum_bitti {
+                                    bb2.fetch_add(tampon_baslangic.elapsed().as_millis() as u64, Ordering::Relaxed);
+                                }
+                                if !kd2.load(Ordering::Relaxed) {
+                                    let _ = pb.set_state(gst::State::Playing);
+                                }
+                            }
+                        }
+                        if yuzde >= 100 {
+                            ilk_dolum_bitti = true;
+                        }
+                        gonder(VideoOlayi::Tampon(yuzde));
                     }
                 })
                 .map_err(|e| e.to_string())?;
@@ -722,6 +741,8 @@ mod gst_oynatici {
                 vekil,
                 dusuk,
                 yeniden_tampon,
+                izler,
+                iz_degisimi,
                 veri_yolu_is: Some(veri_yolu_is),
                 ad,
             })
@@ -773,6 +794,27 @@ mod gst_oynatici {
             let Some(e) = self.demux.lock().unwrap_or_else(|x| x.into_inner()).as_ref().and_then(|w| w.upgrade()) else { return };
             kilit_uygula(&e, bant);
             tracing::info!("kalite kilidi: {}", bant.map(|b| format!("{} kbit/sn", b / 1000)).unwrap_or_else(|| "yok".into()));
+        }
+
+        /// SES MODUNA GEÇ, oynatıcıyı yeniden açmadan: görüntü izi bırakılır (çözücüye artık veri gitmez), ses
+        /// aynı bağlantı ve tampondan kesilmeden sürer; ayrıştırıcı bir sonraki parçadan itibaren `bant` varyantını
+        /// indirir. Oynayan hatta çağrılır (açılış bitmiş olmalı). false: izler bilinmiyor ya da istek reddedildi.
+        ///
+        /// TEK YÖNLÜDÜR. Aynı yöntemle görüntüyü geri eklemek denendi (22 Aralık, GStreamer 1.28.9, gerçek Kick): 3 denemenin
+        /// 2'sinde hat 1,5 sn sonra tamamen duruyor (ses de). Görüntüye dönüş yeni hatla yapılır (`Uygulama::ses_modu_ayarla`).
+        pub fn sese_gec(&self, bant: Option<u64>) -> bool {
+            let Some(c) = self.izler.lock().unwrap_or_else(|x| x.into_inner()).clone() else { return false };
+            let ses: Vec<_> = c.iter().filter(|a| a.stream_type().contains(gst::StreamType::AUDIO)).filter_map(|a| a.stream_id()).collect();
+            if ses.is_empty() {
+                return false;
+            }
+            self.goruntu_gerekli(false);
+            *self.iz_degisimi.lock().unwrap_or_else(|x| x.into_inner()) = Some(std::time::Instant::now());
+            if !self.playbin.send_event(gst::event::SelectStreams::new(ses.iter().map(|s| s.as_str()))) {
+                return false;
+            }
+            self.kalite_kilitle(bant);
+            true
         }
 
         pub fn duraklat(&self) {
@@ -874,6 +916,39 @@ mod gst_oynatici {
             ok
         }
 
+        /// Yalnızca ölçüm: son çağrıdan beri ses çıkışına giden veride 5 ms'yi aşan boşluk/atlamalar ve görüntü çözücüye giren
+        /// parça sayısı
+        #[cfg(test)]
+        pub fn ses_denetimi(&self) -> (Vec<String>, u64) {
+            static BOSLUK: Mutex<Vec<String>> = Mutex::new(Vec::new());
+            static COZULEN: AtomicU64 = AtomicU64::new(0);
+            static KURULDU: AtomicBool = AtomicBool::new(false);
+            if !KURULDU.swap(true, Ordering::Relaxed) {
+                let pad = self.playbin.property::<gst::Element>("audio-sink").static_pad("sink").expect("ses çıkışı");
+                let beklenen: Mutex<Option<gst::ClockTime>> = Mutex::new(None);
+                pad.add_probe(gst::PadProbeType::BUFFER, move |_, b| {
+                    if let Some(b) = b.buffer() {
+                        let mut beklenen = beklenen.lock().unwrap();
+                        if let (Some(p), Some(e)) = (b.pts(), *beklenen) {
+                            let fark = p.nseconds() as i64 - e.nseconds() as i64;
+                            if fark.abs() > 5_000_000 {
+                                BOSLUK.lock().unwrap().push(format!("{p}: {} ms", fark / 1_000_000));
+                            }
+                        }
+                        *beklenen = b.pts().zip(b.duration()).map(|(p, d)| p + d);
+                    }
+                    gst::PadProbeReturn::Ok
+                });
+                let bin = self.playbin.downcast_ref::<gst::Bin>().expect("playbin");
+                let cozucu = bin.iterate_recurse().into_iter().flatten().find(|e| e.factory().is_some_and(|f| f.name().contains("264dec")));
+                cozucu.expect("görüntü çözücü").static_pad("sink").unwrap().add_probe(gst::PadProbeType::BUFFER, |_, _| {
+                    COZULEN.fetch_add(1, Ordering::Relaxed);
+                    gst::PadProbeReturn::Ok
+                });
+            }
+            (std::mem::take(&mut BOSLUK.lock().unwrap()), COZULEN.swap(0, Ordering::Relaxed))
+        }
+
         /// Oynatma konumu (saniye, akış zamanı; yalnızca test günlüğü için)
         pub fn konum_sn(&self) -> Option<f64> {
             Some(self.playbin.query_position::<gst::ClockTime>()?.seconds_f64())
@@ -937,6 +1012,9 @@ mod gst_oynatici {
             Err(hazir_mi().unwrap_err())
         }
         pub fn kalite_kilitle(&self, _: Option<u64>) {}
+        pub fn sese_gec(&self, _: Option<u64>) -> bool {
+            false
+        }
         pub fn canlidan_geride(&self) -> std::time::Duration {
             std::time::Duration::ZERO
         }
@@ -1020,6 +1098,76 @@ mod olcum {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         println!("SONUÇ: dusuk={dusuk} ilk_kare={ilk_kare:?} takılma={} gecikme={:?}", o.yeniden_tampon_sayisi(), o.gecikme_sn());
+    }
+
+    /// Ölçülecek yayın: RUSTKICKET_OLCUM_URL ya da en çok izlenen Türkçe yayınlardan biri
+    fn yayin_bul() -> (String, Vec<crate::kick::hls::Varyant>) {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let http = reqwest::Client::builder().user_agent(crate::kick::resmi::HTTP_KIMLIGI).build().unwrap();
+        rt.block_on(async {
+            if let Ok(u) = std::env::var("RUSTKICKET_OLCUM_URL") {
+                let k = crate::kick::resmi_olmayan::kaliteler(&http, &u).await;
+                return (u, k);
+            }
+            let s = crate::kick::resmi::YayinSorgusu { diller: vec!["tr".into()], kategori: None, siralama: crate::kick::resmi::Siralama::Populer };
+            for y in crate::kick::anonim::canli_yayinlar(&http, &s).await.expect("yayın listesi") {
+                if let Some(u) = crate::kick::resmi_olmayan::kanal(&http, &y.slug).await.ok().and_then(|k| k.playback_url) {
+                    let k = crate::kick::resmi_olmayan::kaliteler(&http, &u).await;
+                    if k.len() > 1 {
+                        return (u, k);
+                    }
+                }
+            }
+            panic!("yayın bulunamadı")
+        })
+    }
+
+    /// MOD GEÇİŞİ: 10 sn video, sonra `sese_gec`, ses modunda RUSTKICKET_OLCUM_SN (40) sn. Ses çıkışına giden verinin zaman
+    /// damgaları izlenir: geçişte boşluk ya da atlama olmamalı, görüntü çözücüye hiç veri gitmemeli.
+    /// `RUSTKICKET_OLCUM_DUSUK=1 cargo test --release mod_gecisi -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn mod_gecisi() {
+        let _ = tracing_subscriber::fmt().with_max_level(tracing::Level::INFO).try_init();
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let (url, kaliteler) = yayin_bul();
+        let ses_bant = kaliteler.iter().find(|k| k.yalniz_ses()).map(|k| k.bant).or_else(|| kaliteler.iter().map(|k| k.bant).min());
+        let gmod = GecikmeModu { dusuk: std::env::var("RUSTKICKET_OLCUM_DUSUK").is_ok_and(|v| v == "1"), kademe: 0 };
+        let sure: u64 = std::env::var("RUSTKICKET_OLCUM_SN").ok().and_then(|v| v.parse().ok()).unwrap_or(40);
+        let o = Oynatici::baslat(egui::Context::default(), &url, 0.0, true, 1280, kaliteler.iter().map(|k| k.bant).max(), false, gmod).expect("başlatılamadı");
+        let izle = |ne: &str, sn: u64| {
+            let (t, k0) = (std::time::Instant::now(), o.kare_sayisi());
+            let (mut son, mut degisti, mut en_uzun) = (None, t, 0);
+            while t.elapsed().as_secs() < sn {
+                while let Ok(ol) = o.olaylar.try_recv() {
+                    assert!(!matches!(ol, VideoOlayi::Hata(_) | VideoOlayi::Bitti), "{ne}: {ol:?}");
+                }
+                let k = o.konum_sn();
+                en_uzun = en_uzun.max(degisti.elapsed().as_millis());
+                if k != son {
+                    (son, degisti) = (k, std::time::Instant::now());
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            let (bosluk, cozulen) = o.ses_denetimi();
+            println!(
+                "{ne}: konum {son:.1?}, en uzun duraklama {en_uzun} ms, kare {}, takılma {}, gecikme {:.1?}, ses boşluğu {bosluk:?}, çözülen {cozulen}",
+                o.kare_sayisi() - k0,
+                o.yeniden_tampon_sayisi(),
+                o.gecikme_sn()
+            );
+            (en_uzun, bosluk, cozulen)
+        };
+        izle("açılış", 4);
+        izle("video", 6);
+        let t = std::time::Instant::now();
+        assert!(o.sese_gec(ses_bant));
+        println!("sese_gec çağrısı: {:.1} ms", t.elapsed().as_secs_f64() * 1000.0);
+        let (duraklama, bosluk, _) = izle("geçiş", 5);
+        assert!(duraklama < 200 && bosluk.is_empty(), "ses kesildi");
+        let (duraklama, _, cozulen) = izle("ses", sure);
+        assert!(duraklama < 2000);
+        assert_eq!(cozulen, 0, "görüntü hâlâ çözülüyor");
     }
 
     /// STRES: Gözat önizlemesinde hızlı kart geçişi ve art arda kanal açıp kapatmanın arayüzsüz benzetimi. Hatlar

@@ -6,7 +6,7 @@ use crate::localization::M;
 use crate::ui::tema::{self, CIZGI, METIN, PANEL, SOLUK, VURGU, YUZEY_UST};
 use eframe::egui::{self, pos2, vec2, Color32, CursorIcon, Rect, ResizeDirection, Sense, Stroke, ViewportCommand};
 
-const YUKSEKLIK: f32 = 30.0;
+pub const YUKSEKLIK: f32 = 30.0;
 const DUGME_GENISLIK: f32 = 44.0;
 /// Windows'un kapatma düğmesi kırmızısı
 const KAPAT_RENGI: Color32 = Color32::from_rgb(0xC4, 0x2B, 0x1C);

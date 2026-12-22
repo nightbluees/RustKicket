@@ -36,7 +36,8 @@ app/src/
     kimlik.rs            Windows Kimlik Bilgisi Yöneticisi
   video/               GStreamer playbin3 → appsink → egui dokusu; vekil.rs yerel HLS liste aracısı;
                        ortam.rs Sinematik ışık (kareden küçük bulanık doku)
-  ui/                  arayüz parçaları; ortak renk, köşe, düğme, menü ve giriş kutusu bileşenleri tema.rs'te
+  ui/                  arayüz parçaları; ortak renk, köşe, düğme, menü ve giriş kutusu bileşenleri tema.rs'te,
+                       ayarlar panelinin grup/satır/seçenek/kaydırıcı parçaları ayar_parcalari.rs'te
   localization/        6 dil (eksik çeviri derleme hatasıdır)
 app/tests/gizlilik.rs  telemetri ve izinsiz sunucu denetimi
 ```

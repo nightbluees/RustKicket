@@ -208,7 +208,7 @@ mod testler {
     fn arapca_karakterler_yazi_tipinde_var() {
         let ctx = eframe::egui::Context::default();
         crate::ui::tema::uygula(&ctx, crate::ui::tema::TemaTuru::Amoled);
-        let _ = ctx.run_ui(Default::default(), |_| {});
+        ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
         let sohbet = ["الله", "إن شاء الله", "والله ريال مدريد", "بسم الله الرحمن الرحيم", "ما شاء الله 123 lol"];
         let metinler = M::TUMU.iter().map(|m| crate::localization::ar::ceviri(*m)).chain(sohbet);
         for metin in metinler {

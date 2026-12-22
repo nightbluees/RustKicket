@@ -9,7 +9,7 @@ use crate::arkaplan::ResimTuru;
 use crate::kick::resmi::Yayin;
 use crate::localization::M;
 use crate::ui::ikon::{self, Ikon};
-use crate::ui::tema::{self, ARKA_PLAN, CANLI, SOLUK};
+use crate::ui::tema::{self, ARKA_PLAN, SOLUK};
 use eframe::egui;
 
 struct Satir {
@@ -443,7 +443,7 @@ fn satir(app: &mut Uygulama, ui: &mut egui::Ui, s: &Satir, dar: bool) -> egui::R
         if s.canli {
             let n = merkez + egui::vec2(12.0, 12.0);
             ui.painter().circle_filled(n, 5.5, ARKA_PLAN());
-            ui.painter().circle_filled(n, 4.0, CANLI);
+            ui.painter().circle_filled(n, 4.0, tema::VURGU());
         }
         return cevap.on_hover_text(&s.kanal.slug);
     }
