@@ -10,6 +10,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-22 — Kesintisiz ses modu ve yeni Ayarlar
+
 ### Changed
 
 - Switching between video and audio mode no longer interrupts the sound. Turning the picture off is immediate and keeps the
