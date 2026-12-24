@@ -158,7 +158,7 @@ function uygulamaPenceresi(tema = 'siyah', kimlik = 'p') {
   const sohbet = mesajlar.map(([rozet, ad, renk, metin]) => `<div class="p-mesaj">${rozet}<b style="color:${renk}">${ad}</b>: ${metin}</div>`).join('');
 
   return `<div class="pencere ${tema}">
-    <div class="p-baslik"><span class="logo">R</span>RustKicket<span class="bosluk"></span>
+    <div class="p-baslik"><span class="logo"></span>RustKicket<span class="bosluk"></span>
       <span class="dugme">${ikon('eksi')}</span><span class="dugme">${ikon('kare')}</span><span class="dugme">${ikon('carpi')}</span></div>
     <div class="p-ust">
       <span class="p-sekme aktif">${ikon('ev')}Home</span>

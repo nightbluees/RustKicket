@@ -814,3 +814,60 @@ mod testler {
         cikti.textures_delta.clear();
     }
 }
+
+/// Yükleniyor çarkı. `egui::Spinner` ekranın yenileme hızında (ör. 165 Hz) tüm arayüzü yeniden çizdiriyordu; bu çark
+/// 30 kare/sn ister ve gözle aynı akıcılıkta döner.
+#[derive(Default)]
+pub struct Cark {
+    boy: Option<f32>,
+    renk: Option<Color32>,
+}
+
+impl Cark {
+    const ARALIK: std::time::Duration = std::time::Duration::from_millis(33);
+
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn size(mut self, boy: f32) -> Self {
+        self.boy = Some(boy);
+        self
+    }
+
+    pub fn color(mut self, renk: Color32) -> Self {
+        self.renk = Some(renk);
+        self
+    }
+
+    /// Verilen alana çizer; yerleşimde yer kaplamaz
+    pub fn paint_at(&self, ui: &egui::Ui, r: egui::Rect) {
+        if !ui.is_rect_visible(r) {
+            return;
+        }
+        ui.ctx().request_repaint_after(Self::ARALIK);
+        let renk = self.renk.unwrap_or_else(|| ui.visuals().strong_text_color());
+        let yaricap = r.height().min(r.width()) * 0.5 - 2.0;
+        let n = (yaricap.round() as u32).clamp(8, 128);
+        let t = ui.input(|i| i.time);
+        let bas = t * std::f64::consts::TAU;
+        let yay = 240f64.to_radians() * t.sin();
+        let noktalar = (0..n)
+            .map(|i| {
+                let (s, c) = (bas + yay * f64::from(i) / f64::from(n)).sin_cos();
+                r.center() + yaricap * egui::vec2(c as f32, s as f32)
+            })
+            .collect();
+        ui.painter().add(egui::Shape::line(noktalar, Stroke::new(3.0, renk)));
+    }
+}
+
+impl egui::Widget for Cark {
+    fn ui(self, ui: &mut egui::Ui) -> egui::Response {
+        let boy = self.boy.unwrap_or(ui.spacing().interact_size.y);
+        let (r, cevap) = ui.allocate_exact_size(egui::Vec2::splat(boy), egui::Sense::hover());
+        cevap.widget_info(|| egui::WidgetInfo::new(egui::Role::ProgressIndicator));
+        self.paint_at(ui, r);
+        cevap
+    }
+}

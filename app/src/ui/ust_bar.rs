@@ -55,7 +55,7 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                     }
                     None => {
                         if app.giris_bekleniyor {
-                            let c = ui.add(egui::Spinner::new()).interact(egui::Sense::click()).on_hover_text(app.m(M::GirisTekrarAc));
+                            let c = ui.add(tema::Cark::new()).interact(egui::Sense::click()).on_hover_text(app.m(M::GirisTekrarAc));
                             if c.hovered() {
                                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                             }
@@ -190,7 +190,7 @@ fn arama_kutusu(app: &mut Uygulama, ui: &mut egui::Ui, merkez: egui::Pos2, alan:
     ui.painter().rect_filled(kutu, KOSE, tema::KONTROL());
     let simge = egui::Rect::from_center_size(kutu.left_center() + egui::vec2(22.0, 0.0), egui::Vec2::splat(18.0));
     if app.araniyor {
-        egui::Spinner::new().size(16.0).paint_at(ui, simge);
+        tema::Cark::new().size(16.0).paint_at(ui, simge);
     } else {
         ikon::menu_ikonu(ui.painter(), simge, MenuIkonu::Ara, SOLUK(), SOLUK());
     }

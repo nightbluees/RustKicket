@@ -290,7 +290,7 @@ fn kilit_karti(app: &mut Uygulama, ui: &mut egui::Ui, kilit: &Kilit) {
                     if app.kanal_sayfasi_acik {
                         ui.add_space(4.0);
                         ui.horizontal_top(|ui| {
-                            ui.add(egui::Spinner::new().size(12.0).color(VURGU()));
+                            ui.add(tema::Cark::new().size(12.0).color(VURGU()));
                             tema::uzun(ui, egui::RichText::new(app.m(M::KanalSayfasiAcik)).size(11.5).color(SOLUK()));
                         });
                     } else if let Some(e) = eylem {
@@ -390,7 +390,7 @@ fn mesaj_alani(app: &mut Uygulama, ui: &mut egui::Ui) {
                 let p = ui.painter();
                 if app.mesaj_gonderiliyor {
                     p.rect_filled(r, 9.0, YUZEY_UST());
-                    egui::Spinner::new().size(16.0).color(VURGU()).paint_at(ui, r.shrink(8.0));
+                    tema::Cark::new().size(16.0).color(VURGU()).paint_at(ui, r.shrink(8.0));
                 } else {
                     let (zemin, renk) = if etkin && !bos { (tema::vurgu_zemini(ui, &cevap), Color32::BLACK) } else { (YUZEY_UST(), SOLUK()) };
                     p.rect_filled(r, 9.0, zemin);
@@ -424,7 +424,7 @@ fn mesaj_alani(app: &mut Uygulama, ui: &mut egui::Ui) {
             if app.giris_bekleniyor {
                 let c = ui
                     .horizontal(|ui| {
-                        ui.add(egui::Spinner::new().size(14.0));
+                        ui.add(tema::Cark::new().size(14.0));
                         ui.label(egui::RichText::new(app.m(M::GirisBekleniyor)).size(12.0).color(SOLUK()));
                     })
                     .response

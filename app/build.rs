@@ -29,6 +29,13 @@ fn main() {
     println!("cargo:rustc-env=RUSTKICKET_COMMIT={}", cikti("git", &["rev-parse", "--short=9", "HEAD"]));
     println!("cargo:rustc-env=RUSTKICKET_TARIH={}", cikti("git", &["log", "-1", "--format=%cs"]));
 
+    // GIO (GStreamer'la gelir) yüklendiği an bilgisayardaki bütün kayıtlı programları kayıt defterinden tarıyor: ~1,6 sn işlemci,
+    // her açılışta, yayın açılmasa bile (ölçüldü). Gecikmeli yükleme: ancak ilk video hazırlığında, eklentisi isteyince yüklenir.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") && std::env::var_os("CARGO_FEATURE_VIDEO").is_some() {
+        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:gio-2.0-0.dll");
+        println!("cargo:rustc-link-arg-bins=delayimp.lib");
+    }
+
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut kaynak = winresource::WindowsResource::new();
         kaynak.set_icon("assets/icon.ico");

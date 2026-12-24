@@ -8,6 +8,8 @@ use std::sync::{mpsc, Arc, Mutex};
 
 pub mod kalite;
 #[cfg_attr(not(feature = "video"), allow(dead_code))]
+mod kare;
+#[cfg_attr(not(feature = "video"), allow(dead_code))]
 pub mod ortam;
 #[cfg_attr(not(feature = "video"), allow(dead_code))]
 pub mod vekil;
@@ -35,7 +37,8 @@ pub enum VideoOlayi {
 
 /// Video karesini dokuya yükle. Aynı boyuttaysa doku yerinde güncellenir (glTexSubImage: her karede yeni GPU belleği
 /// ayrılmaz; sürücüde artık dokular birikmez). Boyut değiştiyse doku yeniden oluşturulur.
-pub fn doku_guncelle(ctx: &egui::Context, doku: &mut Option<egui::TextureHandle>, ad: &str, img: egui::ColorImage) {
+pub fn doku_guncelle(ctx: &egui::Context, doku: &mut Option<egui::TextureHandle>, ad: &str, img: impl Into<egui::ImageData>) {
+    let img = img.into();
     let secenek = egui::TextureOptions::LINEAR;
     match doku {
         Some(d) if d.resolution() == img.resolution() => d.set_partial([0, 0], img, secenek),
@@ -258,7 +261,7 @@ mod gst_oynatici {
         /// Görüntü GPU'da (D3D12) dönüştürülüyor: ölçek süzgecinin biçimi GPU belleği özelliği taşır
         gpu: bool,
         genislik: u32,
-        pub kare: Arc<Mutex<Option<egui::ColorImage>>>,
+        pub kare: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
         /// Sinematik ışıklandırma: hazır ışık dokusu (arayüz alınca boşalır)
         pub isik: Arc<Mutex<Option<egui::ColorImage>>>,
         /// Işık hesaplansın mı (kapalıyken hiç iş yapılmaz)
@@ -385,7 +388,7 @@ mod gst_oynatici {
         ctx: &egui::Context,
         playbin: &gst::Element,
         genislik: u32,
-        kare: Arc<Mutex<Option<egui::ColorImage>>>,
+        kare: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
         sayac: Arc<AtomicU64>,
         gorunur: Arc<AtomicBool>,
         (isik, isik_gerekli): (Arc<Mutex<Option<egui::ColorImage>>>, Arc<AtomicBool>),
@@ -415,6 +418,7 @@ mod gst_oynatici {
         let kare2 = kare;
         let ctx2 = ctx.clone();
         let mut ortam = super::ortam::Isik::default();
+        let mut havuz = super::kare::KareHavuzu::default();
         hedef.set_callbacks(
             gst_app::AppSinkCallbacks::builder()
                 .new_sample(move |s| {
@@ -426,6 +430,7 @@ mod gst_oynatici {
                         // Pencere küçültülmüş/gizli: kare ekrana yüklenmeyecek. Piksel kopyası (kare başına ekran
                         // genişliğinde birkaç MB) ve arayüzü saniyede 60 kez uyandırma boşuna olurdu. Ses ve
                         // çözme sürer; pencere açılınca bir sonraki kare (≤ 1/30 sn) hemen gösterilir.
+                        havuz.bosalt();
                         return Ok(gst::FlowSuccess::Ok);
                     }
                     let tampon = ornek.buffer().ok_or(gst::FlowError::Error)?;
@@ -436,23 +441,7 @@ mod gst_oynatici {
                     let adim = cerceve.plane_stride()[0] as usize;
                     let veri = cerceve.plane_data(0).map_err(|_| gst::FlowError::Error)?;
                     // Video opaktır (alfa=255): ön-çarpımlı ve çarpımsız aynıdır, doğrudan kopyalanır
-                    let img = if adim == w * 4 {
-                        egui::ColorImage::from_rgba_premultiplied([w, h], &veri[..w * h * 4])
-                    } else {
-                        // Satır sonu dolgulu kare (GPU'dan indirilen kareler 256 bayta hizalı olabilir): ara tampon
-                        // olmadan, satır satır tek geçişte piksele çevrilir
-                        let mut pikseller = Vec::with_capacity(w * h);
-                        for y in 0..h {
-                            pikseller.extend(
-                                veri[y * adim..y * adim + w * 4]
-                                    .as_chunks::<4>()
-                                    .0
-                                    .iter()
-                                    .map(|p| egui::Color32::from_rgba_premultiplied(p[0], p[1], p[2], p[3])),
-                            );
-                        }
-                        egui::ColorImage::new([w, h], pikseller)
-                    };
+                    let img = havuz.doldur([w, h], adim, veri, || drop(kare2.lock().map(|mut k| k.take()))).ok_or(gst::FlowError::Error)?;
                     crate::app::test_kancasi::uretilen_kare();
                     // Sinematik ışık burada, GStreamer iş parçacığında hesaplanır (arayüz yalnızca küçük dokuyu yükler)
                     if isik_gerekli.load(Ordering::Relaxed) {
@@ -529,7 +518,7 @@ mod gst_oynatici {
                 tracing::info!("oynatma modu: {}", if dusuk { format!("düşük gecikme (kademe {})", gmod.kademe) } else { "kararlı".into() });
             }
             let playbin = gst::ElementFactory::make("playbin3").property("uri", &uri).build().map_err(|e| e.to_string())?;
-            let kare: Arc<Mutex<Option<egui::ColorImage>>> = Arc::new(Mutex::new(None));
+            let kare: Arc<Mutex<Option<Arc<egui::ColorImage>>>> = Arc::new(Mutex::new(None));
             let kare_sayaci = Arc::new(AtomicU64::new(0));
             let goruntu_gerekli = Arc::new(AtomicBool::new(true));
             let isik: Arc<Mutex<Option<egui::ColorImage>>> = Arc::new(Mutex::new(None));
@@ -999,7 +988,7 @@ mod gst_oynatici {
         None
     }
     pub struct Oynatici {
-        pub kare: Arc<Mutex<Option<egui::ColorImage>>>,
+        pub kare: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
         pub isik: Arc<Mutex<Option<egui::ColorImage>>>,
         pub olaylar: mpsc::Receiver<VideoOlayi>,
     }

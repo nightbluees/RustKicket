@@ -114,7 +114,7 @@ fn video_alani(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, video
             let r = egui::Rect::from_center_size(video.center() + egui::vec2(0.0, if mesaj_var { 46.0 } else { 0.0 }), egui::vec2(34.0, 34.0));
             // paint_at: yerleşimde yer KAPLAMAZ. (Önceden `ui.put` imleci videonun ortasına taşıyordu; yayın
             // yüklenirken kanal başlığı ve "Hakkında" videonun üstüne biniyordu.)
-            egui::Spinner::new().size(34.0).color(VURGU()).paint_at(ui, r);
+            tema::Cark::new().size(34.0).color(VURGU()).paint_at(ui, r);
         }
     }
     if app.video_durumu == VideoDurumu::Duraklatildi {
@@ -182,7 +182,7 @@ fn ses_modu_ekrani(app: &mut Uygulama, ui: &mut egui::Ui, p: &egui::Painter, vid
     }
     if aciliyor {
         let r = egui::Rect::from_center_size(egui::pos2(dugme.left() + 20.0, dugme.center().y), egui::vec2(16.0, 16.0));
-        egui::Spinner::new().size(16.0).color(VURGU()).paint_at(ui, r);
+        tema::Cark::new().size(16.0).color(VURGU()).paint_at(ui, r);
         p.galley(egui::pos2(dugme.left() + 34.0, dugme.center().y - gal.size().y / 2.0), gal, tema::METIN());
         return;
     }
@@ -993,7 +993,7 @@ fn takip_dugmesi(app: &mut Uygulama, ui: &mut egui::Ui, k: &SeciliKanal) {
     }
     let ikon_r = egui::Rect::from_center_size(egui::pos2(r.left() + 20.0, r.center().y), egui::vec2(18.0, 18.0));
     if isleniyor {
-        egui::Spinner::new().size(15.0).color(yazi).paint_at(ui, ikon_r);
+        tema::Cark::new().size(15.0).color(yazi).paint_at(ui, ikon_r);
     } else {
         ikon::ciz(p, ikon_r, ik, ikon_renk);
     }

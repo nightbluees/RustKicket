@@ -85,10 +85,8 @@ body {
 .logo {
   --boy: 64px;
   width: var(--boy); height: var(--boy); border-radius: calc(var(--boy) * .22);
-  background: #53FC18; color: #0B0D0F;
-  display: inline-grid; place-items: center;
-  font-weight: 700; font-size: calc(var(--boy) * .66); line-height: 1;
-  letter-spacing: -.02em;
+  background: url("../../../app/assets/icon.png") center / 100% 100%;
+  display: inline-block;
   box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 10px 40px rgba(83, 252, 24, .30);
   flex: none;
 }

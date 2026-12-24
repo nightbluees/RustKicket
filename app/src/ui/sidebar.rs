@@ -146,7 +146,7 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                     // Durum: yükleniyor / hata / boş
                     if app.takip_yukleniyor && !favoriler.is_empty() && app.favori_canli.is_empty() {
                         ui.horizontal(|ui| {
-                            ui.spinner();
+                            ui.add(tema::Cark::new());
                             ui.label(tema::s(app.m(M::TakipYukleniyor), 12.0));
                         });
                     }
@@ -294,7 +294,7 @@ fn yerel_bolumu(app: &mut Uygulama, ui: &mut egui::Ui, satirlar: &[Satir], topla
         // İlk yüklemede gösterge; sonraki yenilemelerde liste boşaltılmaz, son bilinen veri görünür kalır
         if app.yerel_yukleniyor && !app.yerel_durum_alindi {
             ui.horizontal(|ui| {
-                ui.spinner();
+                ui.add(tema::Cark::new());
                 ui.label(tema::s(app.m(M::TakipYukleniyor), 12.0));
             });
         }

@@ -89,6 +89,8 @@ fn main() -> eframe::Result {
             .with_maximized(true)
             .with_decorations(false)
             .with_icon(simge()),
+        // Yerine ui/yazi_tipi.rs: aynı yazı tipleri, ama arayüzü bekletmeden
+        system_font_fallback: false,
         ..Default::default()
     };
     let sonuc = eframe::run_native(baslik, secenekler, Box::new(move |cc| Ok(Box::new(app::Uygulama::new(cc, ayarlar, yol)))));

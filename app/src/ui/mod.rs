@@ -9,3 +9,4 @@ pub mod settings;
 pub mod sidebar;
 pub mod tema;
 pub mod ust_bar;
+pub mod yazi_tipi;

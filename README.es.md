@@ -1,6 +1,11 @@
 <div align="center">
 
-# RustKicket
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/logo-light.png">
+    <img alt="RustKicket" src="docs/images/logo-dark.png" width="200">
+  </picture>
+</h1>
 
 **Un cliente de escritorio para Kick en Windows: ligero, rápido y respetuoso con tu privacidad.**
 

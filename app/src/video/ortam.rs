@@ -30,6 +30,11 @@ type Renk = [f32; 3];
 pub struct Isik {
     renkler: Option<Vec<Renk>>,
     son: Option<Instant>,
+    /// Hesap alanı: her dokuda yeniden ayrılmaz
+    alan: Vec<Renk>,
+    ara: Vec<Renk>,
+    /// Her pikselin sönme çarpanı (sabit; bir kez hesaplanır)
+    carpan: Vec<f32>,
 }
 
 impl Isik {
@@ -64,9 +69,38 @@ impl Isik {
             }
             _ => hedef,
         };
-        let doku = doku_ciz(&renkler);
+        let doku = self.doku_ciz(&renkler);
         self.renkler = Some(renkler);
         doku
+    }
+
+    /// Renkleri kenarlardan dışa uzat, bulanıklaştır ve dışa doğru söndür
+    fn doku_ciz(&mut self, renkler: &[Renk]) -> ColorImage {
+        let Self { alan, ara, carpan, .. } = self;
+        if carpan.is_empty() {
+            carpan.extend((0..EN * BOY).map(|i| GUC * sonme(i % EN, i / EN)));
+        }
+        alan.clear();
+        for y in 0..BOY {
+            let satir = &renkler[y.saturating_sub(PAY).min(SATIR - 1) * SUTUN..][..SUTUN];
+            alan.extend((0..EN).map(|x| satir[x.saturating_sub(PAY).min(SUTUN - 1)]));
+        }
+        ara.resize(EN * BOY, [0.0; 3]);
+        // Art arda kutu bulanıklığı ≈ Gauss
+        for _ in 0..3 {
+            yatay_bulanik(alan, ara);
+            dikey_bulanik(ara, alan);
+        }
+        let pikseller = alan
+            .iter()
+            .zip(carpan.iter())
+            .map(|(r, k)| {
+                let [r, g, b] = r.map(|v| (v * k + 0.5) as u8);
+                // Saydamlık rengin parlaklığı kadar: siyah sahne zemini karartmaz, açık temayı griye boyamaz
+                Color32::from_rgba_premultiplied(r, g, b, r.max(g).max(b))
+            })
+            .collect();
+        ColorImage::new([EN, BOY], pikseller)
     }
 }
 
@@ -92,51 +126,38 @@ fn ornekle(w: usize, h: usize, piksel: impl Fn(usize, usize) -> Color32) -> Vec<
     sonuc
 }
 
-/// Renkleri kenarlardan dışa uzat, bulanıklaştır ve dışa doğru söndür
-fn doku_ciz(renkler: &[Renk]) -> ColorImage {
-    let mut alan: Vec<Renk> = Vec::with_capacity(EN * BOY);
-    for y in 0..BOY {
-        let sy = y.saturating_sub(PAY).min(SATIR - 1);
-        for x in 0..EN {
-            alan.push(renkler[sy * SUTUN + x.saturating_sub(PAY).min(SUTUN - 1)]);
-        }
-    }
-    // Art arda kutu bulanıklığı ≈ Gauss
-    for _ in 0..3 {
-        alan = bulanik(&alan, EN, BOY, 1, EN);
-        alan = bulanik(&alan, BOY, EN, EN, 1);
-    }
-    let pikseller = alan
-        .iter()
-        .enumerate()
-        .map(|(i, r)| {
-            let k = GUC * sonme(i % EN, i / EN);
-            let [r, g, b] = r.map(|v| (v * k).round().clamp(0.0, 255.0) as u8);
-            // Saydamlık rengin parlaklığı kadar: siyah sahne zemini karartmaz, açık temayı griye boyamaz
-            Color32::from_rgba_premultiplied(r, g, b, r.max(g).max(b))
-        })
-        .collect();
-    ColorImage::new([EN, BOY], pikseller)
-}
+/// Bulanıklığın yarıçapı (hücre)
+const YARICAP: usize = 2;
+const BOLEN: f32 = 1.0 / (2 * YARICAP + 1) as f32;
 
-/// Bir eksende kutu bulanıklığı. `n`: satır uzunluğu, `m`: satır sayısı, `adim`/`satir_adim`: dizideki uzaklıklar.
-fn bulanik(a: &[Renk], n: usize, m: usize, adim: usize, satir_adim: usize) -> Vec<Renk> {
-    const Y: usize = 2;
-    let mut c = vec![[0.0f32; 3]; a.len()];
-    for s in 0..m {
-        for i in 0..n {
+/// Satır boyunca kutu bulanıklığı (kenarda en dıştaki renk sürer)
+fn yatay_bulanik(a: &[Renk], c: &mut [Renk]) {
+    for (a, c) in a.as_chunks::<EN>().0.iter().zip(c.as_chunks_mut::<EN>().0) {
+        for (i, c) in c.iter_mut().enumerate() {
             let mut t = [0.0f32; 3];
-            for d in 0..=2 * Y {
-                let j = (i + d).saturating_sub(Y).min(n - 1);
-                let r = a[s * satir_adim + j * adim];
+            for d in 0..=2 * YARICAP {
+                let r = a[(i + d).saturating_sub(YARICAP).min(EN - 1)];
                 for k in 0..3 {
                     t[k] += r[k];
                 }
             }
-            c[s * satir_adim + i * adim] = t.map(|v| v / (2 * Y + 1) as f32);
+            *c = t.map(|v| v * BOLEN);
         }
     }
-    c
+}
+
+/// Sütun boyunca kutu bulanıklığı: komşu satırlar bütün hâlinde toplanır (işlemci tek komutta birkaç rengi işler)
+fn dikey_bulanik(a: &[Renk], c: &mut [Renk]) {
+    let satirlar = a.as_chunks::<EN>().0;
+    for (y, c) in c.as_chunks_mut::<EN>().0.iter_mut().enumerate() {
+        *c = [[0.0; 3]; EN];
+        for d in 0..=2 * YARICAP {
+            let s = &satirlar[(y + d).saturating_sub(YARICAP).min(BOY - 1)];
+            for (c, s) in c.as_flattened_mut().iter_mut().zip(s.as_flattened()) {
+                *c += s * BOLEN;
+            }
+        }
+    }
 }
 
 /// Görüntünün içinde 1; dışında uzaklıkla 0'a yumuşakça iner (dokunun en dış pikseli tam saydam)

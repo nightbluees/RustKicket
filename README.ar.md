@@ -2,7 +2,12 @@
 
 <div align="center">
 
-# RustKicket
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/logo-light.png">
+    <img alt="RustKicket" src="docs/images/logo-dark.png" width="200">
+  </picture>
+</h1>
 
 **عميل سطح مكتب خفيف وسريع لـ Kick على Windows، يحترم خصوصيتك.**
 

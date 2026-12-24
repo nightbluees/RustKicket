@@ -260,6 +260,34 @@ fn sohbet_uyandir(ctx: &egui::Context) {
     ctx.request_repaint_after(std::time::Duration::from_millis(40));
 }
 
+/// Olayla gelen metinlerin yazı tiplerini arayüzden önce, bu (ağ) iş parçacığında hazırla (bkz. ui/yazi_tipi.rs)
+fn yazilari_hazirla(o: &Olay) {
+    use crate::kick::sohbet::{Parca, SohbetOlayi};
+    use crate::ui::yazi_tipi::hazirla;
+    match o {
+        Olay::Sohbet { olay: SohbetOlayi::Mesaj(m), .. } => {
+            hazirla(&m.kullanici);
+            for p in &m.parcalar {
+                if let Parca::Metin(t) = p {
+                    hazirla(t);
+                }
+            }
+        }
+        Olay::Yayinlar { sonuc: Ok(liste), .. } | Olay::Onerilen { liste, .. } => {
+            for y in liste {
+                hazirla(&y.baslik);
+                hazirla(&y.kategori);
+            }
+        }
+        Olay::KanalV2 { sonuc: Ok(k), .. } => {
+            hazirla(&k.baslik);
+            hazirla(&k.biyografi);
+            k.etiketler.iter().for_each(|e| hazirla(e));
+        }
+        _ => {}
+    }
+}
+
 pub struct Isci {
     gonder: tokio::sync::mpsc::UnboundedSender<Komut>,
     pub al: mpsc::Receiver<Olay>,
@@ -302,6 +330,7 @@ impl Isci {
                             tokio::spawn(async move {
                                 let o: Option<Olay> = $govde.await;
                                 if let Some(o) = o {
+                                    yazilari_hazirla(&o);
                                     let _ = og.send(o);
                                     uyandir(&c);
                                 }
@@ -575,7 +604,9 @@ impl Isci {
                                     let og = olay_gonder.clone();
                                     let c = ctx.clone();
                                     sohbet_gorevi = Some(tokio::spawn(sohbet::calistir(http.clone(), oda, move |olay| {
-                                        let _ = og.send(Olay::Sohbet { oda, olay });
+                                        let o = Olay::Sohbet { oda, olay };
+                                        yazilari_hazirla(&o);
+                                        let _ = og.send(o);
                                         sohbet_uyandir(&c);
                                     })));
                                 }

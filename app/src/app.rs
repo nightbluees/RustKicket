@@ -325,6 +325,8 @@ pub struct Uygulama {
 
 impl Uygulama {
     pub fn new(cc: &eframe::CreationContext<'_>, ayarlar: Ayarlar, ayar_yolu: PathBuf) -> Self {
+        tracing::info!("açılış: pencere hazır ({} ms)", crate::BASLANGIC.get().map(|b| b.elapsed().as_millis()).unwrap_or(0));
+        ui::yazi_tipi::kur(&cc.egui_ctx);
         ui::tema::uygula(&cc.egui_ctx, ayarlar.tema);
         // Ctrl +/- ile egui'nin kendi yakınlaştırması kapalı: ölçek yalnızca Ayarlar'dan (kaydedilir)
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
@@ -836,7 +838,7 @@ impl Uygulama {
             }
             ui.add_space(14.0);
             ui.horizontal(|ui| {
-                ui.add(egui::Spinner::new().size(16.0).color(ui::tema::VURGU()));
+                ui.add(ui::tema::Cark::new().size(16.0).color(ui::tema::VURGU()));
                 let bag = if ayrinti { M::GirisKartGizle } else { M::GirisKartAyrinti };
                 if ui.link(egui::RichText::new(self.m(bag)).size(13.0)).clicked() {
                     ayrinti = !ayrinti;
@@ -1787,13 +1789,19 @@ impl Uygulama {
         self.oynaticiyi_ac(ctx, &uri);
     }
 
+    /// Oynatıcı arayüzü bekletmeden kurulabilir mi: GStreamer hazır ve eklentiler ısındı. Isınma sürerken kurmak, aynı
+    /// eklentilerin yüklenmesini arayüz iş parçacığında bekletiyordu (~100 ms). Isınma takılırsa sınırlı beklenir.
+    fn video_hazir(&self) -> bool {
+        crate::video::hazirlik_bitti() && (crate::video::isindi() || self.video_bekliyor.is_some_and(|t| t.elapsed() > ISINMA_EN_FAZLA))
+    }
+
     fn oynaticiyi_ac(&mut self, ctx: &egui::Context, uri: &str) {
         // GStreamer hâlâ hazırlanıyorsa arayüz BEKLEMEZ (ilk açılışta ~60 sn sürüp pencereyi dondurabiliyordu):
         // hazırlık bitince `video_isle` oynatıcıyı açar
-        if !crate::video::hazirlik_bitti() {
+        if !self.video_hazir() {
             self.video_bekliyor.get_or_insert_with(Instant::now);
             self.video_durumu = VideoDurumu::Hazirlaniyor;
-            ctx.request_repaint_after(Duration::from_millis(250));
+            ctx.request_repaint_after(VIDEO_HAZIR_YOKLAMA);
             return;
         }
         self.video_bekliyor = None;
@@ -1970,10 +1978,10 @@ impl Uygulama {
         if self.video_bekliyor.is_some() {
             if self.sayfa != Sayfa::Izle || self.video.is_some() || self.video_durumu != VideoDurumu::Hazirlaniyor {
                 self.video_bekliyor = None;
-            } else if crate::video::hazirlik_bitti() {
+            } else if self.video_hazir() {
                 self.videoyu_baslat(ctx);
             } else {
-                ctx.request_repaint_after(Duration::from_millis(250));
+                ctx.request_repaint_after(VIDEO_HAZIR_YOKLAMA);
             }
         }
         // Yalnızca test: her saniye oynatma konumunu günlüğe yaz (takılma ölçümü)
@@ -2365,23 +2373,23 @@ impl Uygulama {
                         tracing::info!("açılış: ilk liste ({} ms)", crate::BASLANGIC.get().map(|b| b.elapsed().as_millis()).unwrap_or(0));
                     }
                     // Artık listede olmayan küçük resimleri ve avatarları bellekten at
-                    let mut gecerli: HashSet<String> = liste.iter().filter_map(|y| y.kucuk_resim.clone()).collect();
-                    gecerli.extend(liste.iter().filter_map(|y| y.avatar.clone()));
-                    gecerli.extend(self.favoriler.iter().filter_map(|f| f.avatar.clone()));
-                    gecerli.extend(self.onerilen.iter().filter_map(|y| y.avatar.clone()));
-                    gecerli.extend(self.favori_canli.values().filter_map(|y| y.avatar.clone()));
-                    gecerli.extend(self.yerel.liste.iter().filter_map(|f| f.avatar.clone()));
-                    gecerli.extend(self.yerel_canli.values().flat_map(|y| [y.avatar.clone(), y.kucuk_resim.clone()]).flatten());
+                    let mut gecerli: HashSet<&str> = liste.iter().filter_map(|y| y.kucuk_resim.as_deref()).collect();
+                    gecerli.extend(liste.iter().filter_map(|y| y.avatar.as_deref()));
+                    gecerli.extend(self.favoriler.iter().filter_map(|f| f.avatar.as_deref()));
+                    gecerli.extend(self.onerilen.iter().filter_map(|y| y.avatar.as_deref()));
+                    gecerli.extend(self.favori_canli.values().filter_map(|y| y.avatar.as_deref()));
+                    gecerli.extend(self.yerel.liste.iter().filter_map(|f| f.avatar.as_deref()));
+                    gecerli.extend(self.yerel_canli.values().flat_map(|y| [y.avatar.as_deref(), y.kucuk_resim.as_deref()]).flatten());
                     if let KategoriListesi::Hazir(k) = &self.kategoriler {
-                        gecerli.extend(k.iter().filter_map(|k| k.resim.clone()));
+                        gecerli.extend(k.iter().filter_map(|k| k.resim.as_deref()));
                     }
-                    if let Some(r) = self.kategori_secili.as_ref().and_then(|k| k.resim.clone()) {
+                    if let Some(r) = self.kategori_secili.as_ref().and_then(|k| k.resim.as_deref()) {
                         gecerli.insert(r);
                     }
-                    if let Some(a) = self.secili.as_ref().and_then(|k| k.avatar.clone()) {
+                    if let Some(a) = self.secili.as_ref().and_then(|k| k.avatar.as_deref()) {
                         gecerli.insert(a);
                     }
-                    self.resimler.retain(|k, _| gecerli.contains(k));
+                    self.resimler.retain(|k, _| gecerli.contains(k.as_str()));
                     self.liste = Liste::Hazir(liste);
                 }
                 Olay::Yayinlar { sonuc: Err(h), .. } => self.liste = Liste::Hata(h),
@@ -3018,7 +3026,7 @@ impl eframe::App for Uygulama {
         self.izleyici_yokla(ctx);
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         if !self.ilk_kare_cizildi {
             self.ilk_kare_cizildi = true;
@@ -3032,6 +3040,7 @@ impl eframe::App for Uygulama {
         }
         let perf_bas = test_kancasi::perf_acik().then(Instant::now);
         self.olaylari_isle(&ctx);
+        test_kancasi::asama("olaylar");
         // Güncelleme ekranı açıkken ana ekranın hiçbir parçası çizilmez, kısayollar ve yoklamalar çalışmaz
         if self.guncelleme_yonet(&ctx) {
             ui::baslik_cubugu::goster(self, ui);
@@ -3045,6 +3054,7 @@ impl eframe::App for Uygulama {
         self.onizleme.kareleri_al(&ctx);
         self.sohbet_gorunurlugu(&ctx);
         self.kisayollar(&ctx);
+        test_kancasi::asama("video");
 
         // İzlenen kanalın izleyici sayısı (Kick'in ucu, önbellek süresine göre ~60 sn) ve 2 dk'da bir başlık/canlı
         // durumu. Önceden 90 sn'de bir ~10 KB'lık tam kanal yanıtı isteniyor, hata olursa 90 sn daha bekleniyordu.
@@ -3067,15 +3077,18 @@ impl eframe::App for Uygulama {
         if !sade {
             ui::ust_bar::goster(self, ui);
             ui::sidebar::goster(self, ui);
+            test_kancasi::asama("sol panel");
         }
         if self.sayfa == Sayfa::Izle && self.ayarlar.sohbet_paneli_acik && !self.tam_ekran {
             ui::chat::goster(self, ui);
+            test_kancasi::asama("sohbet");
         }
         match self.sayfa {
             Sayfa::Kesfet if !self.tam_ekran => ui::kesfet::goster(self, ui),
             Sayfa::Takip if !self.tam_ekran => ui::kesfet::takip_goster(self, ui),
             _ => ui::player::goster(self, ui),
         }
+        test_kancasi::asama("sayfa");
         ui::baslik_cubugu::kenarlar(self, ui);
         ui::settings::goster(self, &ctx, if self.tam_ekran { 0.0 } else { ui::baslik_cubugu::YUKSEKLIK });
         self.web_giris_karti_goster(&ctx);
@@ -3085,7 +3098,7 @@ impl eframe::App for Uygulama {
         self.onizleme_yonet(&ctx);
         self.resimleri_buda();
         if let Some(b) = perf_bas {
-            test_kancasi::kare_bitti(b.elapsed());
+            test_kancasi::kare_bitti(b.elapsed(), frame.info().cpu_usage);
         }
     }
 }
@@ -3293,6 +3306,19 @@ pub mod test_kancasi {
     static KARE_US: AtomicU64 = AtomicU64::new(0);
     static EN_UZUN_US: AtomicU64 = AtomicU64::new(0);
     static VIDEO_KARE: AtomicU64 = AtomicU64::new(0);
+    /// Süren karenin aşamaları (ad, bittiği an): uzun süren karede zamanın nereye gittiği günlüğe yazılır
+    static ASAMALAR: std::sync::Mutex<Vec<(&'static str, Instant)>> = std::sync::Mutex::new(Vec::new());
+    static ASAMA_TOPLAM: std::sync::Mutex<std::collections::BTreeMap<&'static str, f64>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+    /// Bundan uzun süren kare günlüğe ayrıca yazılır
+    const UZUN_KARE: Duration = Duration::from_millis(20);
+
+    /// Karenin bir aşaması bitti (yalnızca RUSTKICKET_TEST_PERF açıkken)
+    pub fn asama(ad: &'static str) {
+        if perf_acik() {
+            ASAMALAR.lock().unwrap_or_else(|e| e.into_inner()).push((ad, Instant::now()));
+        }
+    }
+
     static SON: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
 
     static URETILEN: AtomicU64 = AtomicU64::new(0);
@@ -3312,7 +3338,24 @@ pub mod test_kancasi {
     }
 
     /// Bir arayüz karesi bitti: 10 sn'de bir "perf:" satırı (kare sayısı, ortalama/en uzun kare süresi, video karesi)
-    pub fn kare_bitti(sure: Duration) {
+    pub fn kare_bitti(sure: Duration, onceki_tam: Option<f32>) {
+        let mut asamalar = ASAMALAR.lock().unwrap_or_else(|e| e.into_inner());
+        let mut toplamlar = ASAMA_TOPLAM.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(bas) = Instant::now().checked_sub(sure) {
+            let mut onceki = bas;
+            asamalar.push(("diğer", Instant::now()));
+            let sureler: Vec<(&str, f64)> =
+                asamalar.drain(..).map(|(ad, t)| (ad, t.duration_since(std::mem::replace(&mut onceki, t)).as_secs_f64() * 1000.0)).collect();
+            if sure >= UZUN_KARE {
+                let ayrinti: Vec<String> = sureler.iter().map(|(ad, ms)| format!("{ad} {ms:.1}")).collect();
+                tracing::info!("perf: uzun kare {:.1} ms ({})", sure.as_secs_f64() * 1000.0, ayrinti.join(", "));
+            }
+            for (ad, ms) in sureler {
+                *toplamlar.entry(ad).or_default() += ms;
+            }
+        }
+        // Çizim ve ekran kartına yükleme dahil tam kare (egui ölçer; bir önceki kareninki)
+        *toplamlar.entry("çizimle toplam").or_default() += f64::from(onceki_tam.unwrap_or(0.0)) * 1000.0;
         let us = sure.as_micros() as u64;
         KARE.fetch_add(1, Ordering::Relaxed);
         KARE_US.fetch_add(us, Ordering::Relaxed);
@@ -3327,17 +3370,24 @@ pub mod test_kancasi {
             let en = EN_UZUN_US.swap(0, Ordering::Relaxed);
             let v = VIDEO_KARE.swap(0, Ordering::Relaxed);
             let u = URETILEN.swap(0, Ordering::Relaxed);
+            let ayrinti: Vec<String> = std::mem::take(&mut *toplamlar).iter().map(|(ad, ms)| format!("{ad} {:.3}", ms / n as f64)).collect();
             tracing::info!(
-                "perf: arayüz {:.1} kare/sn, ortalama {:.2} ms, en uzun {:.1} ms, video {:.1} kare/sn (üretilen {:.1})",
+                "perf: arayüz {:.1} kare/sn, ortalama {:.2} ms, en uzun {:.1} ms, video {:.1} kare/sn (üretilen {:.1}); ms/kare: {}",
                 n as f64 / gecen.as_secs_f64(),
                 toplam as f64 / n as f64 / 1000.0,
                 en as f64 / 1000.0,
                 v as f64 / gecen.as_secs_f64(),
-                u as f64 / gecen.as_secs_f64()
+                u as f64 / gecen.as_secs_f64(),
+                ayrinti.join(", ")
             );
         }
     }
 }
+
+/// Video bileşeni hazırlanırken bu aralıkla bakılır (genelde birkaç yüz ms sürer)
+const VIDEO_HAZIR_YOKLAMA: Duration = Duration::from_millis(33);
+/// Eklentilerin ısınması en çok bu kadar beklenir
+const ISINMA_EN_FAZLA: Duration = Duration::from_secs(3);
 
 /// Oynayan yayında bu kadar süre hiç kare gelmezse yayın donmuş sayılır
 const DONMA_SURESI: Duration = Duration::from_secs(30);

@@ -65,7 +65,7 @@ pub fn denetim_gostergesi(app: &Uygulama, ctx: &egui::Context, yer_bos: bool) {
                 |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 8.0;
-                        ui.add(egui::Spinner::new().size(11.0).color(VURGU().gamma_multiply(0.8)));
+                        ui.add(tema::Cark::new().size(11.0).color(VURGU().gamma_multiply(0.8)));
                         ui.add(egui::Label::new(RichText::new(app.m(M::GuncellemeDenetleniyor)).size(12.0).color(SOLUK())).selectable(false).extend());
                     });
                 },

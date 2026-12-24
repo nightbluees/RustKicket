@@ -583,7 +583,7 @@ pub fn takip_goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                     tema::uzun(ui, tema::s(app.m(M::TakipGirisBilgi), 13.5));
                     ui.add_space(16.0);
                     if app.giris_bekleniyor {
-                        ui.spinner();
+                        ui.add(tema::Cark::new());
                     } else if tema::birincil(ui, app.m(M::GirisYap)).clicked() {
                         app.giris_yap();
                     }
@@ -703,7 +703,7 @@ fn kategoriler(app: &mut Uygulama, ui: &mut egui::Ui) {
                     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 48.0), egui::Sense::hover());
                     if ui.is_rect_visible(r) {
                         sona_gelindi = true;
-                        ui.put(egui::Rect::from_center_size(r.center(), egui::vec2(24.0, 24.0)), egui::Spinner::new().color(SOLUK()));
+                        ui.put(egui::Rect::from_center_size(r.center(), egui::vec2(24.0, 24.0)), tema::Cark::new().color(SOLUK()));
                     }
                 }
             });

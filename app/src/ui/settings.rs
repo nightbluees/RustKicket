@@ -239,7 +239,7 @@ fn hesap(ui: &mut egui::Ui, app: &mut Uygulama) {
                 let (baslik, metin) = (app.m(M::TakipListesiBaslik), app.m(M::TakipListesiAciklama));
                 if app.takip_cekiliyor {
                     let (_, yer) = parca::satir(ui, Bas::Simge(Ikon::Kalp), baslik, metin, 20.0, false);
-                    parca::denetim(ui, yer, |ui| ui.add(egui::Spinner::new().size(18.0)));
+                    parca::denetim(ui, yer, |ui| ui.add(tema::Cark::new().size(18.0)));
                 } else if parca::dugmeli(ui, Bas::Simge(Ikon::Kalp), baslik, metin, app.m(M::WebOturumSimdi), false) {
                     app.takip_cek();
                 }
@@ -247,7 +247,7 @@ fn hesap(ui: &mut egui::Ui, app: &mut Uygulama) {
         }
         (None, true) => {
             let (_, yer) = parca::satir(ui, Bas::Simge(Ikon::Kisi), app.m(M::HesapKick), app.m(M::GirisBekleniyor), 20.0, false);
-            parca::denetim(ui, yer, |ui| ui.add(egui::Spinner::new().size(18.0)));
+            parca::denetim(ui, yer, |ui| ui.add(tema::Cark::new().size(18.0)));
         }
         (None, false) => {
             if parca::dugmeli(ui, Bas::Simge(Ikon::Kisi), app.m(M::HesapKick), app.m(M::GirisAciklama), app.m(M::GirisYapKisa), true) {
@@ -428,7 +428,7 @@ fn guncelleme_satiri(ui: &mut egui::Ui, app: &mut Uygulama) {
     let bas = Bas::Simge(if matches!(app.guncelleme.durum, Durum::Guncel) { Ikon::Onay } else { Ikon::Yenile });
     if app.guncelleme.mesgul() {
         let (_, yer) = parca::satir(ui, bas, &baslik, &durum, 20.0, false);
-        parca::denetim(ui, yer, |ui| ui.add(egui::Spinner::new().size(18.0)));
+        parca::denetim(ui, yer, |ui| ui.add(tema::Cark::new().size(18.0)));
     } else if parca::dugmeli(ui, bas, &baslik, &durum, app.m(M::GuncellemeDenetle), false) {
         app.guncellemeyi_denetle(&ctx);
     }
