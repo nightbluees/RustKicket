@@ -10,6 +10,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+## [0.9.1] — 2026-12-24 — Yeni logo ve hızlanma
+
 ### Changed
 
 - New RustKicket logo in the app icon, the installer and the project page.
