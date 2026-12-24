@@ -10,7 +10,7 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
-## [0.9.1] — 2026-12-24 — New logo, faster startup
+## [0.9.1] — 2026-12-24 — New logo, faster startup, end-to-end optimization
 
 ### Changed
 
@@ -32,7 +32,7 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
   instead of pausing the window the first time they appear.
 - The window no longer freezes for about a tenth of a second when the first stream is opened right after the app starts.
 
-## [0.9.0] — 2026-12-22 — Kesintisiz ses modu ve yeni Ayarlar
+## [0.9.0] — 2026-12-22 — Continuous audio mode and new settings
 
 ### Changed
 
