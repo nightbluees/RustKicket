@@ -5,8 +5,8 @@
 use eframe::egui::{Color32, ColorImage};
 use std::sync::Arc;
 
-/// Biri doldurulurken öteki arayüzde; üçüncüsü yalnızca arayüz geciktiğinde ayrılır
-const EN_COK: usize = 3;
+/// Biri doldurulurken öteki arayüzde. Arayüz gecikirse üçüncüsü geçici ayrılır, havuzda tutulmaz (1080p kare ~8 MB)
+const EN_COK: usize = 2;
 
 #[derive(Default)]
 pub struct KareHavuzu(Vec<Arc<ColorImage>>);
