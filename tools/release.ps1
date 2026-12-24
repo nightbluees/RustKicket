@@ -6,7 +6,7 @@
 #   .\tools\release.ps1                       düzeyi CHANGELOG'dan seçer (aşağıya bakın), commit + etiket
 #   .\tools\release.ps1 -Tur yama             zorla: yama | kucuk | buyuk
 #   .\tools\release.ps1 -Surum 1.0.0-rc.1     sürümü elle ver (ön sürüm de olur)
-#   .\tools\release.ps1 -Ad "Kısa ad"         sürüme ad verir: GitHub'daki başlık "RustKicket X.Y.Z - Kısa ad" olur
+#   .\tools\release.ps1 -Ad "Short title"         sürüme ad verir (kısa, İNGİLİZCE, teknik): GitHub'daki başlık "RustKicket X.Y.Z - Kısa ad" olur
 #   .\tools\release.ps1 -Gonder               ayrıca main'i ve etiketi GitHub'a gönderir (yayımlamayı başlatır)
 #   .\tools\release.ps1 -Notlar 0.2.0 -Cikti notlar.md   o sürümün CHANGELOG bölümünü dosyaya yazar (iş akışı kullanır)
 #

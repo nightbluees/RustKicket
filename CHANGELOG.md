@@ -10,7 +10,7 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
-## [0.9.1] — 2026-12-24 — Yeni logo ve hızlanma
+## [0.9.1] — 2026-12-24 — New logo, faster startup
 
 ### Changed
 
