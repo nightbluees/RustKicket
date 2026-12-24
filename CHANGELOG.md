@@ -24,6 +24,10 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ### Fixed
 
+- Sound no longer goes silent after switching from audio mode back to video. Each stream now controls its own volume instead of
+  sharing the audio device's setting, so opening or closing one no longer mutes the other.
+- Switching back to video, or reconnecting, no longer fails at random when Kick reports a slightly different bitrate for the
+  source quality.
 - Fonts for Japanese, Korean, emoji and other characters missing from the built-in font are now looked up in the background
   instead of pausing the window the first time they appear.
 - The window no longer freezes for about a tenth of a second when the first stream is opened right after the app starts.

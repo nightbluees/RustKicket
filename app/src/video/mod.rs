@@ -256,6 +256,8 @@ mod gst_oynatici {
 
     pub struct Oynatici {
         playbin: gst::Element,
+        /// Hattın kendi ses düzeyi (`audio-filter`); ses çıkışının ses ayarı kullanılmaz
+        ses_ogesi: gst::Element,
         /// Görüntü ölçekleyicinin boyut süzgeci (ses modunda görüntü hattı yok: None)
         olcek: Option<gst::Element>,
         /// Görüntü GPU'da (D3D12) dönüştürülüyor: ölçek süzgecinin biçimi GPU belleği özelliği taşır
@@ -343,11 +345,14 @@ mod gst_oynatici {
     /// otomatik düşürme yok). `None` = sınır yok (liste henüz bilinmiyor). Çalışırken değiştirilince
     /// hlsdemux2 bir sonraki parçadan itibaren yeni varyanta geçer; oynatıcı yeniden açılmaz.
     fn kilit_uygula(e: &gst::Element, bant: Option<u64>) {
-        let (sinir, oran) = match bant {
-            Some(b) => (b.min(u32::MAX as u64) as u32, 1.0f32),
-            None => (0, 0.8),
+        // ±%5 pay: Kick, kaynak kalitenin BANDWIDTH değerini istekten isteğe biraz değiştiriyor (ölçülen en çok %0,9). Birebir
+        // kilitte değer düşük gelince uygun varyant kalmıyor, yayın "Could not find an initial variant" ile açılamıyordu.
+        let sinirla = |b: u64| b.min(u32::MAX as u64) as u32;
+        let (alt, ust, oran) = match bant {
+            Some(b) => (sinirla(b / 100 * 95), sinirla(b / 100 * 105), 1.0f32),
+            None => (0, 0, 0.8),
         };
-        for ad in ["min-bitrate", "max-bitrate", "connection-bitrate", "start-bitrate"] {
+        for (ad, sinir) in [("min-bitrate", alt), ("max-bitrate", ust), ("connection-bitrate", ust), ("start-bitrate", ust)] {
             if e.find_property(ad).is_some() {
                 e.set_property(ad, sinir);
             }
@@ -589,8 +594,13 @@ mod gst_oynatici {
             if let Ok(ses_cikisi) = gst::ElementFactory::make("directsoundsink").build() {
                 playbin.set_property("audio-sink", &ses_cikisi);
             }
-            playbin.set_property("volume", ses.clamp(0.0, 1.0));
-            playbin.set_property("mute", sessiz);
+            // Ses düzeyi ve sessize alma hattın KENDİ `volume` öğesinde: playbin'in "volume"/"mute" özelliği directsoundsink'inkine
+            // bağlanıyor ve o, aynı süreçteki hatlar arasında karışıyor (24 Aralık, ölçüldü): ikinci hat sessiz açılınca ya da eski
+            // hat bırakılırken susturulunca çalan hattın sesi de kesiliyor, özellikler doğru görünse bile geri gelmiyordu.
+            let ses_ogesi = gst::ElementFactory::make("volume").build().map_err(|e| e.to_string())?;
+            ses_ogesi.set_property("volume", ses.clamp(0.0, 1.0));
+            ses_ogesi.set_property("mute", sessiz);
+            playbin.set_property("audio-filter", &ses_ogesi);
 
             let (gonder, olaylar) = mpsc::channel();
             let dur = Arc::new(AtomicBool::new(false));
@@ -713,6 +723,7 @@ mod gst_oynatici {
             let ad = if onizleme { "önizleme hattı" } else { "video hattı" };
             Ok(Oynatici {
                 playbin,
+                ses_ogesi,
                 olcek,
                 gpu,
                 genislik,
@@ -738,8 +749,8 @@ mod gst_oynatici {
         }
 
         pub fn ses_ayarla(&self, ses: f64, sessiz: bool) {
-            self.playbin.set_property("volume", ses.clamp(0.0, 1.0));
-            self.playbin.set_property("mute", sessiz);
+            self.ses_ogesi.set_property("volume", ses.clamp(0.0, 1.0));
+            self.ses_ogesi.set_property("mute", sessiz);
         }
 
         /// Pencere görünür mü: değilse kareler dönüştürülüp arayüze gönderilmez (ses ve çözme sürer)
@@ -949,7 +960,7 @@ mod gst_oynatici {
             self.dur.store(true, Ordering::Relaxed);
             // Ses HEMEN kesilir (özellik ataması, beklemez): kapatma iş parçacığı Null'a geçene kadar eski hattın sesi
             // yenisiyle (ör. önizlemeden önizlemeye hızlı geçiş) üst üste duyulmasın
-            self.playbin.set_property("mute", true);
+            self.ses_ogesi.set_property("mute", true);
             // Hattı kapatmak (ağ bağlantıları, çözücü; açılış anındaysa hazırlığın bitmesi) yüzlerce ms sürebilir:
             // arayüzü bekletmemek için ayrı iş parçacığında, güvenli sırayla kapatılır (bkz. `hatti_kapat`).
             let paket = std::sync::Arc::new(Mutex::new(Some((self.playbin.clone(), self.veri_yolu_is.take(), self.vekil.take()))));
