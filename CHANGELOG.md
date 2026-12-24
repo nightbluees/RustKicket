@@ -14,15 +14,16 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 - New RustKicket logo in the app icon, the installer and the project page.
 - Starting the app uses far less processor time: a Windows component that scans every installed program is no longer loaded
-  until a stream is first prepared (about 2.5 s of processor time down to 0.6 s on the test machine).
+  until the first stream or card preview is prepared. In that case start-up went from about 2.5 s of processor time to 0.7 s
+  on the test machine.
 - Loading spinners no longer redraw the whole window at the monitor's refresh rate.
 - Video frames reuse their memory instead of allocating several megabytes for each one, and the ambient light is computed
   almost three times faster.
 
 ### Fixed
 
-- Chat and video no longer hitch when Japanese, Korean, emoji or other characters missing from the built-in font appear for
-  the first time; their fonts are now looked up in the background.
+- Fonts for Japanese, Korean, emoji and other characters missing from the built-in font are now looked up in the background
+  instead of pausing the window the first time they appear.
 - The window no longer freezes for about a tenth of a second when the first stream is opened right after the app starts.
 
 ## [0.9.0] — 2026-12-22 — Kesintisiz ses modu ve yeni Ayarlar
