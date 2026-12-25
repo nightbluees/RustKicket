@@ -14,8 +14,7 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ### Removed
 
-- The Following page and its item in the top menu. The channels you follow and your local favorites, with their live status,
-  are still in the left panel; the refresh button on Home also updates the live status of your Kick follow list.
+- Following from the top menu. Your followed channels are still in the left panel.
 
 ## [0.9.1] — 2026-12-24 — New logo, faster startup, end-to-end optimization
 
