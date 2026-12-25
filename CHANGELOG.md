@@ -14,7 +14,7 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ### Removed
 
-- Following from the top menu. Your followed channels are still in the left panel.
+- The Following item in the top menu was removed because it added clutter.
 
 ## [0.9.1] — 2026-12-24 — New logo, faster startup, end-to-end optimization
 
