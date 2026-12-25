@@ -21,16 +21,7 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Sayfa {
     Kesfet,
-    /// Takip edilen kanallardan şu an canlı olanlar ("Takip Edilenler" sayfası)
-    Takip,
     Izle,
-}
-
-impl Sayfa {
-    /// Kart ızgarası olan liste sayfaları (video/sohbet durur, kart önizlemesi açılabilir)
-    pub fn liste_sayfasi(self) -> bool {
-        matches!(self, Sayfa::Kesfet | Sayfa::Takip)
-    }
 }
 
 /// Gözat sekmeleri (klipler bilinçli olarak yok)
@@ -1387,14 +1378,6 @@ impl Uygulama {
             Sayfa::Kesfet => {
                 self.izlemeyi_durdur();
                 self.tiyatro = false;
-            }
-            // Takip Edilenler: aynı şekilde video/sohbet durur; canlı durumu 30 sn'den eskiyse tazelenir
-            Sayfa::Takip => {
-                self.izlemeyi_durdur();
-                self.tiyatro = false;
-                if self.favori_kontrol.is_none_or(|z| z.elapsed() > Duration::from_secs(30)) {
-                    self.takip_yenile();
-                }
             }
             Sayfa::Izle => {
                 if self.video.is_none() && self.sohbet_odasi.is_none() && self.yeniden_deneme.is_none() {
@@ -3063,10 +3046,6 @@ impl eframe::App for Uygulama {
         if self.favori_kontrol.is_none_or(|z| z.elapsed() > Duration::from_secs(120)) && !self.favoriler.is_empty() {
             self.favori_durumu_iste();
         }
-        // Takip Edilenler açıkken boşta da 2 dakikalık yenileme gerçekleşsin (egui yalnızca çizimde çalışır)
-        if self.sayfa == Sayfa::Takip {
-            ctx.request_repaint_after(Duration::from_secs(121));
-        }
 
         self.isik_yerleri.clear();
         self.alt_cubuk(ui);
@@ -3085,7 +3064,6 @@ impl eframe::App for Uygulama {
         }
         match self.sayfa {
             Sayfa::Kesfet if !self.tam_ekran => ui::kesfet::goster(self, ui),
-            Sayfa::Takip if !self.tam_ekran => ui::kesfet::takip_goster(self, ui),
             _ => ui::player::goster(self, ui),
         }
         test_kancasi::asama("sayfa");
@@ -3107,7 +3085,7 @@ impl Uygulama {
     /// Kart önizlemesi: yalnızca Gözat açıkken, ana oynatıcı yokken ve üstte ayarlar/giriş kartı yokken
     fn onizleme_yonet(&mut self, ctx: &egui::Context) {
         let mut izin =
-            self.sayfa.liste_sayfasi() && !self.tam_ekran && self.video.is_none() && !self.ayarlar_acik && !self.web_giris_karti && !self.takip_giris_karti;
+            self.sayfa == Sayfa::Kesfet && !self.tam_ekran && self.video.is_none() && !self.ayarlar_acik && !self.web_giris_karti && !self.takip_giris_karti;
         if let Some(h) = test_kancasi::onizleme_senaryosu(&self.liste, &self.onizleme) {
             ctx.request_repaint_after(Duration::from_millis(30));
             izin = izin && h.is_some();

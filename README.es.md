@@ -52,7 +52,7 @@
 | **Ver** | Selección de calidad, modo cine, pantalla completa, modo Estable / Baja latencia, modo solo audio, información del canal con seguidores y espectadores | No |
 | **Iluminación cinematográfica** | Un brillo suave alrededor del vídeo que sigue los colores del directo y llega al panel izquierdo, al chat y al menú superior. Activada de forma predeterminada; se desactiva en Ajustes → Apariencia o en el menú del reproductor | No |
 | **Canales recomendados** | Las sugerencias del panel izquierdo siguen tu región y tu idioma. La región se lee de los ajustes de Windows y nunca se envía a ningún sitio | No |
-| **Menú superior** | Inicio, Siguiendo, Explorar y Buscar en el centro; en ventanas estrechas los textos se reducen a iconos | No |
+| **Menú superior** | Inicio, Explorar y Buscar en el centro; en ventanas estrechas los textos se reducen a iconos | No |
 | **Leer el chat** | Insignias, emotes, reglas del chat; al cerrar el chat se desconecta por completo | No |
 | **Favoritos locales** | Guarda canales con el botón de estrella; la lista se guarda solo en este equipo | No |
 | **Escribir en el chat** | Chatea con tu cuenta de Kick | Sí ([opcional](#opciones-de-cuenta-opcional)) |
@@ -93,25 +93,22 @@ Capturas reales de la aplicación con la interfaz en inglés. Haz clic en una im
   </tr>
   <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/category.webp"><img src="docs/images/screenshots/category.webp" alt="Página de categoría" width="100%"></a><br><sub><b>Página de categoría</b></sub></td>
-    <td width="50%" align="center"><a href="docs/images/screenshots/following.webp"><img src="docs/images/screenshots/following.webp" alt="Siguiendo" width="100%"></a><br><sub><b>Siguiendo</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/player-menu.webp"><img src="docs/images/screenshots/player-menu.webp" alt="Menú del reproductor: calidad, modo audio, iluminación cinematográfica" width="100%"></a><br><sub><b>Menú del reproductor: calidad, modo audio, iluminación cinematográfica</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theater.webp"><img src="docs/images/screenshots/theater.webp" alt="Modo cine" width="100%"></a><br><sub><b>Modo cine</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theme-dark.webp"><img src="docs/images/screenshots/theme-dark.webp" alt="Tema oscuro" width="100%"></a><br><sub><b>Tema oscuro</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theme-light.webp"><img src="docs/images/screenshots/theme-light.webp" alt="Tema claro" width="100%"></a><br><sub><b>Tema claro</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-general.webp"><img src="docs/images/screenshots/settings-general.webp" alt="Ajustes: General" width="100%"></a><br><sub><b>Ajustes: General</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-appearance.webp"><img src="docs/images/screenshots/settings-appearance.webp" alt="Ajustes: Apariencia" width="100%"></a><br><sub><b>Ajustes: Apariencia</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-video.webp"><img src="docs/images/screenshots/settings-video.webp" alt="Ajustes: Vídeo" width="100%"></a><br><sub><b>Ajustes: Vídeo</b></sub></td>
-    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="Ajustes: Cuenta" width="100%"></a><br><sub><b>Ajustes: Cuenta</b></sub></td>
   </tr>
   <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="Ajustes: Cuenta" width="100%"></a><br><sub><b>Ajustes: Cuenta</b></sub></td>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-about.webp"><img src="docs/images/screenshots/settings-about.webp" alt="Ajustes: Acerca de" width="100%"></a><br><sub><b>Ajustes: Acerca de</b></sub></td>
   </tr>
 </table>

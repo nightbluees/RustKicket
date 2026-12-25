@@ -31,16 +31,13 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
 }
 
 /// Sayfa başlığı: solda büyük başlık (dar yerde "…" ile kısalır), sağda araçlar (sırala, filtrele, arama)
-fn sayfa_basligi(ui: &mut egui::Ui, baslik: &str, not: Option<String>, araclar: impl FnOnce(&mut egui::Ui)) {
+fn sayfa_basligi(ui: &mut egui::Ui, baslik: &str, araclar: impl FnOnce(&mut egui::Ui)) {
     ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 44.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
         ui.set_min_height(44.0);
         ui.spacing_mut().item_spacing.x = 10.0;
         araclar(ui);
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.add(egui::Label::new(tema::k(baslik, 28.0)).truncate());
-            if let Some(n) = not {
-                ui.label(tema::s(n, 14.0));
-            }
         });
     });
 }
@@ -48,7 +45,7 @@ fn sayfa_basligi(ui: &mut egui::Ui, baslik: &str, not: Option<String>, araclar: 
 fn baslik_ve_sekmeler(app: &mut Uygulama, ui: &mut egui::Ui) {
     // Başlık, üst menüde seçili görünen öğeyle aynı
     let canli = app.sekme == GozatSekme::Canli;
-    sayfa_basligi(ui, app.m(if canli { M::AnaSayfa } else { M::Gozat }), None, |ui| {
+    sayfa_basligi(ui, app.m(if canli { M::AnaSayfa } else { M::Gozat }), |ui| {
         if canli {
             araclar(app, ui);
         } else {
@@ -528,111 +525,6 @@ fn kart_vurgusu(ui: &egui::Ui, r: egui::Rect, cevap: &egui::Response, ustunde: b
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     t
-}
-
-// ------------------------------------------------------------ Takip Edilenler
-
-/// Takip Edilenler sayfası: takip edilen kanallardan yalnızca şu an canlı olanlar, Gözat'la aynı
-/// kart ızgarasında (önizleme dahil), izleyiciye göre. Veri sol paneldeki takip listesiyle aynı (`favori_canli`).
-pub fn takip_goster(app: &mut Uygulama, ui: &mut egui::Ui) {
-    egui::CentralPanel::default().frame(egui::Frame::new().fill(ARKA_PLAN()).inner_margin(egui::Margin { left: 28, right: 20, top: 20, bottom: 0 })).show(
-        ui,
-        |ui| {
-            // Yalnızca liste gerçekten çizilecekse kopyalanır (girişsizken her karede boşuna kopyalanmasın)
-            let mut canli: Vec<Yayin> = if !app.kick_listesi_var() {
-                Vec::new()
-            } else {
-                app.favoriler
-                    .iter()
-                    .filter_map(|f| {
-                        let mut y = app.favori_canli.get(&f.slug)?.clone();
-                        // Hesapsız canlı durum yanıtında profil resmi yok: kayıtlı resim kullanılır
-                        if y.avatar.is_none() {
-                            y.avatar = f.avatar.clone();
-                        }
-                        Some(y)
-                    })
-                    .collect()
-            };
-            // Yerel favorilerden (girişsiz) canlı olanlar; Kick listesinde zaten olan kanal iki kez gösterilmez
-            for f in &app.yerel.liste {
-                if let Some(y) = app.yerel_canli.get(&f.slug) {
-                    if !canli.iter().any(|c| c.slug == y.slug) {
-                        let mut y = y.clone();
-                        if y.avatar.is_none() {
-                            y.avatar = f.avatar.clone();
-                        }
-                        canli.push(y);
-                    }
-                }
-            }
-            canli.sort_by_key(|y| std::cmp::Reverse(y.izleyici));
-
-            let sayi = (!canli.is_empty()).then(|| format!("{} {}", canli.len(), app.m(M::CanliYayinlar).to_lowercase()));
-            sayfa_basligi(ui, app.m(M::TakipEdilenler), sayi, |_| {});
-            ui.add_space(18.0);
-
-            let kick = app.kick_listesi_var();
-            if !kick && app.yerel.liste.is_empty() {
-                // Girişsiz ve yerel favori yok: favorilerin giriş gerektirmediği ve Kick takipleri için giriş anlatılır
-                bilgi_karti(ui, |ui| {
-                    tema::uzun(ui, tema::k(app.m(M::FavoriBos), 18.0));
-                    ui.add_space(8.0);
-                    tema::uzun(ui, tema::s(app.m(M::FavoriBosBilgi), 13.5));
-                    ui.add_space(12.0);
-                    tema::uzun(ui, tema::s(app.m(M::TakipGirisBilgi), 13.5));
-                    ui.add_space(16.0);
-                    if app.giris_bekleniyor {
-                        ui.add(tema::Cark::new());
-                    } else if tema::birincil(ui, app.m(M::GirisYap)).clicked() {
-                        app.giris_yap();
-                    }
-                });
-                return;
-            }
-            if canli.is_empty() {
-                let kick_yukleniyor = kick && (app.takip_yukleniyor || app.takip_cekiliyor) && app.favori_canli.is_empty();
-                let yerel_yukleniyor = app.yerel_yukleniyor && !app.yerel_durum_alindi;
-                let hata = if kick { app.takip_hatasi.clone() } else { None }.or_else(|| app.yerel_hatasi.clone());
-                if kick_yukleniyor || yerel_yukleniyor {
-                    iskelet(ui, 16.0 / 9.0, 70.0);
-                } else if let Some(h) = hata {
-                    ortada(ui, |ui| {
-                        tema::uzun(ui, egui::RichText::new(h).size(15.0));
-                        ui.add_space(8.0);
-                        if tema::birincil(ui, app.m(M::Yenile)).clicked() {
-                            if kick {
-                                app.takip_yenile();
-                            }
-                            app.yerel_yenile();
-                        }
-                    });
-                } else if app.favoriler.is_empty() && app.yerel.liste.is_empty() {
-                    ortada(ui, |ui| {
-                        tema::uzun(ui, egui::RichText::new(app.m(M::FavoriYok)).size(15.0));
-                        ui.add_space(6.0);
-                        tema::uzun(ui, tema::s(app.m(M::TakipBilgi), 13.0));
-                    });
-                } else {
-                    ortada(ui, |ui| {
-                        tema::uzun(ui, egui::RichText::new(app.m(M::TakipCanliYok)).size(15.0));
-                    });
-                }
-                return;
-            }
-
-            let (ac, kategoriye) = izgara(app, ui, &canli);
-            if let Some(k) = ac {
-                app.yayini_ac(k);
-            } else if let Some(id) = kategoriye {
-                let ilgili: Vec<Yayin> = canli.iter().filter(|y| y.kategori_id == id).cloned().collect();
-                if let Some(o) = crate::kick::resmi::kategori_ozetleri(&ilgili).into_iter().next() {
-                    app.sekme = GozatSekme::Kategoriler;
-                    app.kategori_sec(Some(o));
-                }
-            }
-        },
-    );
 }
 
 /// Ortada, yuvarlak köşeli bilgi kartı

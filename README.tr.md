@@ -52,7 +52,7 @@
 | **İzle** | Kalite seçimi, tiyatro modu, tam ekran, Kararlı / Düşük gecikme modu, yalnızca ses modu, takipçi ve izleyici sayısıyla kanal bilgisi | Hayır |
 | **Sinematik ışıklandırma** | Videonun çevresinde, yayının renklerini izleyen yumuşak bir ışık; sol panele, sohbete ve üst menüye de yayılır. Açık gelir; Ayarlar → Görünüm'den ya da oynatıcı menüsünden kapatılabilir | Hayır |
 | **Önerilen kanallar** | Sol paneldeki öneriler bölgenize ve dilinize göre gelir. Bölge Windows ayarlarınızdan okunur ve hiçbir yere gönderilmez | Hayır |
-| **Üst menü** | Ortada Ana Sayfa, Takip Edilenler, Gözat ve Ara; dar pencerede yazılar simgeye iner | Hayır |
+| **Üst menü** | Ortada Ana Sayfa, Gözat ve Ara; dar pencerede yazılar simgeye iner | Hayır |
 | **Sohbet okuma** | Rozetler, emote'lar, sohbet kuralları; sohbet kapatılınca bağlantı tamamen kesilir | Hayır |
 | **Yerel favoriler** | Kanalları yıldızla kaydedin; liste yalnızca bu bilgisayarda tutulur | Hayır |
 | **Sohbete yazma** | Kick hesabınızla mesaj gönderme | Evet ([isteğe bağlı](#hesap-seçenekleri-isteğe-bağlı)) |
@@ -93,25 +93,22 @@ Uygulamanın İngilizce arayüzle alınmış gerçek görüntüleri. Tam boyut i
   </tr>
   <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/category.webp"><img src="docs/images/screenshots/category.webp" alt="Kategori sayfası" width="100%"></a><br><sub><b>Kategori sayfası</b></sub></td>
-    <td width="50%" align="center"><a href="docs/images/screenshots/following.webp"><img src="docs/images/screenshots/following.webp" alt="Takip Edilenler" width="100%"></a><br><sub><b>Takip Edilenler</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/player-menu.webp"><img src="docs/images/screenshots/player-menu.webp" alt="Oynatıcı menüsü: kalite, ses modu, sinematik ışıklandırma" width="100%"></a><br><sub><b>Oynatıcı menüsü: kalite, ses modu, sinematik ışıklandırma</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theater.webp"><img src="docs/images/screenshots/theater.webp" alt="Tiyatro modu" width="100%"></a><br><sub><b>Tiyatro modu</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theme-dark.webp"><img src="docs/images/screenshots/theme-dark.webp" alt="Siyah tema" width="100%"></a><br><sub><b>Siyah tema</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theme-light.webp"><img src="docs/images/screenshots/theme-light.webp" alt="Beyaz tema" width="100%"></a><br><sub><b>Beyaz tema</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-general.webp"><img src="docs/images/screenshots/settings-general.webp" alt="Ayarlar: Genel" width="100%"></a><br><sub><b>Ayarlar: Genel</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-appearance.webp"><img src="docs/images/screenshots/settings-appearance.webp" alt="Ayarlar: Görünüm" width="100%"></a><br><sub><b>Ayarlar: Görünüm</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-video.webp"><img src="docs/images/screenshots/settings-video.webp" alt="Ayarlar: Video" width="100%"></a><br><sub><b>Ayarlar: Video</b></sub></td>
-    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="Ayarlar: Hesap" width="100%"></a><br><sub><b>Ayarlar: Hesap</b></sub></td>
   </tr>
   <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="Ayarlar: Hesap" width="100%"></a><br><sub><b>Ayarlar: Hesap</b></sub></td>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-about.webp"><img src="docs/images/screenshots/settings-about.webp" alt="Ayarlar: Hakkında" width="100%"></a><br><sub><b>Ayarlar: Hakkında</b></sub></td>
   </tr>
 </table>

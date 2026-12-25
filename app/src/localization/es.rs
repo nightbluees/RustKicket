@@ -170,8 +170,6 @@ pub fn ceviri(m: M) -> &'static str {
         M::DahaAz => "Mostrar menos",
         M::TakipBilgi => "Aquí aparecen los canales que sigues en Kick con el botón \"Seguir\" de la página de un directo.",
         M::TakipGirisBilgi => "Inicia sesión con tu cuenta de Kick para ver aquí los canales que sigues.",
-        M::TakipEdilenler => "Siguiendo",
-        M::TakipCanliYok => "Ninguno de los canales que sigues está en directo ahora.",
         M::AyarGenel => "General",
         M::AyarGorunum => "Apariencia",
         M::AyarVideo => "Vídeo",

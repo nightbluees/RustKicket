@@ -1,5 +1,5 @@
-//! Üst menü: solda logo ve panel düğmesi, ortada Ana Sayfa · Takip Edilenler ·
-//! Gözat · Ara, sağda yenile, ayarlar ve hesap. Dar pencerede ortadaki öğelerin yazıları gizlenir,
+//! Üst menü: solda logo ve panel düğmesi, ortada Ana Sayfa · Gözat · Ara,
+//! sağda yenile, ayarlar ve hesap. Dar pencerede ortadaki öğelerin yazıları gizlenir,
 //! simgeleri kalır. "Ara"ya basınca arama kutusu menü öğelerinin yerine açılır.
 
 use crate::app::{GozatSekme, Sayfa, Uygulama};
@@ -76,16 +76,6 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
                     if ikon::yenile_dugmesi(ui, 36.0, app.gozat_yukleniyor(), app.m(M::Yenile)).clicked() {
                         app.yayinlari_yenile();
                     }
-                } else if app.sayfa == Sayfa::Takip && (app.kick_listesi_var() || !app.yerel.liste.is_empty()) {
-                    ui.add_space(2.0);
-                    let yukleniyor = app.takip_yukleniyor || app.takip_cekiliyor || app.yerel_yukleniyor;
-                    if ikon::yenile_dugmesi(ui, 36.0, yukleniyor, app.m(M::Yenile)).clicked() {
-                        // Elle yenileme: Kick takipleri (girişliyse) ve yerel favoriler (tek toplu istek)
-                        if app.kick_listesi_var() {
-                            app.takip_yenile();
-                        }
-                        app.yerel_yenile();
-                    }
                 }
                 sag_bas = ui.min_rect().left();
             });
@@ -111,12 +101,7 @@ const KOSE: f32 = tema::KOSE;
 fn menu_ogeleri(app: &mut Uygulama, ui: &mut egui::Ui, merkez: egui::Pos2, alan: egui::Rect) {
     let gozatta = app.sayfa == Sayfa::Kesfet;
     let canli = app.sekme == GozatSekme::Canli && app.kategori_secili.is_none();
-    let ogeler = [
-        (MenuIkonu::Ev, M::AnaSayfa, gozatta && canli),
-        (MenuIkonu::Kalp, M::TakipEdilenler, app.sayfa == Sayfa::Takip),
-        (MenuIkonu::Gozat, M::Gozat, gozatta && !canli),
-        (MenuIkonu::Ara, M::Ara, false),
-    ];
+    let ogeler = [(MenuIkonu::Ev, M::AnaSayfa, gozatta && canli), (MenuIkonu::Gozat, M::Gozat, gozatta && !canli), (MenuIkonu::Ara, M::Ara, false)];
     let yazi = egui::FontId::new(14.0, tema::yari());
     let galeriler = ogeler.map(|(_, ad, _)| ui.painter().layout_no_wrap(app.m(ad).to_owned(), yazi.clone(), tema::METIN()));
     // "Ara" her zaman yalnızca simgedir
@@ -166,7 +151,6 @@ fn menu_ogeleri(app: &mut Uygulama, ui: &mut egui::Ui, merkez: egui::Pos2, alan:
     }
     match tiklanan {
         Some(MenuIkonu::Ev) => app.gozata_git(GozatSekme::Canli),
-        Some(MenuIkonu::Kalp) => app.sayfaya_git(Sayfa::Takip),
         Some(MenuIkonu::Gozat) => app.gozata_git(GozatSekme::Kategoriler),
         Some(MenuIkonu::Ara) => {
             app.arama_acik = true;

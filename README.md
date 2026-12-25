@@ -52,7 +52,7 @@
 | **Watch** | Quality selection, theater mode, fullscreen, Stable / Low latency mode, audio-only mode, channel info with followers and viewers | No |
 | **Cinematic lighting** | A soft glow around the video that follows the colors of the stream and reaches the left panel, the chat and the top menu. On by default; switch it off in Settings → Appearance or in the player menu | No |
 | **Recommended channels** | Suggestions in the left panel follow your region and language. The region is read from your Windows settings and is never sent anywhere | No |
-| **Top menu** | Home, Following, Browse and Search in the center; labels collapse to icons in narrow windows | No |
+| **Top menu** | Home, Browse and Search in the center; labels collapse to icons in narrow windows | No |
 | **Read chat** | Badges, emotes, chat rules; closing chat fully disconnects it | No |
 | **Local favorites** | Save channels with the star button; the list is kept only on this computer | No |
 | **Send chat messages** | Chat with your Kick account | Yes ([optional](#account-options-optional)) |
@@ -93,25 +93,22 @@ Real screenshots of the app with the English interface. Click an image to see it
   </tr>
   <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/category.webp"><img src="docs/images/screenshots/category.webp" alt="Category page" width="100%"></a><br><sub><b>Category page</b></sub></td>
-    <td width="50%" align="center"><a href="docs/images/screenshots/following.webp"><img src="docs/images/screenshots/following.webp" alt="Following" width="100%"></a><br><sub><b>Following</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/player-menu.webp"><img src="docs/images/screenshots/player-menu.webp" alt="Player menu: quality, audio mode, cinematic lighting" width="100%"></a><br><sub><b>Player menu: quality, audio mode, cinematic lighting</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theater.webp"><img src="docs/images/screenshots/theater.webp" alt="Theater mode" width="100%"></a><br><sub><b>Theater mode</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theme-dark.webp"><img src="docs/images/screenshots/theme-dark.webp" alt="Dark theme" width="100%"></a><br><sub><b>Dark theme</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theme-light.webp"><img src="docs/images/screenshots/theme-light.webp" alt="Light theme" width="100%"></a><br><sub><b>Light theme</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-general.webp"><img src="docs/images/screenshots/settings-general.webp" alt="Settings: General" width="100%"></a><br><sub><b>Settings: General</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-appearance.webp"><img src="docs/images/screenshots/settings-appearance.webp" alt="Settings: Appearance" width="100%"></a><br><sub><b>Settings: Appearance</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-video.webp"><img src="docs/images/screenshots/settings-video.webp" alt="Settings: Video" width="100%"></a><br><sub><b>Settings: Video</b></sub></td>
-    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="Settings: Account" width="100%"></a><br><sub><b>Settings: Account</b></sub></td>
   </tr>
   <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="Settings: Account" width="100%"></a><br><sub><b>Settings: Account</b></sub></td>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-about.webp"><img src="docs/images/screenshots/settings-about.webp" alt="Settings: About" width="100%"></a><br><sub><b>Settings: About</b></sub></td>
   </tr>
 </table>

@@ -433,7 +433,6 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MenuIkonu {
     Ev,
-    Kalp,
     Gozat,
     Ara,
 }
@@ -476,27 +475,6 @@ pub fn menu_ikonu(painter: &egui::Painter, r: Rect, ikon: MenuIkonu, renk: Color
             let cevre = yuvarlak_cevre(&[q(10.0, 1.9), q(17.6, 8.0), q(17.6, 17.7), q(2.4, 17.7), q(2.4, 8.0)], 2.8 * b);
             painter.add(Shape::closed_line(cevre, st));
             yuvarlak_cizgi(painter, vec![q(7.2, 13.4), q(12.8, 13.4)], Stroke::new(2.0 * b, vurgu));
-        }
-        MenuIkonu::Kalp => {
-            // Kalp çizgisi; sağ üstünde canlı noktası (çizgi noktanın çevresinde açılır)
-            let nokta = q(15.9, 4.7);
-            let egri = |a: (f32, f32), b: (f32, f32), c: (f32, f32), d: (f32, f32)| {
-                (0..=24).map(move |i| {
-                    let t = i as f32 / 24.0;
-                    let u = 1.0 - t;
-                    let k = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
-                    q(k[0] * a.0 + k[1] * b.0 + k[2] * c.0 + k[3] * d.0, k[0] * a.1 + k[1] * b.1 + k[2] * c.1 + k[3] * d.1)
-                })
-            };
-            let sol: Vec<Pos2> = egri((10.0, 17.8), (6.2, 15.2), (1.9, 11.8), (1.9, 7.6))
-                .chain(egri((1.9, 7.6), (1.9, 4.9), (3.8, 3.1), (6.2, 3.1)))
-                .chain(egri((6.2, 3.1), (7.9, 3.1), (9.2, 4.0), (10.0, 5.4)))
-                .collect();
-            let uzakta = |n: &Pos2| (*n - nokta).length() > 4.5 * b;
-            let sag: Vec<Pos2> = egri((10.0, 17.8), (13.8, 15.2), (18.1, 11.8), (18.1, 7.6)).filter(uzakta).collect();
-            yuvarlak_cizgi(painter, sol, st);
-            yuvarlak_cizgi(painter, sag, st);
-            painter.circle_filled(nokta, 2.5 * b, vurgu);
         }
         MenuIkonu::Gozat => {
             // Kategori karoları; biri dolu

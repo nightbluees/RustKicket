@@ -52,7 +52,7 @@
 | **Просмотр** | Выбор качества, режим кинотеатра, полноэкранный режим, режим «Стабильный» / «Низкая задержка», только звук, сведения о канале с числом подписчиков и зрителей | Нет |
 | **Кинематографическая подсветка** | Мягкое свечение вокруг видео, которое повторяет цвета трансляции и доходит до левой панели, чата и верхнего меню. Включена по умолчанию; отключается в «Настройки → Внешний вид» или в меню плеера | Нет |
 | **Рекомендуемые каналы** | Рекомендации в левой панели зависят от вашего региона и языка. Регион берётся из настроек Windows и никуда не отправляется | Нет |
-| **Верхнее меню** | Главная, Подписки, Обзор и Поиск по центру; в узком окне подписи сворачиваются до значков | Нет |
+| **Верхнее меню** | Главная, Обзор и Поиск по центру; в узком окне подписи сворачиваются до значков | Нет |
 | **Чтение чата** | Значки, эмоуты, правила чата; при закрытии чата соединение полностью разрывается | Нет |
 | **Локальное избранное** | Сохраняйте каналы кнопкой со звездой; список хранится только на этом компьютере | Нет |
 | **Сообщения в чат** | Общайтесь в чате через аккаунт Kick | Да ([необязательно](#варианты-аккаунта-необязательно)) |
@@ -93,25 +93,22 @@
   </tr>
   <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/category.webp"><img src="docs/images/screenshots/category.webp" alt="Страница категории" width="100%"></a><br><sub><b>Страница категории</b></sub></td>
-    <td width="50%" align="center"><a href="docs/images/screenshots/following.webp"><img src="docs/images/screenshots/following.webp" alt="Подписки" width="100%"></a><br><sub><b>Подписки</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/player-menu.webp"><img src="docs/images/screenshots/player-menu.webp" alt="Меню плеера: качество, режим звука, подсветка" width="100%"></a><br><sub><b>Меню плеера: качество, режим звука, подсветка</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theater.webp"><img src="docs/images/screenshots/theater.webp" alt="Режим кинотеатра" width="100%"></a><br><sub><b>Режим кинотеатра</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theme-dark.webp"><img src="docs/images/screenshots/theme-dark.webp" alt="Тёмная тема" width="100%"></a><br><sub><b>Тёмная тема</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theme-light.webp"><img src="docs/images/screenshots/theme-light.webp" alt="Светлая тема" width="100%"></a><br><sub><b>Светлая тема</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-general.webp"><img src="docs/images/screenshots/settings-general.webp" alt="Настройки: Общие" width="100%"></a><br><sub><b>Настройки: Общие</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-appearance.webp"><img src="docs/images/screenshots/settings-appearance.webp" alt="Настройки: Внешний вид" width="100%"></a><br><sub><b>Настройки: Внешний вид</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-video.webp"><img src="docs/images/screenshots/settings-video.webp" alt="Настройки: Видео" width="100%"></a><br><sub><b>Настройки: Видео</b></sub></td>
-    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="Настройки: Аккаунт" width="100%"></a><br><sub><b>Настройки: Аккаунт</b></sub></td>
   </tr>
   <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="Настройки: Аккаунт" width="100%"></a><br><sub><b>Настройки: Аккаунт</b></sub></td>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-about.webp"><img src="docs/images/screenshots/settings-about.webp" alt="Настройки: О программе" width="100%"></a><br><sub><b>Настройки: О программе</b></sub></td>
   </tr>
 </table>

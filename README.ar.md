@@ -54,7 +54,7 @@
 | **المشاهدة** | اختيار الجودة، وضع المسرح، ملء الشاشة، وضع «مستقر» / «تأخير منخفض»، وضع الصوت فقط، معلومات القناة مع عدد المتابعين والمشاهدين | لا |
 | **إضاءة سينمائية** | توهّج ناعم حول الفيديو يتبع ألوان البث ويصل إلى اللوحة اليسرى والدردشة والقائمة العلوية. مفعّلة افتراضيًا؛ ويمكن إيقافها من الإعدادات ← المظهر أو من قائمة المشغّل | لا |
 | **القنوات المقترحة** | الاقتراحات في اللوحة الجانبية تتبع منطقتك ولغتك. تُقرأ المنطقة من إعدادات Windows ولا تُرسل إلى أي مكان | لا |
-| **القائمة العلوية** | الرئيسية والمتابَعة وتصفّح وبحث في الوسط؛ وفي النوافذ الضيقة تتحوّل النصوص إلى أيقونات | لا |
+| **القائمة العلوية** | الرئيسية وتصفّح وبحث في الوسط؛ وفي النوافذ الضيقة تتحوّل النصوص إلى أيقونات | لا |
 | **قراءة الدردشة** | الشارات، الرموز التعبيرية، قواعد الدردشة؛ عند إغلاق الدردشة ينقطع الاتصال تمامًا | لا |
 | **المفضلة المحلية** | احفظ القنوات بزر النجمة؛ تُحفظ القائمة على هذا الحاسوب فقط | لا |
 | **الكتابة في الدردشة** | الدردشة بحساب Kick الخاص بك | نعم ([اختياري](#خيارات-الحساب-اختياري)) |
@@ -95,25 +95,22 @@
   </tr>
   <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/category.webp"><img src="docs/images/screenshots/category.webp" alt="صفحة فئة" width="100%"></a><br><sub><b>صفحة فئة</b></sub></td>
-    <td width="50%" align="center"><a href="docs/images/screenshots/following.webp"><img src="docs/images/screenshots/following.webp" alt="المتابَعة" width="100%"></a><br><sub><b>المتابَعة</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/player-menu.webp"><img src="docs/images/screenshots/player-menu.webp" alt="قائمة المشغّل: الجودة ووضع الصوت والإضاءة السينمائية" width="100%"></a><br><sub><b>قائمة المشغّل: الجودة ووضع الصوت والإضاءة السينمائية</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theater.webp"><img src="docs/images/screenshots/theater.webp" alt="وضع المسرح" width="100%"></a><br><sub><b>وضع المسرح</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theme-dark.webp"><img src="docs/images/screenshots/theme-dark.webp" alt="السمة الداكنة" width="100%"></a><br><sub><b>السمة الداكنة</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/theme-light.webp"><img src="docs/images/screenshots/theme-light.webp" alt="السمة الفاتحة" width="100%"></a><br><sub><b>السمة الفاتحة</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-general.webp"><img src="docs/images/screenshots/settings-general.webp" alt="الإعدادات: عام" width="100%"></a><br><sub><b>الإعدادات: عام</b></sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-appearance.webp"><img src="docs/images/screenshots/settings-appearance.webp" alt="الإعدادات: المظهر" width="100%"></a><br><sub><b>الإعدادات: المظهر</b></sub></td>
-  </tr>
-  <tr>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-video.webp"><img src="docs/images/screenshots/settings-video.webp" alt="الإعدادات: الفيديو" width="100%"></a><br><sub><b>الإعدادات: الفيديو</b></sub></td>
-    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="الإعدادات: الحساب" width="100%"></a><br><sub><b>الإعدادات: الحساب</b></sub></td>
   </tr>
   <tr>
+    <td width="50%" align="center"><a href="docs/images/screenshots/settings-account.webp"><img src="docs/images/screenshots/settings-account.webp" alt="الإعدادات: الحساب" width="100%"></a><br><sub><b>الإعدادات: الحساب</b></sub></td>
     <td width="50%" align="center"><a href="docs/images/screenshots/settings-about.webp"><img src="docs/images/screenshots/settings-about.webp" alt="الإعدادات: حول" width="100%"></a><br><sub><b>الإعدادات: حول</b></sub></td>
   </tr>
 </table>

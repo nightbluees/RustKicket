@@ -320,8 +320,6 @@ metinler! {
     DahaAz => ("Daha Az Göster", "Show Less"),
     TakipBilgi => ("Bir yayının sayfasındaki \"Takip Et\" düğmesiyle Kick'te takip ettiğiniz kanallar burada görünür.", "Channels you follow on Kick with the \"Follow\" button on a stream page appear here."),
     TakipGirisBilgi => ("Kick'te takip ettiğiniz kanalları burada görmek için Kick hesabınızla giriş yapın.", "Sign in with your Kick account to see the channels you follow on Kick here."),
-    TakipEdilenler => ("Takip Edilenler", "Following"),
-    TakipCanliYok => ("Takip ettiğiniz kanalların hiçbiri şu anda yayında değil.", "None of the channels you follow are live right now."),
     AyarGenel => ("Genel", "General"),
     AyarGorunum => ("Görünüm", "Appearance"),
     AyarVideo => ("Video", "Video"),

@@ -170,8 +170,6 @@ pub fn ceviri(m: M) -> &'static str {
         M::DahaAz => "عرض أقل",
         M::TakipBilgi => "تظهر هنا القنوات التي تتابعها على Kick بزر «متابعة» في صفحة البث.",
         M::TakipGirisBilgi => "سجّل الدخول بحساب Kick لترى هنا القنوات التي تتابعها.",
-        M::TakipEdilenler => "المتابَعة",
-        M::TakipCanliYok => "لا توجد أي قناة تتابعها تبث مباشرة الآن.",
         M::AyarGenel => "عام",
         M::AyarGorunum => "المظهر",
         M::AyarVideo => "الفيديو",

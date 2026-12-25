@@ -63,7 +63,6 @@ pub fn goster(app: &Uygulama, ui: &mut egui::Ui) {
             _ if app.guncelleme.ekran_acik() => "",
             Sayfa::Kesfet if app.sekme == crate::app::GozatSekme::Canli && app.kategori_secili.is_none() => app.m(M::AnaSayfa),
             Sayfa::Kesfet => app.m(M::Gozat),
-            Sayfa::Takip => app.m(M::TakipEdilenler),
             Sayfa::Izle => app.secili.as_ref().map(|k| if k.ad.is_empty() { k.slug.as_str() } else { k.ad.as_str() }).unwrap_or(""),
         };
         if !yer.is_empty() {
