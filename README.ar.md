@@ -23,6 +23,8 @@
 
 </div>
 
+https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/showcase-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/images/showcase-light.png">
