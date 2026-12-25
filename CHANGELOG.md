@@ -14,7 +14,7 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ### Removed
 
-- The Following item in the top menu was removed because it added clutter.
+- The "Followed Channels" tab was removed from the top menu because it cluttered the menu.
 
 ## [0.9.1] — 2026-12-24 — New logo, faster startup, end-to-end optimization
 
