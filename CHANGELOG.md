@@ -10,6 +10,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+## [0.9.2] — 2026-12-25 — Simpler top menu
+
 ### Removed
 
 - The Following page and its item in the top menu. The channels you follow and your local favorites, with their live status,
