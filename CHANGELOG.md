@@ -10,6 +10,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-27 — Mini player
+
 ### Added
 
 - Mini player (picture-in-picture): the new button in the player controls moves the stream to a small window that stays on
