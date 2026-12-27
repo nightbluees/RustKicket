@@ -52,6 +52,7 @@ https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
 |---|---|---|
 | **Gözat** | Canlı yayınlar ve kategoriler, kanal arama, dil filtresi, sıralama, kart üzerinde canlı önizleme | Hayır |
 | **İzle** | Kalite seçimi, tiyatro modu, tam ekran, Kararlı / Düşük gecikme modu, yalnızca ses modu, takipçi ve izleyici sayısıyla kanal bilgisi | Hayır |
+| **Mini oynatıcı** | Yayını hep üstte duran, taşınabilen ve boyutlandırılabilen küçük bir pencereye alın (resim içinde resim); o oynarken uygulamada gezinin ya da ana pencereyi küçültün | Hayır |
 | **Sinematik ışıklandırma** | Videonun çevresinde, yayının renklerini izleyen yumuşak bir ışık; sol panele, sohbete ve üst menüye de yayılır. Açık gelir; Ayarlar → Görünüm'den ya da oynatıcı menüsünden kapatılabilir | Hayır |
 | **Önerilen kanallar** | Sol paneldeki öneriler bölgenize ve dilinize göre gelir. Bölge Windows ayarlarınızdan okunur ve hiçbir yere gönderilmez | Hayır |
 | **Üst menü** | Ortada Ana Sayfa, Gözat ve Ara; dar pencerede yazılar simgeye iner | Hayır |
@@ -61,6 +62,8 @@ https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
 | **Kick takip listesi** | Kick'te takip ettiğiniz kanallar ve canlı durumları; Kick'in kendi düğmesiyle takip et / bırak | Evet ([isteğe bağlı](#hesap-seçenekleri-isteğe-bağlı)) |
 | **Görünüm** | Üç tema (AMOLED Siyah, Siyah, Beyaz), %70–%130 arayüz boyutu | Hayır |
 | **Diller** | English, Türkçe, Español, Português, Русский, العربية | Hayır |
+
+Kick bazı kategorileri (ör. Slots & Casino) bazı bağlantılara kapatıyor. RustKicket böyle bir durumda bunu açıkça yazar, kısıtı aşmaz.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-dark.png">

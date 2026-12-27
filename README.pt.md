@@ -52,6 +52,7 @@ https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
 |---|---|---|
 | **Navegar** | Lives e categorias, busca de canais, filtro de idioma, ordenação, prévia ao vivo nos cards | Não |
 | **Assistir** | Escolha de qualidade, modo cinema, tela cheia, modo Estável / Baixa latência, modo só áudio, informações do canal com seguidores e espectadores | Não |
+| **Miniplayer** | Leve a live para uma janela pequena sempre visível (picture-in-picture) que você pode mover e redimensionar; continue navegando ou minimize a janela principal enquanto ela toca | Não |
 | **Iluminação cinematográfica** | Um brilho suave ao redor do vídeo que acompanha as cores da live e chega ao painel esquerdo, ao chat e ao menu superior. Vem ativada; desative em Configurações → Aparência ou no menu do player | Não |
 | **Canais recomendados** | As sugestões do painel esquerdo seguem a sua região e o seu idioma. A região é lida das configurações do Windows e nunca é enviada a lugar nenhum | Não |
 | **Menu superior** | Início, Explorar e Pesquisar no centro; em janelas estreitas os textos viram ícones | Não |
@@ -61,6 +62,8 @@ https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
 | **Lista de seguidos do Kick** | Os canais que você segue no Kick e se estão ao vivo; seguir / deixar de seguir com o próprio botão do Kick | Sim ([opcional](#opções-de-conta-opcional)) |
 | **Aparência** | Três temas (Preto AMOLED, Escuro, Claro), tamanho da interface de 70% a 130% | Não |
 | **Idiomas** | English, Türkçe, Español, Português, Русский, العربية | Não |
+
+O Kick deixa algumas categorias (por exemplo, Slots & Casino) indisponíveis em certas conexões. O RustKicket avisa quando isso acontece e não contorna a restrição.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-dark.png">

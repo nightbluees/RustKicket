@@ -52,6 +52,7 @@ https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
 |---|---|---|
 | **Explorar** | Directos y categorías, búsqueda de canales, filtro de idioma, orden, vista previa en directo en las tarjetas | No |
 | **Ver** | Selección de calidad, modo cine, pantalla completa, modo Estable / Baja latencia, modo solo audio, información del canal con seguidores y espectadores | No |
+| **Minirreproductor** | Pasa el directo a una ventana pequeña siempre visible (imagen en imagen) que puedes mover y redimensionar; sigue explorando o minimiza la ventana principal mientras se reproduce | No |
 | **Iluminación cinematográfica** | Un brillo suave alrededor del vídeo que sigue los colores del directo y llega al panel izquierdo, al chat y al menú superior. Activada de forma predeterminada; se desactiva en Ajustes → Apariencia o en el menú del reproductor | No |
 | **Canales recomendados** | Las sugerencias del panel izquierdo siguen tu región y tu idioma. La región se lee de los ajustes de Windows y nunca se envía a ningún sitio | No |
 | **Menú superior** | Inicio, Explorar y Buscar en el centro; en ventanas estrechas los textos se reducen a iconos | No |
@@ -61,6 +62,8 @@ https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
 | **Lista de seguidos de Kick** | Los canales que sigues en Kick y su estado en directo; seguir / dejar de seguir con el propio botón de Kick | Sí ([opcional](#opciones-de-cuenta-opcional)) |
 | **Apariencia** | Tres temas (Negro AMOLED, Oscuro, Claro), tamaño de la interfaz del 70 al 130 % | No |
 | **Idiomas** | English, Türkçe, Español, Português, Русский, العربية | No |
+
+Kick no ofrece algunas categorías (por ejemplo, Slots & Casino) en ciertas conexiones. RustKicket te avisa cuando ocurre y no elude la restricción.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-dark.png">

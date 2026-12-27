@@ -52,6 +52,7 @@ https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
 |---|---|---|
 | **Browse** | Live streams and categories, channel search, language filter, sorting, live preview on cards | No |
 | **Watch** | Quality selection, theater mode, fullscreen, Stable / Low latency mode, audio-only mode, channel info with followers and viewers | No |
+| **Mini player** | Move the stream to a small, always-on-top window (picture-in-picture) that you can drag and resize; keep browsing or minimize the main window while it plays | No |
 | **Cinematic lighting** | A soft glow around the video that follows the colors of the stream and reaches the left panel, the chat and the top menu. On by default; switch it off in Settings → Appearance or in the player menu | No |
 | **Recommended channels** | Suggestions in the left panel follow your region and language. The region is read from your Windows settings and is never sent anywhere | No |
 | **Top menu** | Home, Browse and Search in the center; labels collapse to icons in narrow windows | No |
@@ -61,6 +62,8 @@ https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
 | **Kick follow list** | Channels you follow on Kick and their live status; follow / unfollow with Kick's own button | Yes ([optional](#account-options-optional)) |
 | **Appearance** | Three themes (AMOLED Black, Dark, Light), 70–130% interface scale | No |
 | **Languages** | English, Türkçe, Español, Português, Русский, العربية | No |
+
+Kick makes some categories (for example Slots & Casino) unavailable on some connections. RustKicket tells you when that happens and does not bypass it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-dark.png">
