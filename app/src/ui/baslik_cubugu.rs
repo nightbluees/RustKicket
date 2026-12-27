@@ -127,10 +127,14 @@ fn dugme(ui: &egui::Ui, r: Rect, tur: Dugme, ad: &str) -> egui::Response {
 /// Pencerenin kenar ve köşelerinden boyutlandırma (Windows çerçevesi olmadığı için). Karenin SONUNDA çağrılır:
 /// kenar şeritleri altlarındaki panellerden önce tıklama alır. Ekranı kaplarken ve tam ekranda kapalıdır.
 pub fn kenarlar(app: &Uygulama, ui: &egui::Ui) {
-    let ctx = ui.ctx();
-    if app.tam_ekran || kapli(ctx) {
-        return;
+    if !app.tam_ekran && !kapli(ui.ctx()) {
+        boyutlandirma_kenarlari(ui);
     }
+}
+
+/// Çizilen pencerenin (ana pencere ya da mini oynatıcı) kenar ve köşe şeritleri
+pub fn boyutlandirma_kenarlari(ui: &egui::Ui) {
+    let ctx = ui.ctx();
     const K: f32 = 4.0; // kenar şeridi
     const KOSE: f32 = 10.0;
     let r = ctx.content_rect();

@@ -124,7 +124,7 @@ pub enum VideoDurumu {
 pub const SOHBET_SINIRI: usize = 250;
 /// Kanal bilgisi erişim kontrolüne takılırsa en çok bu kadar kez yeniden sorulur (3, 6, 12 sn arayla)
 const ENGELDE_DENEME: u32 = 3;
-const KONTROL_GIZLEME: Duration = Duration::from_millis(2600);
+pub const KONTROL_GIZLEME: Duration = Duration::from_millis(2600);
 
 pub enum Liste {
     Bos,
@@ -144,6 +144,8 @@ pub struct Uygulama {
     pub siralama: Siralama,
     /// Seçili kategori (kategori sayfası)
     pub kategori_secili: Option<KategoriOzet>,
+    /// Kick'in bu bağlantıya kapattığını bildirdiği son kategori (kimliği)
+    pub kisitli_kategori: Option<u64>,
     pub kategoriler: KategoriListesi,
     /// Gözat'ta gösterilen yayınlar (seçili sekme/kategori/filtreye göre)
     pub liste: Liste,
@@ -195,6 +197,10 @@ pub struct Uygulama {
     /// karesi gelince `video`'nun yerine geçer (`goruntu_yedegini_isle`).
     goruntu_yedegi: Option<(Oynatici, Instant)>,
     pub video_doku: Option<egui::TextureHandle>,
+    /// Mini oynatıcı (`ui::pip`): açıkken yayın ayrı küçük pencerede çizilir. Kapalıyken None, hiçbir iş yapılmaz.
+    pub pip: Option<ui::pip::Pip>,
+    /// Mini pencerenin bu oturumdaki son yeri
+    pub pip_yeri: Option<ui::pip::Alan>,
     /// Sinematik ışığın küçük dokusu (`video::ortam`); görüntü yokken None
     pub isik_doku: Option<egui::TextureHandle>,
     /// Işığın bu karede çizileceği yerler: her panelin zemini ile içeriği arasında ayrılır
@@ -357,6 +363,9 @@ impl Uygulama {
             sekme: GozatSekme::Canli,
             siralama: Siralama::Populer,
             kategori_secili: None,
+            kisitli_kategori: None,
+            pip: None,
+            pip_yeri: None,
             kategoriler: KategoriListesi::Bos,
             liste: Liste::Bos,
             onerilen: Vec::new(),
@@ -541,6 +550,7 @@ impl Uygulama {
                 self.tam_ekran_ayarla(ctx, false);
                 self.ayarlar_acik = false;
                 self.onizleme.durdur();
+                self.pip_birak();
                 self.izlemeyi_durdur();
                 self.secili = None;
                 self.sayfa = Sayfa::Kesfet;
@@ -571,6 +581,7 @@ impl Uygulama {
             Hata::KimlikYok => self.m(M::KimlikGerekliBaslik).into(),
             Hata::Yetki(_) => self.m(M::HataYetki).into(),
             Hata::Engellendi => self.m(M::HataEngellendi).into(),
+            Hata::IcerikKisitli => self.m(M::IcerikKisitli).into(),
             Hata::TooManyRequests => self.m(M::HataCokIstek).into(),
             Hata::Sunucu(k) => format!("{} (HTTP {k})", self.m(M::HataSunucu)),
             Hata::Ag(_) => self.m(M::HataAg).into(),
@@ -1361,6 +1372,8 @@ impl Uygulama {
         self.onizleme.durdur();
         let ayni = self.secili.as_ref().is_some_and(|s| s.slug == k.slug);
         if !ayni {
+            // Yeni yayın ana oynatıcıda açılır
+            self.pip_birak();
             self.izlemeyi_durdur();
         }
         // Geçmiş kapalıysa hiçbir şey kaydedilmez, diske de yazılmaz
@@ -1374,6 +1387,8 @@ impl Uygulama {
     pub fn sayfaya_git(&mut self, sayfa: Sayfa) {
         self.sayfa = sayfa;
         match sayfa {
+            // Mini oynatıcıda izlenirken gezinilebilir: yayın sürer (sohbet bağlantısını `sohbet_gorunurlugu` kapatır)
+            Sayfa::Kesfet if self.pip.is_some() => {}
             // Keşfet'e dönünce video ve sohbet durur: boşta CPU/ağ kullanımı olmasın
             Sayfa::Kesfet => {
                 self.izlemeyi_durdur();
@@ -1385,6 +1400,16 @@ impl Uygulama {
                 }
             }
         }
+    }
+
+    /// Bir yayın izleniyor mu: izleme sayfasında ya da mini oynatıcıda
+    fn izleniyor(&self) -> bool {
+        self.sayfa == Sayfa::Izle || self.pip.is_some()
+    }
+
+    /// Oynatıcının kare başına işlerini (`video_isle`) `sure` sonra yeniden çalıştır
+    fn video_uyandir(&self, ctx: &egui::Context, sure: Duration) {
+        ctx.request_repaint_after_for(sure, self.video_penceresi());
     }
 
     /// Resmî olmayan kaynaktan yayın adresi ve sohbet odasını ister.
@@ -1610,7 +1635,7 @@ impl Uygulama {
             self.videoyu_baslat(ctx);
             return;
         }
-        ctx.request_repaint_after(Duration::from_millis(500));
+        self.video_uyandir(ctx, Duration::from_millis(500));
         self.goruntu_yedegi = Some((o, bas));
     }
 
@@ -1743,7 +1768,7 @@ impl Uygulama {
         } else {
             self.gecikme_asim = None;
         }
-        ctx.request_repaint_after(Duration::from_millis(500));
+        self.video_uyandir(ctx, Duration::from_millis(500));
     }
 
     /// Kaynağın en büyük genişliği (gereksiz büyütme yapılmasın)
@@ -1784,7 +1809,7 @@ impl Uygulama {
         if !self.video_hazir() {
             self.video_bekliyor.get_or_insert_with(Instant::now);
             self.video_durumu = VideoDurumu::Hazirlaniyor;
-            ctx.request_repaint_after(VIDEO_HAZIR_YOKLAMA);
+            self.video_uyandir(ctx, VIDEO_HAZIR_YOKLAMA);
             return;
         }
         self.video_bekliyor = None;
@@ -1897,6 +1922,12 @@ impl Uygulama {
         }
     }
 
+    pub fn sesi_ac_kapat(&mut self) {
+        self.ayarlar.sessiz = !self.ayarlar.sessiz;
+        self.ses_uygula();
+        self.ayarlari_kaydet_sessiz();
+    }
+
     pub fn emote(&mut self, id: u64) -> Option<egui::TextureHandle> {
         match self.emoteler.get(&id) {
             Some(ResimDurumu::Hazir(d)) => return Some(d.clone()),
@@ -1952,21 +1983,22 @@ impl Uygulama {
             self.yeniden_dene_planla();
         } else if gecen > Duration::from_secs(1) {
             // Kareler akarken gerekmez; akış durunca zamanında uyan
-            ctx.request_repaint_after(sinir - gecen + Duration::from_millis(50));
+            self.video_uyandir(ctx, sinir - gecen + Duration::from_millis(50));
         }
     }
 
     fn video_isle(&mut self, ctx: &egui::Context) {
         // Video bileşeni hazırlanırken bekleyen oynatıcı: hazırlık bitince aç (izleme sayfasından çıkıldıysa vazgeç)
         if self.video_bekliyor.is_some() {
-            if self.sayfa != Sayfa::Izle || self.video.is_some() || self.video_durumu != VideoDurumu::Hazirlaniyor {
+            if !self.izleniyor() || self.video.is_some() || self.video_durumu != VideoDurumu::Hazirlaniyor {
                 self.video_bekliyor = None;
             } else if self.video_hazir() {
                 self.videoyu_baslat(ctx);
             } else {
-                ctx.request_repaint_after(VIDEO_HAZIR_YOKLAMA);
+                self.video_uyandir(ctx, VIDEO_HAZIR_YOKLAMA);
             }
         }
+        test_kancasi::pip_senaryosu(self, ctx);
         // Yalnızca test: her saniye oynatma konumunu günlüğe yaz (takılma ölçümü)
         if test_kancasi::konum_acik() {
             static SON: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
@@ -1994,10 +2026,12 @@ impl Uygulama {
                 olaylar.push(o);
             }
             // Pencere gizliyken ve ses modunda oynatıcı kareyi hiç hazırlamaz (kopya ve uyandırma yok)
-            let ciz = !self.pencere_gizli && !yalniz_ses;
+            // Mini oynatıcı, ana pencere küçültülmüşken de çizer
+            let ciz = (!self.pencere_gizli || self.pip.is_some()) && !yalniz_ses;
+            v.pencere_ayarla(self.video_penceresi());
             v.goruntu_gerekli(ciz);
-            // Sinematik ışık tam ekranda görünmez: orada hesaplanmaz
-            v.isik_gerekli(self.ayarlar.ortam_modu && !self.tam_ekran);
+            // Sinematik ışık tam ekranda ve mini oynatıcıda görünmez: orada hesaplanmaz
+            v.isik_gerekli(self.ayarlar.ortam_modu && !self.tam_ekran && self.pip.is_none());
             let kare = v.kare.lock().ok().and_then(|mut k| k.take());
             if let Some(img) = kare {
                 test_kancasi::video_karesi();
@@ -2007,7 +2041,7 @@ impl Uygulama {
                 }
             }
             let isik = v.isik.lock().ok().and_then(|mut i| i.take());
-            if let Some(img) = isik.filter(|_| ciz) {
+            if let Some(img) = isik.filter(|_| ciz && self.pip.is_none()) {
                 crate::video::doku_guncelle(ctx, &mut self.isik_doku, "ortam-isigi", img);
             }
             // Görüntü akıyor mu: kare sayacı (pencere gizliyken de artar; donma bekçisi gizliyken yanılmasın)
@@ -2098,7 +2132,7 @@ impl Uygulama {
                     self.isci.gonder(Komut::KanalAc { slug: k.slug.clone() });
                 }
             } else {
-                ctx.request_repaint_after(z - Instant::now());
+                self.video_uyandir(ctx, z - Instant::now());
             }
         }
     }
@@ -2165,11 +2199,11 @@ impl Uygulama {
     /// geçişlerinde yeniden bağlanma olmasın). Panel yeniden görününce tekrar bağlanır.
     fn sohbet_gorunurlugu(&mut self, ctx: &egui::Context) {
         let gizli_sure = if self.ayarlar.sohbet_paneli_acik { Duration::from_secs(60) } else { Duration::ZERO };
-        if self.sayfa != Sayfa::Izle {
+        if !self.izleniyor() {
             self.sohbet_gizlendi = None;
             return;
         }
-        let gorunur = self.ayarlar.sohbet_paneli_acik && !self.tam_ekran;
+        let gorunur = self.ayarlar.sohbet_paneli_acik && !self.tam_ekran && self.sayfa == Sayfa::Izle;
         if gorunur {
             self.sohbet_gizlendi = None;
             if self.sohbet_askida && self.sohbet_odasi.is_none() {
@@ -2280,6 +2314,10 @@ impl Uygulama {
         if self.tam_ekran == acik {
             return;
         }
+        // Tam ekran ana oynatıcıdadır: yayın mini pencereden geri alınır
+        if acik {
+            self.pip_birak();
+        }
         self.tam_ekran = acik;
         // Ekranı kaplayan çerçevesiz pencerede winit istemci alanını görev çubuğunun üstünde keser: tam ekrana
         // geçmeden önce kaplama kaldırılır, çıkınca geri verilir.
@@ -2309,13 +2347,15 @@ impl Uygulama {
                     }
                 }
                 Olay::Kategoriler { sayfa, sonuc, .. } => self.kategori_sayfasi_geldi(sayfa, sonuc),
-                Olay::KategoriAyrintisi(Ok(yeni)) => {
+                Olay::KategoriAyrintisi { sonuc: Ok(yeni), .. } => {
                     if let Some(k) = self.kategori_secili.as_mut().filter(|k| k.id == yeni.id) {
                         let resim = k.resim.take();
                         *k = KategoriOzet { resim: yeni.resim.or(resim), ..yeni };
                     }
                 }
-                Olay::KategoriAyrintisi(Err(_)) => {}
+                // Kick bu kategoriyi bu bağlantıya kapatmış: yayın listesi boş gelir, sebebi sayfada yazılır
+                Olay::KategoriAyrintisi { id, sonuc: Err(Hata::IcerikKisitli) } => self.kisitli_kategori = Some(id),
+                Olay::KategoriAyrintisi { .. } => {}
                 Olay::TakipCekildi { hesap, sonuc } => {
                     self.takip_cekiliyor = false;
                     match sonuc {
@@ -2534,7 +2574,7 @@ impl Uygulama {
                     self.takip_hatasi = Some(self.hata_metni(&h));
                 }
                 Olay::KanalV2 { slug, sonuc } => {
-                    if self.secili.as_ref().map(|k| k.slug.as_str()) != Some(slug.as_str()) || self.sayfa != Sayfa::Izle {
+                    if self.secili.as_ref().map(|k| k.slug.as_str()) != Some(slug.as_str()) || !self.izleniyor() {
                         continue; // eski bir isteğin yanıtı
                     }
                     match sonuc {
@@ -2547,7 +2587,7 @@ impl Uygulama {
                         Err(h) => {
                             // Ağ/sunucu sorunlarında beklemeyi artırarak (en çok 30 sn) denemeye devam et:
                             // bağlantı uzun süre kopsa da geri gelince yayın kendiliğinden açılır
-                            if !matches!(h, Hata::Bulunamadi | Hata::Yetki(_) | Hata::KimlikYok) {
+                            if !matches!(h, Hata::Bulunamadi | Hata::Yetki(_) | Hata::KimlikYok | Hata::IcerikKisitli) {
                                 self.yeniden_dene_planla();
                             } else {
                                 self.video_durumu = VideoDurumu::Hata(self.hata_metni(&h));
@@ -2576,7 +2616,7 @@ impl Uygulama {
                             // Oynatıcı zaten açıksa seçili kaliteyi kilitle (yeniden açmadan)
                             Some(v) => v.kalite_kilitle(bant),
                             // Liste bekleniyordu (liste alınamadıysa da oynatıcı kilitsiz açılır)
-                            None if self.video_durumu == VideoDurumu::Hazirlaniyor && self.sayfa == Sayfa::Izle => self.videoyu_baslat(ctx),
+                            None if self.video_durumu == VideoDurumu::Hazirlaniyor && self.izleniyor() => self.videoyu_baslat(ctx),
                             None => {}
                         }
                     }
@@ -3005,12 +3045,28 @@ impl eframe::App for Uygulama {
             return;
         }
         self.video_isle(ctx);
+        self.pip_isle(ctx);
         self.sohbet_gorunurlugu(ctx);
         self.izleyici_yokla(ctx);
     }
 
+    /// eframe bunu her pencerenin karesinden önce çağırır. Mini oynatıcı açıkken video kareleri yalnızca onu uyandırır; oynatıcının
+    /// kare başına işleri burada yürür (ana pencere bunun için çizilmez).
+    fn raw_input_hook(&mut self, ctx: &egui::Context, girdi: &mut egui::RawInput) {
+        if self.pip.is_some() && girdi.viewport_id == ui::pip::kimlik() {
+            test_kancasi::pip_girdisi(girdi);
+            self.video_isle(ctx);
+            self.pip_isle(ctx);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        // Ana pencere küçültülmüş, mini oynatıcı açık: olaylar `logic` içinde işlendi, görünmeyen arayüz kurulmaz
+        if self.pencere_gizli {
+            self.pip_goster(&ctx);
+            return;
+        }
         if !self.ilk_kare_cizildi {
             self.ilk_kare_cizildi = true;
             tracing::info!("açılış: ilk kare ({} ms)", crate::BASLANGIC.get().map(|b| b.elapsed().as_millis()).unwrap_or(0));
@@ -3034,6 +3090,7 @@ impl eframe::App for Uygulama {
         self.test_kanali_ac();
         self.sohbet_kurali_odak(&ctx);
         self.video_isle(&ctx);
+        self.pip_isle(&ctx);
         self.onizleme.kareleri_al(&ctx);
         self.sohbet_gorunurlugu(&ctx);
         self.kisayollar(&ctx);
@@ -3074,6 +3131,7 @@ impl eframe::App for Uygulama {
         // Sağ altta bildirim varsa üst üste gelmesin
         ui::guncelleme::denetim_gostergesi(self, &ctx, self.durum.is_none());
         self.onizleme_yonet(&ctx);
+        self.pip_goster(&ctx);
         self.resimleri_buda();
         if let Some(b) = perf_bas {
             test_kancasi::kare_bitti(b.elapsed(), frame.info().cpu_usage);
@@ -3280,6 +3338,109 @@ pub mod test_kancasi {
         deger("RUSTKICKET_TEST_PERF", &PERF).is_some()
     }
 
+    static PIP: OnceLock<Option<String>> = OnceLock::new();
+    static PIP_ADIM: std::sync::Mutex<Option<(Instant, usize)>> = std::sync::Mutex::new(None);
+
+    /// RUSTKICKET_TEST_PIP="2:ac,6:kapat,10:tamekran,…": ilk video karesinden sonra verilen saniyelerde mini oynatıcı adımları.
+    /// Eylemler: ac, kapat, don, tamekran, kalite (sıradaki), sesmodu, duraklat, kucult, buyut, gozat, izle, yenile, bitir;
+    /// mini pencerede (0-1 arası konumla) "fare x y", "tikla x y" ve "boyut <genişlik>".
+    pub fn pip_senaryosu(app: &mut super::Uygulama, ctx: &eframe::egui::Context) {
+        use eframe::egui::{ViewportCommand, ViewportId};
+        let Some(metin) = deger("RUSTKICKET_TEST_PIP", &PIP) else { return };
+        let mut d = PIP_ADIM.lock().unwrap_or_else(|e| e.into_inner());
+        if d.is_none() && !app.kare_geldi {
+            return;
+        }
+        let (bas, adim) = d.get_or_insert_with(|| (Instant::now(), 0));
+        let Some((sn, eylem)) = metin.split(',').nth(*adim).and_then(|a| a.split_once(':')) else { return };
+        let kalan = sn.trim().parse::<f64>().unwrap_or(0.0) - bas.elapsed().as_secs_f64();
+        if kalan > 0.0 {
+            ctx.request_repaint_after_for(Duration::from_secs_f64(kalan), ViewportId::ROOT);
+            return;
+        }
+        *adim += 1;
+        drop(d);
+        tracing::info!("test-pip {sn}: {eylem} (durum {:?}, canlı hat {}, kare {})", app.video_durumu, crate::video::canli_hat_sayisi(), app.son_kare_sayisi);
+        match eylem {
+            "ac" => app.pip_ac(ctx),
+            "kapat" => app.pip_kapat(ctx, false),
+            "don" => app.pip_kapat(ctx, true),
+            "tamekran" => app.tam_ekran_ayarla(ctx, true),
+            "kalite" => {
+                let simdiki = app.secili_varyant().map(|v| v.ad.clone());
+                let i = app.kaliteler.iter().position(|v| Some(&v.ad) == simdiki.as_ref()).map_or(0, |i| i + 1);
+                if let Some(ad) = app.kaliteler.get(i % app.kaliteler.len().max(1)).map(|v| v.ad.clone()) {
+                    app.kalite_sec(ctx, ad);
+                }
+            }
+            "sesmodu" => {
+                let acik = !app.ayarlar.ses_modu;
+                app.ses_modu_ayarla(ctx, acik);
+            }
+            "duraklat" => app.oynat_duraklat(ctx),
+            "kucult" => ctx.send_viewport_cmd_to(ViewportId::ROOT, ViewportCommand::Minimized(true)),
+            "buyut" => ctx.send_viewport_cmd_to(ViewportId::ROOT, ViewportCommand::Minimized(false)),
+            "gozat" => app.sayfaya_git(super::Sayfa::Kesfet),
+            "izle" => app.sayfaya_git(super::Sayfa::Izle),
+            "yenile" => app.yayini_yenile(),
+            "bitir" => ctx.send_viewport_cmd_to(ViewportId::ROOT, ViewportCommand::Close),
+            _ => {
+                let mut s = eylem.split(' ');
+                let ad = s.next().unwrap_or_default();
+                let n: Vec<f32> = s.filter_map(|x| x.parse().ok()).collect();
+                match (ad, n[..].first(), n.get(1)) {
+                    ("fare" | "tikla", Some(&x), Some(&y)) => {
+                        *PIP_FARE.lock().unwrap_or_else(|e| e.into_inner()) = Some((x, y, ad == "tikla"));
+                        ctx.request_repaint_after_for(Duration::from_millis(1), crate::ui::pip::kimlik());
+                    }
+                    ("boyut", Some(&g), _) => {
+                        ctx.send_viewport_cmd_to(crate::ui::pip::kimlik(), ViewportCommand::InnerSize(eframe::egui::vec2(g, g * 9.0 / 16.0)))
+                    }
+                    _ => {}
+                }
+            }
+        }
+        ctx.request_repaint_after_for(Duration::from_millis(1), ViewportId::ROOT);
+    }
+
+    /// Mini pencereye verilecek sahte fare olayı (konum 0-1, tıklama mı)
+    static PIP_FARE: std::sync::Mutex<Option<(f32, f32, bool)>> = std::sync::Mutex::new(None);
+    pub fn pip_girdisi(girdi: &mut eframe::egui::RawInput) {
+        use eframe::egui::{Event, PointerButton};
+        if deger("RUSTKICKET_TEST_PIP", &PIP).is_none() {
+            return;
+        }
+        let Some((x, y, tikla)) = PIP_FARE.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
+        let Some(alan) = girdi.screen_rect else { return };
+        let pos = alan.lerp_inside(eframe::egui::vec2(x, y));
+        girdi.events.push(Event::PointerMoved(pos));
+        for pressed in [true, false].into_iter().filter(|_| tikla) {
+            girdi.events.push(Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() });
+        }
+    }
+
+    static PIP_OLCUM: std::sync::Mutex<Option<(Instant, u64)>> = std::sync::Mutex::new(None);
+    /// Uygulama açılalı beri yüklenen video kareleri (10 sn'lik sayaçlar "perf:" satırında sıfırlanır)
+    static PIP_VIDEO: AtomicU64 = AtomicU64::new(0);
+    /// Mini pencerenin bir karesi: 10 sn'de bir "perf-pip:" satırı (pencere, ana arayüz ve video kare hızları)
+    pub fn pip_karesi() {
+        if !perf_acik() {
+            return;
+        }
+        let mut o = PIP_OLCUM.lock().unwrap_or_else(|e| e.into_inner());
+        let (bas, n) = o.get_or_insert_with(|| {
+            PIP_VIDEO.store(0, Ordering::Relaxed);
+            (Instant::now(), 0)
+        });
+        *n += 1;
+        let gecen = bas.elapsed().as_secs_f64();
+        if gecen >= 10.0 {
+            let video = PIP_VIDEO.swap(0, Ordering::Relaxed) as f64 / gecen;
+            tracing::info!("perf-pip: pencere {:.1} kare/sn, video {video:.1}", *n as f64 / gecen);
+            *o = None;
+        }
+    }
+
     static KARE: AtomicU64 = AtomicU64::new(0);
     static KARE_US: AtomicU64 = AtomicU64::new(0);
     static EN_UZUN_US: AtomicU64 = AtomicU64::new(0);
@@ -3312,6 +3473,7 @@ pub mod test_kancasi {
     pub fn video_karesi() {
         if perf_acik() {
             VIDEO_KARE.fetch_add(1, Ordering::Relaxed);
+            PIP_VIDEO.fetch_add(1, Ordering::Relaxed);
         }
     }
 

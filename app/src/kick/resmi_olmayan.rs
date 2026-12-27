@@ -69,6 +69,10 @@ pub fn engel_mi(kod: u16, sunucu: &str, govde: &str) -> bool {
 
 /// Kick web uçlarının yanıt kodu → hata (başarılıysa None)
 pub fn yanit_hatasi(kod: u16, sunucu: &str, govde: &str) -> Option<Hata> {
+    // Kick'in kendi yanıtı (JSON), Cloudflare'in engel sayfası değil: önce buna bakılır
+    if kod == 403 && govde.trim_start().starts_with('{') && govde.contains("\"CONTENT_UNAVAILABLE\"") {
+        return Some(Hata::IcerikKisitli);
+    }
     if engel_mi(kod, sunucu, govde) {
         return Some(Hata::Engellendi);
     }
@@ -349,6 +353,9 @@ mod testler {
         // Yayın başlığında geçen sözcükler engel sayılmaz
         assert!(!engel_mi(200, "cloudflare", r#"{"title":"Just a moment..."}"#));
         assert_eq!(yanit_hatasi(200, "cloudflare", "{}"), None);
+        // Kick'in kendi kısıt yanıtı Cloudflare engeli sayılmaz (gerçek yanıt, slots kategorisi)
+        assert_eq!(yanit_hatasi(403, "cloudflare", r#"{"cause":"CONTENT_UNAVAILABLE"}"#), Some(Hata::IcerikKisitli));
+        assert_eq!(yanit_hatasi(403, "cloudflare", "<html>CONTENT_UNAVAILABLE</html>"), Some(Hata::Engellendi));
         assert_eq!(yanit_hatasi(401, "", ""), Some(Hata::Yetki(401)));
         assert_eq!(yanit_hatasi(502, "cloudflare", ""), Some(Hata::Sunucu(502)));
     }

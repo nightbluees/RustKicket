@@ -65,7 +65,7 @@ pub async fn mesaj_gonder(http: &reqwest::Client, anahtar: &str, oda: u64, metin
         return Err(match h {
             Hata::Yetki(k) | Hata::Sunucu(k) => k,
             Hata::TooManyRequests => 429,
-            Hata::Engellendi => 403,
+            Hata::Engellendi | Hata::IcerikKisitli => 403,
             _ => kod,
         });
     }

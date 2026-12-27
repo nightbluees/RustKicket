@@ -13,6 +13,10 @@ pub enum Ikon {
     TamEkrandanCik,
     Ayar,
     Tiyatro,
+    /// Mini oynatıcı: ekranın sağ altında küçük pencere
+    Pip,
+    /// Mini oynatıcıdan dön: küçük pencereden büyüğe ok
+    PipDon,
     /// Dolu yıldız (sol panelde başa sabitlenmiş kanal; yerel favoride)
     YildizDolu,
     /// Boş yıldız (yerel favorilere ekle)
@@ -153,6 +157,15 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
         Ikon::Tiyatro => {
             painter.rect_stroke(Rect::from_min_max(p(r, 0.08, 0.26), p(r, 0.92, 0.74)), 2.0, st, egui::StrokeKind::Middle);
             yuvarlak_cizgi(painter, vec![p(r, 0.66, 0.26), p(r, 0.66, 0.74)], st);
+        }
+        Ikon::Pip => {
+            painter.rect_stroke(Rect::from_min_max(p(r, 0.08, 0.18), p(r, 0.92, 0.82)), 2.0, st, egui::StrokeKind::Middle);
+            painter.rect_filled(Rect::from_min_max(p(r, 0.5, 0.48), p(r, 0.8, 0.7)), 1.0, renk);
+        }
+        Ikon::PipDon => {
+            painter.rect_stroke(Rect::from_min_max(p(r, 0.08, 0.18), p(r, 0.92, 0.82)), 2.0, st, egui::StrokeKind::Middle);
+            yuvarlak_cizgi(painter, vec![p(r, 0.7, 0.66), p(r, 0.32, 0.36)], st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.54, 0.36), p(r, 0.32, 0.36), p(r, 0.32, 0.56)], st);
         }
         Ikon::YildizDolu | Ikon::Yildiz => {
             let m = r.center() + vec2(0.0, r.height() * 0.04);

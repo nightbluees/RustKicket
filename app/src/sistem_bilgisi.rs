@@ -130,6 +130,7 @@ fn hata(h: &crate::kick::resmi::Hata) -> String {
         Hata::KimlikYok => "no credentials".into(),
         Hata::Yetki(k) => format!("not authorized (HTTP {k})"),
         Hata::Engellendi => "blocked by access control".into(),
+        Hata::IcerikKisitli => "content unavailable here".into(),
         Hata::TooManyRequests => "too many requests (HTTP 429)".into(),
         Hata::Sunucu(k) => format!("server error (HTTP {k})"),
         Hata::Ag(e) => format!("network: {e}"),

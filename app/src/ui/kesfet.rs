@@ -263,7 +263,8 @@ fn yayinlar(app: &mut Uygulama, ui: &mut egui::Ui) {
         Liste::Bos | Liste::Yukleniyor => iskelet(ui, 16.0 / 9.0, 70.0),
         Liste::Hazir(l) if l.is_empty() => {
             ortada(ui, |ui| {
-                ui.label(app.m(M::YayinYok));
+                let kisitli = app.kategori_secili.as_ref().is_some_and(|k| app.kisitli_kategori == Some(k.id));
+                ui.label(app.m(if kisitli { M::IcerikKisitli } else { M::YayinYok }));
             });
         }
         Liste::Hazir(_) => {

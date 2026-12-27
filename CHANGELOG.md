@@ -10,6 +10,19 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+### Added
+
+- Mini player (picture-in-picture): the new button in the player controls moves the stream to a small window that stays on
+  top of other apps. It can be dragged and resized, keeps the video's shape, and has pause, mute, "back to main window" and
+  close buttons that hide by themselves. You can keep browsing in the main window, or minimize it, while the stream plays.
+  The same video is moved between the windows, so the stream is not reopened and does not use extra memory.
+
+### Fixed
+
+- A category that Kick has made unavailable on your connection (for example Slots & Casino in some places) now says so,
+  instead of claiming that nobody is live.
+- Searching categories with one or two letters no longer shows an error; the most watched categories are searched by name.
+
 ## [0.9.2] — 2026-12-25 — Simpler top menu
 
 ### Removed

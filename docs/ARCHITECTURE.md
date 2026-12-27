@@ -39,7 +39,8 @@ app/src/
                        kare.rs  Kare belleği havuzu (her karede yeni bellek ayrılmaz)
   ui/                  arayüz parçaları; ortak renk, köşe, düğme, menü ve giriş kutusu bileşenleri tema.rs'te,
                        ayarlar panelinin grup/satır/seçenek/kaydırıcı parçaları ayar_parcalari.rs'te,
-                       gömülü yazı tipinde olmayan harflerin yazı tipleri yazi_tipi.rs'te
+                       gömülü yazı tipinde olmayan harflerin yazı tipleri yazi_tipi.rs'te,
+                       mini oynatıcı (hep üstte duran küçük pencere) pip.rs'te
   localization/        6 dil (eksik çeviri derleme hatasıdır)
 app/tests/gizlilik.rs  telemetri ve izinsiz sunucu denetimi
 ```

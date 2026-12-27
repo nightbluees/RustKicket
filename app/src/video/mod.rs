@@ -273,6 +273,8 @@ mod gst_oynatici {
         kare_sayaci: Arc<AtomicU64>,
         /// Kare ekrana yüklenecek mi (pencere görünür). false iken kare kopyalanmaz, arayüz uyandırılmaz.
         goruntu_gerekli: Arc<AtomicBool>,
+        /// Yeni karenin uyandıracağı pencere: ana pencere ya da mini oynatıcı
+        pencere: Arc<Mutex<egui::ViewportId>>,
         dur: Arc<AtomicBool>,
         /// Kullanıcı duraklattı (tampon dolunca otomatik devam etmesin)
         kullanici_durdu: Arc<AtomicBool>,
@@ -395,7 +397,7 @@ mod gst_oynatici {
         genislik: u32,
         kare: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
         sayac: Arc<AtomicU64>,
-        gorunur: Arc<AtomicBool>,
+        (gorunur, pencere): (Arc<AtomicBool>, Arc<Mutex<egui::ViewportId>>),
         (isik, isik_gerekli): (Arc<Mutex<Option<egui::ColorImage>>>, Arc<AtomicBool>),
     ) -> Result<(gst::Element, bool), String> {
         let w = genislik.max(160);
@@ -462,7 +464,8 @@ mod gst_oynatici {
                     // o fazladan kareyi istemez; eframe isteği işlerken süre çoktan dolduğu için çizim beklemeden
                     // başlar. (1 ms gibi gerçek bir gecikme Windows zamanlayıcısı yüzünden ~15 ms bekletip kare
                     // kaçırıyordu: 60 karenin ~48'i gösteriliyordu.)
-                    ctx2.request_repaint_after(std::time::Duration::from_nanos(1));
+                    let hedef = *pencere.lock().unwrap_or_else(|e| e.into_inner());
+                    ctx2.request_repaint_after_for(std::time::Duration::from_nanos(1), hedef);
                     Ok(gst::FlowSuccess::Ok)
                 })
                 .build(),
@@ -526,6 +529,7 @@ mod gst_oynatici {
             let kare: Arc<Mutex<Option<Arc<egui::ColorImage>>>> = Arc::new(Mutex::new(None));
             let kare_sayaci = Arc::new(AtomicU64::new(0));
             let goruntu_gerekli = Arc::new(AtomicBool::new(true));
+            let pencere = Arc::new(Mutex::new(egui::ViewportId::ROOT));
             let isik: Arc<Mutex<Option<egui::ColorImage>>> = Arc::new(Mutex::new(None));
             let isik_gerekli = Arc::new(AtomicBool::new(false));
             let olcek = if yalniz_ses {
@@ -538,7 +542,7 @@ mod gst_oynatici {
                 // görünüyordu. Metin izi seçilmez, çözülmez, çizilmez (biraz da işlemci tasarrufu).
                 playbin.set_property_from_str("flags", "video+audio+soft-volume");
                 let isik = (isik.clone(), isik_gerekli.clone());
-                Some(goruntu_hatti(&ctx, &playbin, genislik, kare.clone(), kare_sayaci.clone(), goruntu_gerekli.clone(), isik)?)
+                Some(goruntu_hatti(&ctx, &playbin, genislik, kare.clone(), kare_sayaci.clone(), (goruntu_gerekli.clone(), pencere.clone()), isik)?)
             };
             let (olcek, gpu) = match olcek {
                 Some((o, g)) => (Some(o), g),
@@ -733,6 +737,7 @@ mod gst_oynatici {
                 olaylar,
                 kare_sayaci,
                 goruntu_gerekli,
+                pencere,
                 dur,
                 kullanici_durdu,
                 demux,
@@ -756,6 +761,11 @@ mod gst_oynatici {
         /// Pencere görünür mü: değilse kareler dönüştürülüp arayüze gönderilmez (ses ve çözme sürer)
         pub fn goruntu_gerekli(&self, gerekli: bool) {
             self.goruntu_gerekli.store(gerekli, Ordering::Relaxed);
+        }
+
+        /// Kareler hangi pencerede çiziliyor (yalnızca o uyandırılır)
+        pub fn pencere_ayarla(&self, p: egui::ViewportId) {
+            *self.pencere.lock().unwrap_or_else(|e| e.into_inner()) = p;
         }
 
         /// Sinematik ışık hesaplansın mı (kapalıyken kare başına hiç ek iş yok)
@@ -1020,6 +1030,7 @@ mod gst_oynatici {
         }
         pub fn ses_ayarla(&self, _: f64, _: bool) {}
         pub fn goruntu_gerekli(&self, _: bool) {}
+        pub fn pencere_ayarla(&self, _: egui::ViewportId) {}
         pub fn isik_gerekli(&self, _: bool) {}
         pub fn kare_sayisi(&self) -> u64 {
             0

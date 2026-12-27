@@ -4,6 +4,7 @@ pub mod chat;
 pub mod guncelleme;
 pub mod ikon;
 pub mod kesfet;
+pub mod pip;
 pub mod player;
 pub mod settings;
 pub mod sidebar;

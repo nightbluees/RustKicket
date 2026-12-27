@@ -192,7 +192,10 @@ pub enum Olay {
         sayfa: u32,
         sonuc: Result<crate::kick::resmi::KategoriSayfasi, Hata>,
     },
-    KategoriAyrintisi(Result<crate::kick::resmi::KategoriOzet, Hata>),
+    KategoriAyrintisi {
+        id: u64,
+        sonuc: Result<crate::kick::resmi::KategoriOzet, Hata>,
+    },
     KanallarBulundu {
         hesap: String,
         sonuc: Result<Vec<crate::kick::resmi::Kanal>, Hata>,
@@ -252,12 +255,13 @@ pub fn calisma_ortami() -> Option<tokio::runtime::Handle> {
 /// Arka plandan arayüzü uyandır. Gecikmesiz `request_repaint` egui'de İKİ kare çizdirir ("yerleşsin diye");
 /// küçük bir gecikme tek kare çizdirir ve sık gelen olayları (sohbet mesajı, resim) aynı karede birleştirir.
 pub fn uyandir(ctx: &egui::Context) {
-    ctx.request_repaint_after(std::time::Duration::from_millis(15));
+    // Pencere açıkça verilir: yoksa o an çizilen pencere (mini oynatıcı) uyanabilir; olayları ana pencere işler
+    ctx.request_repaint_after_for(std::time::Duration::from_millis(15), egui::ViewportId::ROOT);
 }
 
 /// Sohbet mesajları için: patlamalı akışta (saniyede onlarca mesaj) arayüz en çok ~25 kare/sn çizilir
 fn sohbet_uyandir(ctx: &egui::Context) {
-    ctx.request_repaint_after(std::time::Duration::from_millis(40));
+    ctx.request_repaint_after_for(std::time::Duration::from_millis(40), egui::ViewportId::ROOT);
 }
 
 /// Olayla gelen metinlerin yazı tiplerini arayüzden önce, bu (ağ) iş parçacığında hazırla (bkz. ui/yazi_tipi.rs)
@@ -404,7 +408,7 @@ impl Isci {
                                     if let Err(e) = &r {
                                         tracing::info!("kategori ayrıntısı alınamadı: {e:?}");
                                     }
-                                    Some(Olay::KategoriAyrintisi(r))
+                                    Some(Olay::KategoriAyrintisi { id: k.id, sonuc: r })
                                 });
                             }
                             Komut::KanallariBul { hesap, sluglar } => {

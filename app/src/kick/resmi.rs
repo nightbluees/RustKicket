@@ -23,6 +23,8 @@ pub enum Hata {
     Yetki(u16),
     /// Cloudflare / erişim kontrolü — aşılmaz
     Engellendi,
+    /// Kick bu içeriği bu bağlantıya kapatmış (403 `CONTENT_UNAVAILABLE`, ör. bazı kategoriler) — aşılmaz
+    IcerikKisitli,
     TooManyRequests,
     Sunucu(u16),
     Ag(String),

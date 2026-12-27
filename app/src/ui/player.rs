@@ -63,12 +63,18 @@ fn video_alani(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, video
         }
     }
     // Ekrandaki fiziksel piksel genişliğine göre çözme boyutunu ayarla
-    app.video_alani(video.width() * ctx.pixels_per_point());
+    // (mini oynatıcı açıkken boyutu o pencere belirler)
+    if !app.pip_acik() {
+        app.video_alani(video.width() * ctx.pixels_per_point());
+    }
 
     let p = ui.painter().clone();
     p.rect_filled(video, koseler, Color32::BLACK);
     let mut cizildi = false;
-    if app.yalniz_ses_caliyor() && matches!(app.video_durumu, VideoDurumu::Oynuyor | VideoDurumu::Duraklatildi | VideoDurumu::Tampon(_)) {
+    if app.pip_acik() {
+        mini_oynatici_ekrani(app, ui, &p, video, koseler);
+        cizildi = true;
+    } else if app.yalniz_ses_caliyor() && matches!(app.video_durumu, VideoDurumu::Oynuyor | VideoDurumu::Duraklatildi | VideoDurumu::Tampon(_)) {
         // Ses modu: görüntü yok; sabit (canlandırmasız, ek çizim yükü yok) bilgi ekranı
         ses_modu_ekrani(app, ui, &p, video, koseler);
         cizildi = true;
@@ -86,6 +92,8 @@ fn video_alani(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, video
     // Düşük gecikme modunda ilk yükleme (henüz kare yokken): bilgi + ayardan değiştirilebileceği
     let dusuk_yukleme = !cizildi && app.ayarlar.dusuk_gecikme && !app.dusuk_gecici_kapali && !app.ayarlar.ses_modu;
     let (b, a, donen) = match (&app.secili, &app.video_durumu) {
+        // Durumu mini pencere gösterir
+        _ if app.pip_acik() => (String::new(), String::new(), false),
         (None, _) => (app.m(M::YayinSecilmedi).to_string(), app.m(M::YayinSecilmediAciklama).to_string(), false),
         // Video bileşeni (ilk açılışta) uzun hazırlanıyor: kullanıcı donma sanmasın
         (_, VideoDurumu::Hazirlaniyor) if app.video_bekliyor.is_some_and(|t| t.elapsed() > std::time::Duration::from_secs(2)) => {
@@ -117,7 +125,7 @@ fn video_alani(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, video
             tema::Cark::new().size(34.0).color(VURGU()).paint_at(ui, r);
         }
     }
-    if app.video_durumu == VideoDurumu::Duraklatildi {
+    if app.video_durumu == VideoDurumu::Duraklatildi && !app.pip_acik() {
         let r = egui::Rect::from_center_size(video.center(), egui::vec2(72.0, 72.0));
         p.circle_filled(r.center(), 36.0, Color32::from_black_alpha(150));
         ikon::ciz(&p, r.shrink(20.0), Ikon::Oynat, Color32::WHITE);
@@ -148,6 +156,31 @@ fn ortam_isigi(app: &Uygulama, ctx: &egui::Context, p: &egui::Painter, video: eg
     }
     if app.tiyatro && (video.width() - goruntu.width() > 1.0 || video.height() - goruntu.height() > 1.0) {
         p.with_clip_rect(video.intersect(p.clip_rect())).add(sekil());
+    }
+}
+
+/// Yayın mini oynatıcıdayken videonun yerindeki ekran: ne olduğu ve geri getirme düğmesi
+fn mini_oynatici_ekrani(app: &mut Uygulama, ui: &mut egui::Ui, p: &egui::Painter, video: egui::Rect, koseler: f32) {
+    p.rect_filled(video, koseler, YUZEY());
+    let m = video.center() - egui::vec2(0.0, 40.0);
+    ikon::ciz(p, egui::Rect::from_center_size(m, egui::vec2(44.0, 44.0)), Ikon::Pip, SOLUK());
+    p.text(m + egui::vec2(0.0, 42.0), egui::Align2::CENTER_CENTER, app.m(M::MiniOynaticida), egui::FontId::new(16.0, tema::yari()), tema::METIN());
+    let metin = app.m(M::AnaPencereyeDon);
+    let gal = p.layout_no_wrap(metin.to_string(), egui::FontId::new(13.5, tema::yari()), tema::METIN());
+    let dugme = egui::Rect::from_center_size(m + egui::vec2(0.0, 84.0), egui::vec2(gal.size().x + 32.0, 36.0));
+    if dugme.bottom() > video.bottom() - CUBUK_KENAR_ALT - ikon::VIDEO_DUGME - 4.0 {
+        return; // alçak videoda kontrol çubuğundaki düğme yeter
+    }
+    let cevap = ui.interact(dugme, ui.scope_id().with("mini_oynaticidan_don"), egui::Sense::click());
+    cevap.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, metin));
+    p.rect_filled(dugme, tema::KOSE, tema::kontrol_zemini(ui, &cevap, false));
+    tema::odak_halkasi(p, dugme, tema::KOSE, &cevap);
+    p.galley(dugme.center() - gal.size() / 2.0, gal, tema::METIN());
+    if cevap.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    if cevap.clicked() {
+        app.pip_kapat(ui.ctx(), true);
     }
 }
 
@@ -253,9 +286,7 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
     let c = ikon::video_dugme(cui, ik, ip);
     odak |= c.has_focus();
     if c.clicked() {
-        app.ayarlar.sessiz = !app.ayarlar.sessiz;
-        app.ses_uygula();
-        app.ayarlari_kaydet_sessiz();
+        app.sesi_ac_kapat();
         hareket = true;
     }
     let ses_adi = app.m(M::SesSeviyesi);
@@ -318,8 +349,8 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
     // Dar çubukta (sohbet açık, küçük pencere) yazılar sağdaki düğmelerle çakışmasın: önce kalite adı,
     // daha da darsa yayın süresi gizlenir
     let genislik = cubuk.width();
-    let sure_goster = genislik >= 500.0;
-    let kalite_adi_goster = genislik >= 640.0;
+    let sure_goster = genislik >= 540.0;
+    let kalite_adi_goster = genislik >= 680.0;
     // Yayın süresi
     if let Some(b) = app.secili.as_ref().and_then(|k| k.baslangic).filter(|_| sure_goster) {
         cui.label(tema::y(crate::zaman::sure_bicimle(crate::zaman::simdi() - b), 14.0).color(Color32::WHITE));
@@ -337,7 +368,7 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
         let dil = app.ayarlar.dil;
         let sayi = if dil.ondalik_virgul() { format!("{g:.1}").replace('.', ",") } else { format!("{g:.1}") };
         let metin = format!("{sayi} {}", if dil == crate::localization::Dil::Turkce { "sn" } else { "s" });
-        if genislik >= 640.0 {
+        if kalite_adi_goster {
             cui.label(tema::y(&metin, 13.0).color(ikon::VIDEO_METIN)).on_hover_text(tema::ipucu_metni(cui, app.m(M::GecikmeIpucu)));
         } else {
             canli_cevap.on_hover_text(format!("{metin} — {}", app.m(M::GecikmeIpucu)));
@@ -348,7 +379,7 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
     let mut ayar_dugmesi: Option<egui::Rect> = None;
     cui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = GRUP_ICI;
-        // ── Görünüm grubu (sağdan sola: tam ekran, tiyatro, sohbet) ──
+        // ── Görünüm grubu (sağdan sola: tam ekran, mini oynatıcı, tiyatro, sohbet) ──
         let (ik, ip) = if app.tam_ekran { (Ikon::TamEkrandanCik, app.m(M::TamEkrandanCik)) } else { (Ikon::TamEkran, app.m(M::TamEkran)) };
         let c = ikon::video_dugme(ui, ik, ip);
         odak |= c.has_focus();
@@ -357,7 +388,18 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
             app.tam_ekran_ayarla(ctx, yeni);
             hareket = true;
         }
-        if !app.tam_ekran {
+        let (ik, ip) = if app.pip_acik() { (Ikon::PipDon, app.m(M::AnaPencereyeDon)) } else { (Ikon::Pip, app.m(M::MiniOynatici)) };
+        let c = ikon::video_dugme(ui, ik, ip);
+        odak |= c.has_focus();
+        if c.clicked() {
+            if app.pip_acik() {
+                app.pip_kapat(ctx, true);
+            } else {
+                app.pip_ac(ctx);
+            }
+            hareket = true;
+        }
+        if !app.tam_ekran && !app.pip_acik() {
             let c = ikon::video_dugme(ui, Ikon::Tiyatro, app.m(M::Tiyatro));
             odak |= c.has_focus();
             if c.clicked() {

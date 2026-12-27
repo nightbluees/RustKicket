@@ -220,6 +220,9 @@ async fn yayin_sayfalari(http: &reqwest::Client, diller: &[String], kategori: Op
     Ok(hepsi)
 }
 
+/// Kick'in aramasının kabul ettiği en kısa sözcük (harf)
+const ARAMA_EN_AZ: usize = 3;
+
 /// Kick bu uçta en çok 32'lik sayfa veriyor (izleyiciye göre sıralı; sonda izleyicisizler)
 const KATEGORI_SAYFASI: usize = 32;
 
@@ -229,6 +232,13 @@ const KATEGORI_SAYFASI: usize = 32;
 /// kadar eski sayfa, o da yoksa ilk sayfa yerine canlı yayınlardan hesaplanan liste gösterilir.
 pub async fn kategoriler(http: &reqwest::Client, sayfa: u32, arama: &str) -> Result<KategoriSayfasi, Hata> {
     let arama = arama.trim();
+    // Kick 3 harften kısa aramayı reddediyor (HTTP 400): o kadarı en çok izlenen kategorilerin adlarında aranır
+    if (1..ARAMA_EN_AZ).contains(&arama.chars().count()) {
+        let aranan = arama.to_lowercase();
+        let mut ilk = Box::pin(kategoriler(http, 1, "")).await?;
+        ilk.liste.retain(|k| k.ad.to_lowercase().contains(&aranan));
+        return Ok(KategoriSayfasi { devam: false, ..ilk });
+    }
     if !arama.is_empty() {
         let adres = uclar().site_adresi(&uclar().arama, "", 0);
         let v = json_al(http, &adres, &[("searched_word", arama.chars().take(60).collect())]).await?;
