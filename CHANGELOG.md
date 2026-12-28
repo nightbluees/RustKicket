@@ -10,6 +10,17 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+### Changed
+
+- New stream loading screen: a single smooth ring with the real progress in the middle, and no explanatory text. The
+  percentage comes from what has actually happened (channel found, quality list received, connected, first data, buffer
+  filling), so it stops when the connection stalls and shows 100% only once the first picture is on screen. The mini player
+  shows the same ring, and if a stream stalls while playing, the ring shows how much of the buffer has refilled.
+
+### Fixed
+
+- The loading indicator no longer disappears for a moment, leaving a black picture, just before the stream starts.
+
 ## [0.10.0] — 2026-12-27 — Mini player
 
 ### Added

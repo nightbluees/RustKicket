@@ -11,6 +11,7 @@ use crate::kick::resmi_olmayan::KanalV2;
 use crate::kick::sohbet::{Mesaj, SohbetDurumu, SohbetOlayi};
 use crate::localization::{t, M};
 use crate::ui;
+use crate::video::acilis::{Acilis, Asama};
 use crate::video::kalite::Tercih;
 use crate::video::{Oynatici, VideoOlayi};
 use eframe::egui;
@@ -107,6 +108,14 @@ impl From<Kanal> for SeciliKanal {
             kategori_resmi: None,
         }
     }
+}
+
+/// Yükleme dairesinin o anki görünümü
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Yukleme {
+    /// Gerçek ilerleme; bilinmiyorsa None (daire döner, sayı yazılmaz)
+    pub yuzde: Option<u8>,
+    pub opaklik: f32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -210,6 +219,8 @@ pub struct Uygulama {
     /// Kanal açma isteği anı: ilk video karesine kadar geçen süre günlüğe yazılır (açılış hızı ölçümü)
     izleme_istegi: Option<Instant>,
     pub video_durumu: VideoDurumu,
+    /// Süren yayın açılışının gerçek ilerlemesi; yayın oynayınca None olur
+    pub acilis: Option<Acilis>,
     video_deneme: u32,
     yeniden_deneme: Option<Instant>,
     pub kaliteler: Vec<Varyant>,
@@ -417,6 +428,7 @@ impl Uygulama {
             onizleme: Default::default(),
             izleme_istegi: None,
             video_durumu: VideoDurumu::Yok,
+            acilis: None,
             video_deneme: 0,
             yeniden_deneme: None,
             kaliteler: Vec::new(),
@@ -1418,6 +1430,7 @@ impl Uygulama {
         // Video her zaman açık (Ayarlar'da yalnızca Video / Ses modu seçilir)
         self.video_durumu = VideoDurumu::Hazirlaniyor;
         self.izleme_istegi = Some(Instant::now());
+        self.acilis = Some(Acilis::yeni(Instant::now()));
         self.isci.gonder(Komut::KanalAc { slug: k.slug.clone() });
         // İzleyici sayısı hemen Kick'in gösterdiği kaynaktan sorulur (liste değeri dakikalarca eski olabilir).
         // Aynı kanalın yoklaması sürüyorsa (elle yenileme, yeniden deneme) baştan kurulmaz.
@@ -1513,6 +1526,7 @@ impl Uygulama {
         self.oynaticiyi_birak();
         self.video_doku = None;
         self.video_durumu = VideoDurumu::Yok;
+        self.acilis = None;
         self.video_deneme = 0;
         self.yeniden_deneme = None;
         self.kaliteler.clear();
@@ -1610,6 +1624,50 @@ impl Uygulama {
     fn oynaticiyi_birak(&mut self) {
         self.video = None;
         self.goruntu_yedegi = None;
+    }
+
+    /// Yayın açılışında bir aşama gerçekten tamamlandı
+    fn acilis_ulasti(&mut self, asama: Asama) {
+        if let Some(a) = &mut self.acilis {
+            let once = a.bitti();
+            a.ulasti(asama, Instant::now());
+            if a.bitti() && !once {
+                tracing::info!("yayın açılış aşamaları (ms):{}", a.sureler());
+            }
+        }
+    }
+
+    /// Yükleme dairesinde ne gösterilecek (None: daire yok). Yüzde yalnızca ölçülebiliyorsa verilir.
+    pub fn yukleme(&self) -> Option<Yukleme> {
+        if let Some(a) = &self.acilis {
+            return Some(Yukleme { yuzde: Some(a.yuzde()), opaklik: a.opaklik(Instant::now()) });
+        }
+        match &self.video_durumu {
+            // Oynarken takılma: tamponun gerçek doluluğu. Kareler akmayı sürdürüyorsa (anlık dalgalanma) gösterilmez.
+            VideoDurumu::Tampon(p) if self.son_kare.elapsed() >= TAKILMA_GOSTERGE => Some(Yukleme { yuzde: Some((*p).clamp(0, 99) as u8), opaklik: 1.0 }),
+            // Bağlantı bekleniyor: ilerleme bilinmiyor
+            VideoDurumu::Hazirlaniyor | VideoDurumu::YenidenDeneniyor => Some(Yukleme { yuzde: None, opaklik: 1.0 }),
+            _ => None,
+        }
+    }
+
+    /// Yükleme dairesini bir kare ilerlet
+    fn acilis_isle(&mut self, ctx: &egui::Context) {
+        if !matches!(self.video_durumu, VideoDurumu::Hazirlaniyor | VideoDurumu::Tampon(_) | VideoDurumu::Oynuyor) {
+            // Çevrimdışı, hata, yeniden deneme, duraklatma: süren bir açılış yok
+            self.acilis = None;
+        }
+        if let Some(a) = &mut self.acilis {
+            if a.ilerlet(Instant::now()) {
+                self.video_uyandir(ctx, YUKLEME_KARESI);
+            } else {
+                self.acilis = None;
+            }
+        } else if matches!(self.video_durumu, VideoDurumu::Tampon(_)) {
+            if let Some(kalan) = TAKILMA_GOSTERGE.checked_sub(self.son_kare.elapsed()) {
+                self.video_uyandir(ctx, kalan + Duration::from_millis(1));
+            }
+        }
     }
 
     /// Arkada açılan görüntülü oynatıcının ilk karesi geldiyse sesi ona devret; açılamadıysa her zamanki yolla yeniden aç
@@ -1818,6 +1876,11 @@ impl Uygulama {
                 self.video = Some(o);
                 self.oynatici_degisti();
                 self.video_durumu = VideoDurumu::Hazirlaniyor;
+                // Oynatıcı yeniden açılıyorsa (gecikme modu, canlıya yetişme) ilerleme de baştan başlar
+                if self.acilis.as_ref().is_none_or(|a| a.asama() >= Asama::Baglaniyor) {
+                    self.acilis = Some(Acilis::yeni(Instant::now()));
+                }
+                self.acilis_ulasti(Asama::Baglaniyor);
             }
             Err(e) => {
                 tracing::error!("video başlatılamadı: {e}");
@@ -2020,6 +2083,7 @@ impl Uygulama {
             ctx.request_repaint_after(Duration::from_millis(8));
         }
         let mut olaylar = Vec::new();
+        let mut ilk_kare = false;
         let yalniz_ses = self.yalniz_ses_caliyor();
         if let Some(v) = &self.video {
             while let Ok(o) = v.olaylar.try_recv() {
@@ -2053,6 +2117,7 @@ impl Uygulama {
                 }
                 self.son_kare = Instant::now();
                 self.kare_geldi = true;
+                ilk_kare = true;
                 // Görüntü geliyorsa bağlantı sağlam: sonraki kopmada bekleme yine en kısadan başlar
                 self.video_deneme = 0;
                 if matches!(self.video_durumu, VideoDurumu::Hazirlaniyor | VideoDurumu::Tampon(_)) {
@@ -2060,10 +2125,23 @@ impl Uygulama {
                 }
             }
         }
+        for o in &olaylar {
+            // Doluluk, aynı anda gelen ilk kareden önce işlenir
+            if let (VideoOlayi::Tampon(p), Some(a)) = (o, &mut self.acilis) {
+                a.tampon(*p, Instant::now());
+            }
+        }
+        if ilk_kare {
+            self.acilis_ulasti(Asama::Oynuyor);
+        }
         for o in olaylar {
             match &o {
+                VideoOlayi::Akis => self.acilis_ulasti(Asama::VeriGeldi),
                 // Ses modunda kare gelmez: hat oynamaya geçince oynuyor sayılır
                 VideoOlayi::Calisiyor => {
+                    if yalniz_ses {
+                        self.acilis_ulasti(Asama::Oynuyor);
+                    }
                     if yalniz_ses && matches!(self.video_durumu, VideoDurumu::Hazirlaniyor | VideoDurumu::Tampon(_)) {
                         self.video_durumu = VideoDurumu::Oynuyor;
                         self.video_deneme = 0;
@@ -2096,6 +2174,7 @@ impl Uygulama {
             self.isik_doku = None;
         }
         self.donan_videoyu_onar(ctx);
+        self.acilis_isle(ctx);
         // Canlıya yetişme: takılmalarda biriken gecikme eşiği aşınca canlı uca yeniden bağlan
         // (Kick'in web oynatıcısı hızlanarak yetişir; GStreamer'da canlı HLS hız değişimi güvenilir değil).
         // Ölçüm GStreamer'a konum sorar: saniyede 60 kez (her karede) değil, yarım saniyede bir yapılır.
@@ -2128,6 +2207,7 @@ impl Uygulama {
             if Instant::now() >= z {
                 self.yeniden_deneme = None;
                 self.video_durumu = VideoDurumu::Hazirlaniyor;
+                self.acilis = Some(Acilis::yeni(Instant::now()));
                 if let Some(k) = &self.secili {
                     self.isci.gonder(Komut::KanalAc { slug: k.slug.clone() });
                 }
@@ -2611,6 +2691,7 @@ impl Uygulama {
                         let (ses, goruntu): (Vec<Varyant>, Vec<Varyant>) = liste.into_iter().partition(|v| v.yalniz_ses());
                         self.ses_varyanti = ses.into_iter().next();
                         self.kaliteler = goruntu;
+                        self.acilis_ulasti(Asama::ListeAlindi);
                         let bant = self.kilit_bant();
                         match self.goruntu_yedegi.as_ref().map(|(o, _)| o).or(self.video.as_ref()) {
                             // Oynatıcı zaten açıksa seçili kaliteyi kilitle (yeniden açmadan)
@@ -2879,7 +2960,9 @@ impl Uygulama {
             // Çevrimdışı kanal yayına başladı: kalite listesi gelince oynatıcı açılabilsin (yoksa kart açık kalırdı)
             if self.video_durumu == VideoDurumu::Cevrimdisi {
                 self.video_durumu = VideoDurumu::Hazirlaniyor;
+                self.acilis = Some(Acilis::yeni(Instant::now()));
             }
+            self.acilis_ulasti(Asama::AdresAlindi);
             if self.kaliteler.is_empty() {
                 // Oynatıcı kalite listesi gelince açılır: seçili kalite ilk parçadan itibaren kilitli olur
                 // (önce rastgele bir kaliteyle başlayıp sonra geçiş yapmaz)
@@ -3533,6 +3616,10 @@ const ISINMA_EN_FAZLA: Duration = Duration::from_secs(3);
 const DONMA_SURESI: Duration = Duration::from_secs(30);
 /// Yeni açılan oynatıcının ilk kareyi getirmesi en çok bu kadar beklenir
 const ACILIS_SURESI: Duration = Duration::from_secs(45);
+/// Oynarken görüntü bu kadar durursa yükleme dairesi çıkar
+const TAKILMA_GOSTERGE: Duration = Duration::from_millis(250);
+/// Yükleme dairesi görünürken çizim aralığı
+const YUKLEME_KARESI: Duration = Duration::from_millis(16);
 
 /// Takılmalarla birikmiş gecikme bu süreyi aşınca canlıya yeniden bağlanılır
 const CANLIYA_YETIS_ESIGI: Duration = Duration::from_secs(6);

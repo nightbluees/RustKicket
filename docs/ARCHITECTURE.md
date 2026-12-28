@@ -34,7 +34,7 @@ app/src/
     sohbet.rs, izleyici.rs   canlı sohbet ve izleyici sayısı (Centrifugo)
     uclar.rs             resmî olmayan tüm adresler tek yerde
     kimlik.rs            Windows Kimlik Bilgisi Yöneticisi
-  video/               GStreamer playbin3 → appsink → egui dokusu; vekil.rs yerel HLS liste aracısı;
+  video/               GStreamer playbin3 → appsink → egui dokusu; acilis.rs açılışın gerçek ilerlemesi (yükleme yüzdesi); vekil.rs yerel HLS liste aracısı;
                        ortam.rs Sinematik ışık (kareden küçük bulanık doku)
                        kare.rs  Kare belleği havuzu (her karede yeni bellek ayrılmaz)
   ui/                  arayüz parçaları; ortak renk, köşe, düğme, menü ve giriş kutusu bileşenleri tema.rs'te,

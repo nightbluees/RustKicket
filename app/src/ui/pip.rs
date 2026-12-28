@@ -10,7 +10,7 @@
 //!
 //! Windows'a özgü kısım (`pencere`): en-boy oranını koruyan boyutlandırma (WM_SIZING), ekrana yerleştirme, yuvarlak köşe.
 
-use crate::app::{test_kancasi, Sayfa, Uygulama, VideoDurumu, KONTROL_GIZLEME};
+use crate::app::{test_kancasi, Sayfa, Uygulama, VideoDurumu, Yukleme, KONTROL_GIZLEME};
 use crate::localization::{self, M};
 use crate::ui::ikon::{self, Ikon};
 use crate::ui::{baslik_cubugu, tema};
@@ -66,6 +66,7 @@ enum Eylem {
 #[derive(Clone, PartialEq)]
 struct Bilgi {
     gorunum: Gorunum,
+    yukleme: Option<Yukleme>,
     yalniz_ses: bool,
     sessiz: bool,
     kanal: String,
@@ -117,6 +118,7 @@ impl Uygulama {
     fn pip_bilgisi(&self) -> Bilgi {
         Bilgi {
             gorunum: Gorunum::from(&self.video_durumu),
+            yukleme: self.yukleme(),
             yalniz_ses: self.yalniz_ses_caliyor(),
             sessiz: self.ayarlar.sessiz || self.ayarlar.ses <= 0.001,
             kanal: self.secili.as_ref().map(|k| if k.ad.is_empty() { k.slug.clone() } else { k.ad.clone() }).unwrap_or_default(),
@@ -298,7 +300,7 @@ fn ciz(ui: &mut egui::Ui, o: &mut Ortak) {
     if ustunde && taze {
         ctx.request_repaint_after(KONTROL_GIZLEME - gecen);
     }
-    durum_ciz(ui, &p, tam, &b, kontroller);
+    durum_ciz(ui, &p, tam, &b, o.doku.is_some(), kontroller);
     if kontroller {
         kontrolleri_ciz(ui, &p, tam, &b, &mut o.eylemler);
     }
@@ -323,7 +325,7 @@ fn goruntu_alani(tam: Rect, oran: f32) -> Rect {
 }
 
 /// Görüntünün üstündeki durum: yükleniyor, ses modu, çevrimdışı, hata
-fn durum_ciz(ui: &egui::Ui, p: &egui::Painter, tam: Rect, b: &Bilgi, kontroller: bool) {
+fn durum_ciz(ui: &egui::Ui, p: &egui::Painter, tam: Rect, b: &Bilgi, doku_var: bool, kontroller: bool) {
     let yazi = |m: M| {
         p.rect_filled(tam, 0.0, Color32::from_black_alpha(160));
         let g = p.layout(localization::m(m).to_string(), egui::FontId::new(13.0, tema::yari()), Color32::WHITE, tam.width() - 24.0);
@@ -332,14 +334,18 @@ fn durum_ciz(ui: &egui::Ui, p: &egui::Painter, tam: Rect, b: &Bilgi, kontroller:
     match b.gorunum {
         Gorunum::Cevrimdisi => yazi(M::KanalCevrimdisi),
         Gorunum::Hata => yazi(M::VideoKullanilamiyor),
-        Gorunum::Yukleniyor => tema::Cark::new().size(28.0).color(tema::VURGU()).paint_at(ui, Rect::from_center_size(tam.center(), vec2(28.0, 28.0))),
+        _ if b.yukleme.is_some() => {
+            if let Some(y) = b.yukleme {
+                tema::yukleme_dairesi(ui, p, tam.center(), 54.0_f32.min(tam.height() * 0.4), y, doku_var);
+            }
+        }
         _ if kontroller => {}
         _ if b.yalniz_ses => ikon::ciz(p, Rect::from_center_size(tam.center(), vec2(34.0, 34.0)), Ikon::Kulaklik, tema::VURGU()),
         Gorunum::Duraklatildi => {
             p.circle_filled(tam.center(), 24.0, Color32::from_black_alpha(150));
             ikon::ciz(p, Rect::from_center_size(tam.center(), vec2(22.0, 22.0)), Ikon::Oynat, Color32::WHITE);
         }
-        Gorunum::Oynuyor => {}
+        Gorunum::Oynuyor | Gorunum::Yukleniyor => {}
     }
 }
 

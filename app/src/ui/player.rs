@@ -74,7 +74,10 @@ fn video_alani(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, video
     if app.pip_acik() {
         mini_oynatici_ekrani(app, ui, &p, video, koseler);
         cizildi = true;
-    } else if app.yalniz_ses_caliyor() && matches!(app.video_durumu, VideoDurumu::Oynuyor | VideoDurumu::Duraklatildi | VideoDurumu::Tampon(_)) {
+    } else if app.yalniz_ses_caliyor()
+        && app.acilis.as_ref().is_none_or(|a| a.bitti())
+        && matches!(app.video_durumu, VideoDurumu::Oynuyor | VideoDurumu::Duraklatildi | VideoDurumu::Tampon(_))
+    {
         // Ses modu: görüntü yok; sabit (canlandırmasız, ek çizim yükü yok) bilgi ekranı
         ses_modu_ekrani(app, ui, &p, video, koseler);
         cizildi = true;
@@ -88,42 +91,33 @@ fn video_alani(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, video
         cizildi = true;
     }
 
-    // Durum mesajı
-    // Düşük gecikme modunda ilk yükleme (henüz kare yokken): bilgi + ayardan değiştirilebileceği
-    let dusuk_yukleme = !cizildi && app.ayarlar.dusuk_gecikme && !app.dusuk_gecici_kapali && !app.ayarlar.ses_modu;
-    let (b, a, donen) = match (&app.secili, &app.video_durumu) {
-        // Durumu mini pencere gösterir
-        _ if app.pip_acik() => (String::new(), String::new(), false),
-        (None, _) => (app.m(M::YayinSecilmedi).to_string(), app.m(M::YayinSecilmediAciklama).to_string(), false),
-        // Video bileşeni (ilk açılışta) uzun hazırlanıyor: kullanıcı donma sanmasın
-        (_, VideoDurumu::Hazirlaniyor) if app.video_bekliyor.is_some_and(|t| t.elapsed() > std::time::Duration::from_secs(2)) => {
-            (app.m(M::VideoBileseniHazirlaniyor).to_string(), app.m(M::VideoBileseniHazirlaniyorAciklama).to_string(), true)
+    // Yükleme dairesi ve durum yazısı (mini oynatıcı açıkken ikisini de o pencere gösterir)
+    let yukleme = app.yukleme().filter(|_| app.secili.is_some() && !app.pip_acik());
+    let (b, a) = match (&app.secili, &app.video_durumu) {
+        _ if app.pip_acik() => (String::new(), String::new()),
+        (None, _) => (app.m(M::YayinSecilmedi).to_string(), app.m(M::YayinSecilmediAciklama).to_string()),
+        // Yalnızca ilk kurulumdan sonra: Windows yeni dosyaları tararken yüzde uzun süre duruyor, nedeni yazılır
+        (_, VideoDurumu::Hazirlaniyor) if app.video_bekliyor.is_some_and(|t| t.elapsed() > std::time::Duration::from_secs(5)) => {
+            (app.m(M::VideoBileseniHazirlaniyor).to_string(), String::new())
         }
-        (_, VideoDurumu::Hazirlaniyor | VideoDurumu::Yok | VideoDurumu::Tampon(_)) if dusuk_yukleme => {
-            (app.m(M::DusukGecikmeYukleniyor).to_string(), app.m(M::DusukGecikmeYukleniyorAciklama).to_string(), true)
-        }
-        (_, VideoDurumu::Oynuyor | VideoDurumu::Duraklatildi) => (String::new(), String::new(), false),
-        (_, VideoDurumu::Hazirlaniyor | VideoDurumu::Yok) => (String::new(), String::new(), true),
-        (_, VideoDurumu::Tampon(_)) => (String::new(), String::new(), true),
-        (_, VideoDurumu::YenidenDeneniyor) => (app.m(M::VideoYenidenDeneniyor).to_string(), String::new(), true),
-        (_, VideoDurumu::Cevrimdisi) => (app.m(M::KanalCevrimdisi).to_string(), String::new(), false),
-        (_, VideoDurumu::Hata(e)) => (app.m(M::VideoKullanilamiyor).to_string(), e.clone(), false),
+        (_, VideoDurumu::YenidenDeneniyor) => (app.m(M::VideoYenidenDeneniyor).to_string(), String::new()),
+        (_, VideoDurumu::Cevrimdisi) => (app.m(M::KanalCevrimdisi).to_string(), String::new()),
+        (_, VideoDurumu::Hata(e)) => (app.m(M::VideoKullanilamiyor).to_string(), e.clone()),
+        _ => (String::new(), String::new()),
     };
     let mesaj_var = !b.is_empty();
-    if mesaj_var || donen {
-        if cizildi && mesaj_var {
-            p.rect_filled(video, koseler, Color32::from_black_alpha(150));
-        }
+    if cizildi && mesaj_var {
+        p.rect_filled(video, koseler, Color32::from_black_alpha(150));
+    }
+    if let Some(y) = yukleme {
+        let cap = 76.0_f32.min(video.height() * 0.34);
+        tema::yukleme_dairesi(ui, &p, video.center(), cap, y, cizildi && !mesaj_var);
         if mesaj_var {
-            p.text(video.center() - egui::vec2(0.0, 12.0), egui::Align2::CENTER_CENTER, b, egui::FontId::new(18.0, tema::yari()), tema::METIN());
-            p.text(video.center() + egui::vec2(0.0, 14.0), egui::Align2::CENTER_CENTER, a, egui::FontId::proportional(13.0), SOLUK());
+            p.text(video.center() + egui::vec2(0.0, cap / 2.0 + 26.0), egui::Align2::CENTER_CENTER, b, egui::FontId::proportional(14.0), SOLUK());
         }
-        if donen {
-            let r = egui::Rect::from_center_size(video.center() + egui::vec2(0.0, if mesaj_var { 46.0 } else { 0.0 }), egui::vec2(34.0, 34.0));
-            // paint_at: yerleşimde yer KAPLAMAZ. (Önceden `ui.put` imleci videonun ortasına taşıyordu; yayın
-            // yüklenirken kanal başlığı ve "Hakkında" videonun üstüne biniyordu.)
-            tema::Cark::new().size(34.0).color(VURGU()).paint_at(ui, r);
-        }
+    } else if mesaj_var {
+        p.text(video.center() - egui::vec2(0.0, 12.0), egui::Align2::CENTER_CENTER, b, egui::FontId::new(18.0, tema::yari()), tema::METIN());
+        p.text(video.center() + egui::vec2(0.0, 14.0), egui::Align2::CENTER_CENTER, a, egui::FontId::proportional(13.0), SOLUK());
     }
     if app.video_durumu == VideoDurumu::Duraklatildi && !app.pip_acik() {
         let r = egui::Rect::from_center_size(video.center(), egui::vec2(72.0, 72.0));

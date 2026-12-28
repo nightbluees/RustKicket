@@ -6,6 +6,8 @@
 use eframe::egui;
 use std::sync::{mpsc, Arc, Mutex};
 
+#[cfg_attr(not(feature = "video"), allow(dead_code))]
+pub mod acilis;
 pub mod kalite;
 #[cfg_attr(not(feature = "video"), allow(dead_code))]
 mod kare;
@@ -26,6 +28,8 @@ pub struct GecikmeModu {
 #[derive(Debug, Clone)]
 #[cfg_attr(not(feature = "video"), allow(dead_code))]
 pub enum VideoOlayi {
+    /// Yayından ilk veri geldi, ses ve görüntü izleri belli oldu
+    Akis,
     /// Tamponlama yüzdesi
     Tampon(i32),
     /// Hat oynatma durumuna geçti (ses modunda kare gelmediği için "oynuyor" buradan anlaşılır)
@@ -659,7 +663,10 @@ mod gst_oynatici {
                                 gonder(VideoOlayi::Hata(e.error().to_string()));
                             }
                             Some(MessageView::Eos(_)) => gonder(VideoOlayi::Bitti),
-                            Some(MessageView::StreamCollection(c)) => *izler2.lock().unwrap_or_else(|x| x.into_inner()) = Some(c.stream_collection()),
+                            Some(MessageView::StreamCollection(c)) => {
+                                *izler2.lock().unwrap_or_else(|x| x.into_inner()) = Some(c.stream_collection());
+                                gonder(VideoOlayi::Akis);
+                            }
                             Some(MessageView::Buffering(b)) => yuzde = Some(b.percent()),
                             Some(MessageView::StateChanged(d))
                                 if d.current() == gst::State::Playing && d.src().is_some_and(|k| k.downcast_ref::<gst::Pipeline>().is_some()) =>

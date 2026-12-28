@@ -748,6 +748,50 @@ pub fn iskelet_cubuk(ui: &mut egui::Ui, genislik: f32, yukseklik: f32) {
     ui.painter().rect_filled(r, yukseklik.min(8.0) / 2.0 + 2.0, renk);
 }
 
+/// Yayın yükleme dairesi: incelerek sönen, dönen bir yay ve ortasında gerçek ilerleme yüzdesi. `p`ye çizilir, yer kaplamaz.
+/// `zemin`: altında görüntü varsa okunaklı kalması için koyu bir daire konur.
+pub fn yukleme_dairesi(ui: &egui::Ui, p: &egui::Painter, merkez: egui::Pos2, cap: f32, y: crate::app::Yukleme, zemin: bool) {
+    const DILIM: u32 = 56;
+    /// Yayın uzunluğu ve dönüş hızı (tur, tur/sn)
+    const UZUNLUK: f32 = 0.62;
+    const HIZ: f64 = 1.05;
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(16));
+    let kalin = (cap * 0.055).max(2.0) / 2.0;
+    let r = cap / 2.0 - kalin;
+    if zemin {
+        p.circle_filled(merkez, cap / 2.0 + cap * 0.16, Color32::from_black_alpha(150).gamma_multiply(y.opaklik));
+    }
+    // Sayı 1 turdan küçük tutulur: uzun süre açık kalan uygulamada f32 duyarlığı bozulmasın
+    let bas = (ui.input(|i| i.time) * HIZ).fract() as f32;
+    let kenar = 1.0 / ui.ctx().pixels_per_point();
+    let mut m = egui::Mesh::default();
+    for i in 0..=DILIM {
+        // 0 = kuyruk (ince, saydam), 1 = baş
+        let f = i as f32 / DILIM as f32;
+        let yon = egui::Vec2::angled((bas + UZUNLUK * f) * std::f32::consts::TAU);
+        let yari_en = kalin * (0.15 + 0.85 * f);
+        let renk = VURGU().gamma_multiply(f.powf(0.8) * y.opaklik);
+        // Kenarlar yumuşatılır: dıştan içe saydam, dolu, dolu, saydam
+        for (uzaklik, renk) in [(yari_en + kenar, Color32::TRANSPARENT), (yari_en, renk), (-yari_en, renk), (-yari_en - kenar, Color32::TRANSPARENT)] {
+            m.colored_vertex(merkez + yon * (r + uzaklik), renk);
+        }
+        if i > 0 {
+            let s = i * 4;
+            for k in 0..3 {
+                m.add_triangle(s + k - 4, s + k - 3, s + k);
+                m.add_triangle(s + k - 3, s + k + 1, s + k);
+            }
+        }
+    }
+    p.add(egui::Shape::mesh(m));
+    // Yuvarlak baş
+    p.circle_filled(merkez + egui::Vec2::angled((bas + UZUNLUK) * std::f32::consts::TAU) * r, kalin, VURGU().gamma_multiply(y.opaklik));
+    if let Some(n) = y.yuzde {
+        let metin = crate::ui::guncelleme::yuzde(u64::from(n), crate::localization::aktif_dil());
+        p.text(merkez, egui::Align2::CENTER_CENTER, metin, FontId::new((cap * 0.2).max(11.0), yari()), Color32::WHITE.gamma_multiply(y.opaklik));
+    }
+}
+
 /// Yükleniyor çarkı. `egui::Spinner` ekranın yenileme hızında (ör. 165 Hz) tüm arayüzü yeniden çizdiriyordu; bu çark
 /// 30 kare/sn ister ve gözle aynı akıcılıkta döner.
 #[derive(Default)]
