@@ -53,7 +53,6 @@ pub fn doku_guncelle(ctx: &egui::Context, doku: &mut Option<egui::TextureHandle>
 
 #[cfg(feature = "video")]
 mod gst_oynatici {
-    use super::vekil::ISLEME_PAYI_SN;
     use super::*;
     use gstreamer as gst;
     use gstreamer::prelude::*;
@@ -239,128 +238,6 @@ mod gst_oynatici {
     /// Tampon dolana kadar en fazla bu kadar beklenir
     const TAMPON_EN_FAZLA_SN: u64 = 8;
 
-    /// Bu süre boyunca tampon canlı hızdan belirgin hızlı dolmuyorsa hazır veri bitmiş, canlı uca ulaşılmıştır
-    const INME_PENCERESI: std::time::Duration = std::time::Duration::from_millis(160);
-
-    /// Ayrıştırıcıda bekleyen veri (sn): ses ve görüntüden az olanı
-    fn tampon_seviyesi(demux: &gst::Element) -> f64 {
-        ["current-level-time-video", "current-level-time-audio"]
-            .iter()
-            .filter(|ad| demux.find_property(ad).is_some())
-            .map(|ad| demux.property::<u64>(ad))
-            .filter(|s| *s > 0)
-            .min()
-            .unwrap_or(0) as f64
-            / 1e9
-    }
-
-    /// `kesme`den (akış saati, ns) önceki ses/görüntü çıkışa verilmez: açılışta tamponun fazlası böyle atlanır. 0: henüz karar
-    /// verilmedi. Sınırı geçen ilk veriyle süzgeç kendini kaldırır (sonraki atlamalarda saat sıfırdan başlayabilir).
-    fn atlama_suzgeci(pad: &gst::Pad, kesme: Arc<AtomicU64>) {
-        pad.add_probe(gst::PadProbeType::BUFFER, move |pad, bilgi| {
-            let sinir = kesme.load(Ordering::Relaxed);
-            if sinir == 0 {
-                return gst::PadProbeReturn::Ok;
-            }
-            let akis_saati = bilgi.buffer().and_then(|b| b.pts()).and_then(|p| {
-                let olay = pad.sticky_event::<gst::event::Segment>(0)?;
-                olay.segment().downcast_ref::<gst::ClockTime>()?.to_running_time(p)
-            });
-            match akis_saati {
-                Some(t) if t.nseconds() < sinir => gst::PadProbeReturn::Drop,
-                Some(_) => gst::PadProbeReturn::Remove,
-                None => gst::PadProbeReturn::Ok,
-            }
-        });
-    }
-
-    /// Bağlantı hızı en az bu kadarlık (sn) video inerken ve en az bu süre boyunca ölçülür (hat kurulurken inmiş veri bir anda
-    /// belirir: çok kısa ölçüm hızı olduğundan yüksek gösterir)
-    const OLCUM_VERISI_SN: f64 = 0.8;
-    const OLCUM_SURESI: std::time::Duration = std::time::Duration::from_millis(40);
-
-    /// Hızlı açılışta hattın PAUSED olması en çok bu kadar beklenir
-    const HAZIRLIK_SINIRI: std::time::Duration = std::time::Duration::from_secs(4);
-
-    /// Canlı uca bu kadar yaklaşınca hazır verinin tamamı inmiş sayılır (sn)
-    const UC_PAYI_SN: f64 = 0.5;
-
-    /// HIZLI AÇILIŞ: tampon hedefe ulaşınca, hâlâ inmekte olan hazır veri varsa bekle; sonra hedefin fazlasını göstermeden
-    /// atla. Böylece hazır parçadan başlamak canlıya uzaklığı artırmaz. Ne kadar veri olduğu listeden bilinir (`plan`).
-    /// En geç, üretilmekte olan parçadan başlansa tamponun dolacağı anda oynatılır: yavaş bağlantı açılışı uzatmaz.
-    ///
-    /// Hat PAUSED iken çağrılır; oynatma başlangıç saati (`start_time`) ileri alınır. GStreamer canlı HLS'te ileri atlamayı
-    /// (seek) reddettiği için bu yol.
-    fn fazlayi_atla(playbin: &gst::Element, demux: &gst::Element, plan: super::vekil::AcilisPlani, hedef_sn: f64, kesme: &AtomicU64, dur: &AtomicBool) {
-        let bas = std::time::Instant::now();
-        let en_gec = hedef_sn - plan.yas.unwrap_or(0.0) + ISLEME_PAYI_SN;
-        let mut seviye = tampon_seviyesi(demux);
-        let hedefe_ulasma = plan.an.elapsed().as_millis();
-        let mut yavas = 0;
-        while !dur.load(Ordering::Relaxed) {
-            std::thread::sleep(INME_PENCERESI);
-            let yeni = tampon_seviyesi(demux);
-            yavas = if yeni - seviye < INME_PENCERESI.as_secs_f64() * 2.0 { yavas + 1 } else { 0 };
-            seviye = yeni;
-            let gecen = plan.an.elapsed().as_secs_f64();
-            // Beklenen kadar veri indiyse hemen; değilse (yaş bilinmiyor ya da Kick bu yayını geç işliyor) inme iki ölçüm üst üste
-            // yavaşlayınca canlı uca ulaşılmıştır. Tek ölçüm yetmez: parçalar arasında kısa duraklama olur
-            let beklenen = plan.yas.map(|yas| yas + plan.on_sure + gecen - ISLEME_PAYI_SN - UC_PAYI_SN);
-            let indi = yavas >= 2 || (yavas == 1 && beklenen.is_some_and(|b| seviye >= b));
-            if indi || gecen >= en_gec {
-                break;
-            }
-        }
-        // İlk karenin çözülmesi (yavaş ekran kartı) henüz bitmemiş olabilir: atlama yalnızca PAUSED iken yapılabilir
-        let mut durum = playbin.state(gst::ClockTime::from_mseconds(100)).1;
-        while durum != gst::State::Paused && bas.elapsed() < HAZIRLIK_SINIRI && !dur.load(Ordering::Relaxed) {
-            durum = playbin.state(gst::ClockTime::from_mseconds(100)).1;
-        }
-        let seviye = tampon_seviyesi(demux);
-        let fazla = seviye - hedef_sn;
-        let baslangic = playbin.start_time().unwrap_or(gst::ClockTime::ZERO);
-        tracing::info!(
-            "hızlı açılış: önden {} parça ({:.1} sn), yaş {:.1?}, tampon {seviye:.2} sn, atlanan {:.2} sn, hedefe {hedefe_ulasma} ms, bekleme {} ms ({durum:?})",
-            plan.on_parca,
-            plan.on_sure,
-            plan.yas,
-            fazla.max(0.0),
-            bas.elapsed().as_millis()
-        );
-        if fazla < 0.1 || durum != gst::State::Paused {
-            kesme.store(1, Ordering::Relaxed);
-            return;
-        }
-        let yeni = baslangic + gst::ClockTime::from_nseconds((fazla * 1e9) as u64);
-        kesme.store(yeni.nseconds(), Ordering::Relaxed);
-        playbin.set_start_time(yeni);
-    }
-
-    fn hizli_acilisi_bitir_atlamadan(demux: Option<gst::Element>, esik_ms: u64, kesme: &AtomicU64) {
-        kesme.store(1, Ordering::Relaxed);
-        if let Some(d) = demux {
-            d.set_property("high-watermark-time", esik_ms * gst::ClockTime::MSECOND.nseconds());
-        }
-    }
-
-    /// Hızlı açılışın son adımı: gerekiyorsa fazlayı atla, süzgeci bırak, üst eşiği her zamanki değerine getir
-    fn hizli_acilisi_bitir(
-        playbin: &gst::Element,
-        demux: Option<gst::Element>,
-        plan: Option<super::vekil::AcilisPlani>,
-        esik_ms: u64,
-        kesme: &AtomicU64,
-        dur: &AtomicBool,
-    ) {
-        match (&demux, plan.filter(|p| p.on_parca > 0)) {
-            (Some(d), Some(plan)) => {
-                fazlayi_atla(playbin, d, plan, esik_ms as f64 / 1000.0, kesme, dur);
-                d.set_property("high-watermark-time", esik_ms * gst::ClockTime::MSECOND.nseconds());
-            }
-            _ => kesme.store(1, Ordering::Relaxed),
-        }
-    }
-
     /// HLS ayrıştırıcı tamponu (sn): (en fazla, oynatmaya başlama eşiği).
     /// Değerler ölçümle belirlendi. Test için RUSTKICKET_TEST_TAMPON="a,b".
     fn tampon_suresi_ms(dusuk: bool, kademe: u32) -> (u64, u64) {
@@ -528,7 +405,7 @@ mod gst_oynatici {
         kare: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
         sayac: Arc<AtomicU64>,
         (gorunur, pencere): (Arc<AtomicBool>, Arc<Mutex<egui::ViewportId>>),
-        (isik, isik_gerekli, kesme): (Arc<Mutex<Option<egui::ColorImage>>>, Arc<AtomicBool>, Arc<AtomicU64>),
+        (isik, isik_gerekli): (Arc<Mutex<Option<egui::ColorImage>>>, Arc<AtomicBool>),
     ) -> Result<(gst::Element, bool), String> {
         let w = genislik.max(160);
         let gpu_tanimi = format!(
@@ -560,16 +437,6 @@ mod gst_oynatici {
             gst_app::AppSinkCallbacks::builder()
                 .new_sample(move |s| {
                     let ornek = s.pull_sample().map_err(|_| gst::FlowError::Eos)?;
-                    // Hızlı açılışta atlanan bölümden, süzgeçten önce çıkışa ulaşmış ilk kare: gösterilmez, sayılmaz (yoksa
-                    // yayın birkaç saniye eski, donuk bir kareyle "açılmış" görünürdü)
-                    let sinir = kesme.load(Ordering::Relaxed);
-                    if sinir > 1 {
-                        let pts = ornek.buffer().and_then(|b| b.pts());
-                        let saat = ornek.segment().and_then(|b| b.downcast_ref::<gst::ClockTime>()?.to_running_time(pts));
-                        if saat.is_some_and(|t| t.nseconds() < sinir) {
-                            return Ok(gst::FlowSuccess::Ok);
-                        }
-                    }
                     // Akışın canlı olduğu (donma bekçisi) kare sayacından anlaşılır: pencere gizliyken kare hiç
                     // işlenmese de sayılır
                     sayac.fetch_add(1, Ordering::Relaxed);
@@ -683,7 +550,6 @@ mod gst_oynatici {
             let pencere = Arc::new(Mutex::new(egui::ViewportId::ROOT));
             let isik: Arc<Mutex<Option<egui::ColorImage>>> = Arc::new(Mutex::new(None));
             let isik_gerekli = Arc::new(AtomicBool::new(false));
-            let kesme = Arc::new(AtomicU64::new(0));
             let olcek = if yalniz_ses {
                 // video/text bayrakları kaldırılır: görüntü akışı seçilmez, çözülmez
                 playbin.set_property_from_str("flags", "audio+soft-volume");
@@ -693,7 +559,7 @@ mod gst_oynatici {
                 // videonun üstüne kendi yazı tipiyle çiziyor ve eksik glifler "06 29" gibi kutucuklar olarak
                 // görünüyordu. Metin izi seçilmez, çözülmez, çizilmez (biraz da işlemci tasarrufu).
                 playbin.set_property_from_str("flags", "video+audio+soft-volume");
-                let isik = (isik.clone(), isik_gerekli.clone(), kesme.clone());
+                let isik = (isik.clone(), isik_gerekli.clone());
                 Some(goruntu_hatti(&ctx, &playbin, genislik, kare.clone(), kare_sayaci.clone(), (goruntu_gerekli.clone(), pencere.clone()), isik)?)
             };
             let (olcek, gpu) = match olcek {
@@ -757,16 +623,6 @@ mod gst_oynatici {
             ses_ogesi.set_property("volume", ses.clamp(0.0, 1.0));
             ses_ogesi.set_property("mute", sessiz);
             playbin.set_property("audio-filter", &ses_ogesi);
-            // Hızlı açılış: yalnızca düşük gecikmede (kararlı mod zaten hazır parçalardan başlar)
-            let hizli = dusuk && super::vekil::hizli_acilis();
-            if hizli {
-                let goruntu = (!yalniz_ses).then(|| playbin.property::<Option<gst::Element>>("video-sink")).flatten();
-                for pad in [Some(&ses_ogesi), goruntu.as_ref()].into_iter().flatten().filter_map(|e| e.static_pad("sink")) {
-                    atlama_suzgeci(&pad, kesme.clone());
-                }
-            }
-            let demux3 = demux.clone();
-            let vekil_durumu = vekil.as_ref().map(|v| v.durum.clone());
 
             let (gonder, olaylar) = mpsc::channel();
             let dur = Arc::new(AtomicBool::new(false));
@@ -787,8 +643,6 @@ mod gst_oynatici {
             let iz_degisimi: Arc<Mutex<Option<std::time::Instant>>> = Arc::new(Mutex::new(None));
             let (izler2, iz_degisimi2) = (izler.clone(), iz_degisimi.clone());
             let mut ertelenen: Option<i32> = None;
-            let mut esik_yukseldi = false;
-            let (mut hiz_olculdu, mut hiz_baslangic) = (yalniz_ses, None::<(std::time::Instant, f64)>);
             // Ses modu: görüntü izini bırakma isteği bekliyor mu, en son ne zaman denendi
             let (mut ses_secilecek, mut ses_denemesi) = (false, None::<std::time::Instant>);
             let veri_yolu_is = std::thread::Builder::new()
@@ -798,8 +652,6 @@ mod gst_oynatici {
                         let _ = gonder.send(o);
                         crate::arkaplan::uyandir(&ctx);
                     };
-                    let demux_al = || demux3.lock().unwrap_or_else(|x| x.into_inner()).as_ref().and_then(|w| w.upgrade());
-                    let plan_al = || vekil_durumu.as_ref().and_then(|v| *v.acilis.lock().unwrap_or_else(|x| x.into_inner()));
                     let tampon_gunlugu = std::env::var_os("RUSTKICKET_TEST_TAMPON_GUNLUK").is_some();
                     while !dur2.load(Ordering::Relaxed) {
                         let msg = veri_yolu.timed_pop(gst::ClockTime::from_mseconds(250));
@@ -808,8 +660,6 @@ mod gst_oynatici {
                             tampon_duraklatti = false;
                             if ilk_dolum_bitti {
                                 bb2.fetch_add(tampon_baslangic.elapsed().as_millis() as u64, Ordering::Relaxed);
-                            } else if let (true, Some(pb)) = (hizli, pb2.upgrade()) {
-                                hizli_acilisi_bitir(&pb, demux_al(), plan_al(), esik_ms, &kesme, &dur2);
                             }
                             ilk_dolum_bitti = true;
                             if let (Some(pb), false) = (pb2.upgrade(), kd2.load(Ordering::Relaxed)) {
@@ -859,28 +709,6 @@ mod gst_oynatici {
                         // Ağdan gelen veri bitince oynatmayı tampon dolana kadar beklet: aksi halde görüntü takılır, ses kopar ve
                         // senkron bozulur (GStreamer'ın önerdiği yöntem).
                         let Some(yuzde) = yuzde else { continue };
-                        // Hızlı açılışta indirme eşikte durmaz: önden istenen parçanın ardından üretilmekte olan da hemen insin
-                        if hizli && !esik_yukseldi && !ilk_dolum_bitti {
-                            if let (Some(d), true) = (demux_al(), plan_al().is_some_and(|p| p.on_parca > 0)) {
-                                esik_yukseldi = true;
-                                d.set_property("high-watermark-time", tampon_ms * gst::ClockTime::MSECOND.nseconds());
-                            }
-                        }
-                        // Bağlantı hızı, açılışta hazır veri inerken tamponun dolma hızından öğrenilir (sonraki açılışın yolu için)
-                        let olculecek = vekil_durumu.as_ref().filter(|_| !hiz_olculdu).zip(if hiz_olculdu { None } else { demux_al() });
-                        if let Some((v, d)) = olculecek {
-                            let seviye = tampon_seviyesi(&d);
-                            let (t0, s0) = *hiz_baslangic.get_or_insert_with(|| (std::time::Instant::now(), seviye));
-                            let yeterli_yas = OLCUM_VERISI_SN + 2.0 * ISLEME_PAYI_SN;
-                            let hazir_veri_var = !dusuk || plan_al().is_some_and(|p| p.on_parca > 0 || p.yas.is_some_and(|y| y > yeterli_yas));
-                            if seviye - s0 >= OLCUM_VERISI_SN && t0.elapsed() >= OLCUM_SURESI {
-                                hiz_olculdu = true;
-                                let bit_hizi = *v.bit_hizi.lock().unwrap_or_else(|x| x.into_inner());
-                                if let Some(b) = bit_hizi.filter(|_| hazir_veri_var) {
-                                    super::vekil::baglanti_hizi_yaz((seviye - s0) * b / t0.elapsed().as_secs_f64(), onizleme);
-                                }
-                            }
-                        }
                         if tampon_gunlugu {
                             tracing::info!(
                                 "test-tampon {yuzde} duraklatti={tampon_duraklatti} ilk={ilk_dolum_bitti} iz_degisiyor={iz_degisiyor} t={:.1}",
@@ -912,8 +740,6 @@ mod gst_oynatici {
                                 tampon_duraklatti = false;
                                 if ilk_dolum_bitti {
                                     bb2.fetch_add(tampon_baslangic.elapsed().as_millis() as u64, Ordering::Relaxed);
-                                } else if hizli {
-                                    hizli_acilisi_bitir(&pb, demux_al(), plan_al(), esik_ms, &kesme, &dur2);
                                 }
                                 if !kd2.load(Ordering::Relaxed) {
                                     let _ = pb.set_state(gst::State::Playing);
@@ -921,10 +747,6 @@ mod gst_oynatici {
                             }
                         }
                         if yuzde >= 100 {
-                            if hizli && !ilk_dolum_bitti && kesme.load(Ordering::Relaxed) == 0 {
-                                // Hat hiç duraklatılmadan doldu: atlanacak an geçti, yalnızca açılış ayarları kapatılır
-                                hizli_acilisi_bitir_atlamadan(demux_al(), esik_ms, &kesme);
-                            }
                             ilk_dolum_bitti = true;
                         }
                         gonder(VideoOlayi::Tampon(yuzde));
@@ -1307,16 +1129,6 @@ pub use gst_oynatici::{canli_hat_sayisi, gst_surumu, hazir_mi, hazirla_arkada, h
 mod olcum {
     use super::*;
 
-    /// Önceki açılışta öğrenilmiş bağlantı hızı: RUSTKICKET_OLCUM_HIZ (Mbit/sn); RUSTKICKET_OLCUM_ZORLA=1 → ayar "Hızlı"
-    fn hizi_yukle() {
-        if let Some(h) = std::env::var("RUSTKICKET_OLCUM_HIZ").ok().and_then(|v| v.parse::<f64>().ok()) {
-            vekil::baglanti_hizi_yaz(h * 1e6, false);
-        }
-        if std::env::var("RUSTKICKET_OLCUM_ZORLA").is_ok_and(|v| v == "1") {
-            vekil::hizli_acilis_ayarla(vekil::HizliAcilis::Acik);
-        }
-    }
-
     #[test]
     #[ignore]
     fn olcum() {
@@ -1325,15 +1137,11 @@ mod olcum {
         let sure: u64 = std::env::var("RUSTKICKET_OLCUM_SN").ok().and_then(|v| v.parse().ok()).unwrap_or(40);
         let _ = tracing_subscriber::fmt().with_max_level(tracing::Level::INFO).try_init();
         let _ = rustls::crypto::ring::default_provider().install_default();
-        // İsteğe bağlı: kalite kilidi (bit/sn), uygulamadaki gibi
-        let bant = std::env::var("RUSTKICKET_OLCUM_BANT").ok().and_then(|v| v.parse().ok());
-        hizi_yukle();
         let bas = std::time::Instant::now();
         let ctx = egui::Context::default();
-        let o = Oynatici::baslat(ctx, &url, 0.0, true, 1280, bant, false, GecikmeModu { dusuk, kademe: 0 }).expect("başlatılamadı");
+        let o = Oynatici::baslat(ctx, &url, 0.0, true, 640, None, false, GecikmeModu { dusuk, kademe: 0 }).expect("başlatılamadı");
         let mut ilk_kare: Option<f64> = None;
         let mut son_sn = 0;
-        let (mut bosluk, mut kare_sn, mut son_kare) = (Vec::new(), Vec::new(), 0);
         while bas.elapsed().as_secs() < sure {
             while let Ok(ol) = o.olaylar.try_recv() {
                 if let VideoOlayi::Tampon(y) = ol {
@@ -1351,12 +1159,6 @@ mod olcum {
             let s = bas.elapsed().as_secs();
             if s != son_sn {
                 son_sn = s;
-                if ilk_kare.is_some() {
-                    bosluk.extend(o.ses_denetimi().0);
-                    let k = o.kare_sayisi();
-                    kare_sn.push(k - son_kare);
-                    son_kare = k;
-                }
                 println!(
                     "{:6.2} sn  konum={:?} gecikme={:?} takılma={}",
                     bas.elapsed().as_secs_f64(),
@@ -1367,7 +1169,6 @@ mod olcum {
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
-        println!("ses boşluğu {bosluk:?}\nkare/sn {kare_sn:?}");
         println!("SONUÇ: dusuk={dusuk} ilk_kare={ilk_kare:?} takılma={} gecikme={:?}", o.yeniden_tampon_sayisi(), o.gecikme_sn());
     }
 
@@ -1401,7 +1202,6 @@ mod olcum {
     fn mod_gecisi() {
         let _ = tracing_subscriber::fmt().with_max_level(tracing::Level::INFO).try_init();
         let _ = rustls::crypto::ring::default_provider().install_default();
-        hizi_yukle();
         let (url, kaliteler) = yayin_bul();
         let ses_bant = kaliteler.iter().find(|k| k.yalniz_ses()).map(|k| k.bant).or_else(|| kaliteler.iter().map(|k| k.bant).min());
         let gmod = GecikmeModu { dusuk: std::env::var("RUSTKICKET_OLCUM_DUSUK").is_ok_and(|v| v == "1"), kademe: 0 };
@@ -1452,7 +1252,6 @@ mod olcum {
         const OTURMA_SN: u64 = 8;
         let _ = tracing_subscriber::fmt().with_max_level(tracing::Level::WARN).try_init();
         let _ = rustls::crypto::ring::default_provider().install_default();
-        hizi_yukle();
         let (url, kaliteler) = yayin_bul();
         let bant = kaliteler.iter().find(|k| k.yalniz_ses()).map(|k| k.bant).or_else(|| kaliteler.iter().map(|k| k.bant).min());
         let tur: usize = std::env::var("RUSTKICKET_OLCUM_TUR").ok().and_then(|v| v.parse().ok()).unwrap_or(3);
@@ -1519,7 +1318,6 @@ mod olcum {
         let tur: u32 = std::env::var("RUSTKICKET_STRES_TUR").ok().and_then(|v| v.parse().ok()).unwrap_or(120);
         let _ = tracing_subscriber::fmt().with_max_level(tracing::Level::WARN).try_init();
         let _ = rustls::crypto::ring::default_provider().install_default();
-        hizi_yukle();
         let ctx = egui::Context::default();
         let mut tohum = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos() as u64 | 1;
         let mut rastgele = move |n: u64| {

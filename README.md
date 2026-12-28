@@ -78,7 +78,6 @@ Kick makes some categories (for example Slots & Casino) unavailable on some conn
 In **Low latency** mode (the default), RustKicket usually plays about **3–4 seconds** behind the broadcast. A standard HLS player starts three target durations back, which is about 18 seconds on Kick.
 
 - **Starts at the live edge.** Kick's playlists announce upcoming video segments in advance (`EXT-X-PREFETCH`), and standard players ignore those lines. RustKicket uses them: playback starts in the segment that is still being produced, and the data is played as it arrives.
-- **Opens quickly.** On a fast connection the buffer is filled from segments that are already finished, and the surplus is skipped before playback starts, so the stream opens sooner without falling further behind. You can change this in Settings → Video.
 - **A buffer that adapts.** It starts at 3 seconds. If your connection stalls, it grows in steps up to 8 seconds, then shrinks again and returns to the live edge.
 - **Measured, not estimated.** The delay is calculated from the broadcast timestamps in the stream and shown live in the player bar.
 - **Picture quality is not traded for speed.** Quality is never lowered automatically, and it is the same in both modes. **Stable** mode plays further back, for unreliable connections.

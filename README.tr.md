@@ -78,7 +78,6 @@ Kick bazı kategorileri (ör. Slots & Casino) bazı bağlantılara kapatıyor. R
 **Düşük gecikme** modunda (varsayılan) RustKicket yayını genellikle yaklaşık **3–4 saniye** geriden oynatır. Standart bir HLS oynatıcısı üç hedef süre geriden başlar; bu, Kick'te yaklaşık 18 saniye eder.
 
 - **Canlı uçtan başlar.** Kick'in yayın listeleri sıradaki video parçalarını önceden bildirir (`EXT-X-PREFETCH`); standart oynatıcılar bu satırları yok sayar. RustKicket bunları kullanır: oynatma, hâlâ üretilmekte olan parçadan başlar ve veri geldikçe oynatılır.
-- **Çabuk açılır.** Hızlı bağlantıda tampon, hazır parçalardan doldurulur ve fazlası oynatma başlamadan atlanır; yayın canlıdan daha geride kalmadan daha çabuk açılır. Ayarlar → Video'dan değiştirilebilir.
 - **Bağlantıya uyum sağlayan tampon.** 3 saniyeyle başlar. Bağlantı takılırsa kademe kademe 8 saniyeye kadar büyür, sonra yeniden küçülür ve canlı uca döner.
 - **Tahmin değil, ölçüm.** Gecikme, yayının içindeki zaman damgalarından hesaplanır ve oynatıcı çubuğunda canlı olarak gösterilir.
 - **Hız için görüntü kalitesinden ödün verilmez.** Kalite hiçbir zaman otomatik düşürülmez ve iki modda da aynıdır. **Kararlı** mod, zayıf bağlantılar için daha geriden oynatır.

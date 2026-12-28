@@ -32,8 +32,6 @@ pub struct Ayarlar {
     /// gecikme 6 sn açılış verdi.) Eski kayıttaki `dusuk_gecikme: true` okunmasın diye ad değişti.
     #[serde(rename = "dusuk_gecikme_v2")]
     pub dusuk_gecikme: bool,
-    /// Düşük gecikmede yayını daha çabuk açma (varsayılan: internet hızına göre kendiliğinden)
-    pub hizli_acilis: crate::video::vekil::HizliAcilis,
     /// Sinematik ışıklandırma: videonun arkasında görüntünün renklerinde yumuşak ışık. İlk açılışta açık; eski ayar dosyalarında
     /// bu alan olmadığı için onlarda da açık gelir.
     pub ortam_modu: bool,
@@ -59,9 +57,6 @@ pub struct Ayarlar {
     pub onerilen_gizli: bool,
     /// En son çalışan sürüm: değiştiyse açılışta "güncellendi" bildirimi gösterilir
     pub son_calisan_surum: String,
-    /// Son yayın açılışında ölçülen bağlantı hızı. Uygulamanın ilk açtığı yayın da hızlı açılabilsin
-    /// diye saklanır; hiçbir yere gönderilmez.
-    pub baglanti_hizi: Option<crate::video::vekil::BaglantiHizi>,
 }
 
 impl Default for Ayarlar {
@@ -77,7 +72,6 @@ impl Default for Ayarlar {
             kalite: String::new(),
             ses_modu: false,
             dusuk_gecikme: true,
-            hizli_acilis: Default::default(),
             ortam_modu: true,
             client_id: String::new(),
             tema: crate::ui::tema::TemaTuru::Amoled,
@@ -88,7 +82,6 @@ impl Default for Ayarlar {
             gecmis: Default::default(),
             onerilen_gizli: false,
             son_calisan_surum: String::new(),
-            baglanti_hizi: None,
         }
     }
 }

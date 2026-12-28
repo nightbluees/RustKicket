@@ -78,7 +78,6 @@ Kick no ofrece algunas categorías (por ejemplo, Slots & Casino) en ciertas cone
 En el modo **Baja latencia** (el predeterminado), RustKicket suele reproducir con unos **3–4 segundos** de retraso respecto a la emisión. Un reproductor HLS estándar empieza tres duraciones objetivo más atrás, lo que en Kick son unos 18 segundos.
 
 - **Empieza en el borde del directo.** Las listas de reproducción de Kick anuncian por adelantado los próximos segmentos de vídeo (`EXT-X-PREFETCH`), y los reproductores estándar ignoran esas líneas. RustKicket las usa: la reproducción empieza en el segmento que aún se está produciendo y los datos se reproducen a medida que llegan.
-- **Se abre rápido.** Con una conexión rápida, el búfer se llena con segmentos ya terminados y lo que sobra se omite antes de empezar, así la emisión se abre antes sin quedarse más atrás. Puedes cambiarlo en Ajustes → Vídeo.
 - **Un búfer que se adapta.** Empieza en 3 segundos. Si la conexión se corta, crece por pasos hasta 8 segundos; después vuelve a reducirse y regresa al borde del directo.
 - **Medida, no estimada.** El retraso se calcula con las marcas de tiempo de la propia emisión y se muestra en vivo en la barra del reproductor.
 - **La calidad de imagen no se sacrifica por velocidad.** La calidad nunca se reduce automáticamente y es la misma en ambos modos. El modo **Estable** reproduce con más retraso, para conexiones poco fiables.

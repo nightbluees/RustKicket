@@ -225,26 +225,6 @@ fn video(ui: &mut egui::Ui, app: &mut Uygulama) {
         app.gecikme_modu_ayarla(ui.ctx(), dusuk);
     }
     parca::dipnot(ui, app.m(M::GecikmeAciklama));
-
-    // Kararlı mod zaten hazır parçalardan başlar: orada etkisi olmayan ayar gösterilmez
-    if app.ayarlar.dusuk_gecikme {
-        use crate::video::vekil::HizliAcilis as H;
-        parca::bolum(ui, app.m(M::HizliBaslik));
-        let mut hizli = app.ayarlar.hizli_acilis;
-        parca::grup(ui, |ui| {
-            for (h, ad, metin) in [
-                (H::Otomatik, M::HizliOto, M::HizliOtoAciklama),
-                (H::Acik, M::HizliAcik, M::HizliAcikAciklama),
-                (H::Kapali, M::HizliKapali, M::HizliKapaliAciklama),
-            ] {
-                if parca::secenek(ui, app.m(ad), app.m(metin), app.ayarlar.hizli_acilis == h) {
-                    hizli = h;
-                }
-            }
-        });
-        app.hizli_acilis_ayarla(hizli);
-        parca::dipnot(ui, app.m(M::HizliAciklama));
-    }
 }
 
 fn hesap(ui: &mut egui::Ui, app: &mut Uygulama) {

@@ -10,20 +10,6 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
-## [0.12.0] — 2026-12-28 — Faster low-latency start
-
-### Added
-
-- New "Stream start speed" setting (Settings → Video, for Low latency mode): Automatic, Fast or Normal. Automatic is the
-  default and uses the faster start only when your connection is quick enough, about 50 Mbps for a 1080p stream. There is
-  no separate speed test: the speed is measured while streams open and is kept only on your computer.
-
-### Changed
-
-- Streams open sooner in Low latency mode on fast connections: in side-by-side tests the first picture came after about
-  2 seconds instead of 3.3, and the slowest start took 2.6 seconds instead of 4.5. The delay from live stays the same. On
-  slower connections streams open as before.
-
 ## [0.11.0] — 2026-12-28 — Full-area theater mode, lighter audio mode
 
 ### Changed
