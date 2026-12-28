@@ -65,6 +65,8 @@ https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
 
 O Kick deixa algumas categorias (por exemplo, Slots & Casino) indisponíveis em certas conexões. O RustKicket avisa quando isso acontece e não contorna a restrição.
 
+**Minha visualização conta?** Até onde pudemos verificar, assistir pelo RustKicket ainda não soma ao número de espectadores do canal. O site do Kick informa seus espectadores por uma conexão própria, e não conhecemos nenhum meio oficial para que aplicativos de terceiros façam o mesmo. Imitar o site poderia parecer um bot de visualizações, por isso o RustKicket não faz isso. Adicionaremos esse suporte quando o Kick permitir. Até lá, se você quiser ser contado, assista pelo site do Kick.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/images/themes-light.png">

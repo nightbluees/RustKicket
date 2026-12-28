@@ -65,6 +65,8 @@ https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
 
 Kick bazı kategorileri (ör. Slots & Casino) bazı bağlantılara kapatıyor. RustKicket böyle bir durumda bunu açıkça yazar, kısıtı aşmaz.
 
+**İzlemem sayılıyor mu?** Görebildiğimiz kadarıyla RustKicket'tan izlemek şu an kanalın izleyici sayısına eklenmiyor. Kick'in sitesi izleyicilerini kendine ait bir bağlantıyla bildiriyor; üçüncü taraf uygulamalar için bildiğimiz resmî bir yol yok. Siteyi taklit etmek izleyici botu gibi görünebileceği için RustKicket bunu yapmaz. Kick izin verdiğinde bu desteği ekleyeceğiz. O zamana kadar izleyici sayısına katılmak isterseniz yayını Kick'in sitesinden izleyebilirsiniz.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/images/themes-light.png">

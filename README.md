@@ -65,6 +65,8 @@ https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
 
 Kick makes some categories (for example Slots & Casino) unavailable on some connections. RustKicket tells you when that happens and does not bypass it.
 
+**Do my views count?** As far as we can tell, watching in RustKicket does not currently add to a channel's viewer count. Kick's website reports its viewers over a connection of its own, and we know of no official way for third-party apps to do the same. Imitating the website could look like a view bot, so RustKicket doesn't do it. We will add support once Kick allows it. Until then, if you want to be counted, watch on Kick's website.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/images/themes-light.png">

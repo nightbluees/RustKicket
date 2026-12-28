@@ -67,6 +67,8 @@ https://github.com/user-attachments/assets/5e5dd6bb-17c6-4648-be42-80ede45722f1
 
 يجعل Kick بعض الفئات (مثل Slots & Casino) غير متاحة على بعض الاتصالات. يخبرك RustKicket عند حدوث ذلك ولا يتجاوز هذا القيد.
 
+**هل تُحتسب مشاهدتي؟** بحسب ما تمكنّا من التحقق منه، لا تُضاف المشاهدة عبر RustKicket حاليًا إلى عدد مشاهدي القناة. يُبلغ موقع Kick عن مشاهديه عبر اتصال خاص به، ولا نعرف طريقة رسمية تتيح لتطبيقات الطرف الثالث القيام بالأمر نفسه. وقد يبدو تقليد الموقع كأنه برنامج لزيادة المشاهدات، لذلك لا يفعل RustKicket ذلك. سنضيف هذا الدعم عندما يسمح Kick به. وحتى ذلك الحين، إذا أردت أن تُحتسب مشاهدتك، فشاهد البث على موقع Kick.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/images/themes-light.png">
