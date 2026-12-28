@@ -29,11 +29,13 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
             // Sinematik ışık sayfanın en altındadır (kenar boşluklarına da yayılır): yeri şimdi ayrılır, videonun
             // konumu yerleşimden sonra belli olunca doldurulur
             app.isik_yeri_ayir(ui);
-            // Normal görünüm ve tiyatro: sayfa kaydırılır (tiyatroda da "Hakkında"ya inilebilir)
-            kaydirilabilir_sayfa(app, ui, &ctx);
-            return;
+            if !app.tiyatro {
+                kaydirilabilir_sayfa(app, ui, &ctx);
+                return;
+            }
         }
-        // Tam ekran: tüm alanı doldur (görüntü içinde oranı korunur)
+        // Tam ekran ve tiyatro: yalnızca video, tüm alanı doldurur (görüntü içinde oranı korunur). Tiyatroda kanal bilgisi ve
+        // takip düğmesi Kick'in sitesindeki gibi görünmez; Esc ya da T normal görünüme döndürür
         let alan = ui.available_rect_before_wrap();
         let video = egui::Rect::from_min_size(alan.min, egui::vec2(alan.width(), alan.height().max(120.0)));
         video_alani(app, ui, &ctx, video);
@@ -585,15 +587,8 @@ fn anahtar_satiri(ui: &mut egui::Ui, ikon_turu: Ikon, metin: &str, acik: &mut bo
 /// Normal görünüm: video üstte, altında kanal başlığı ve "Hakkında" kartı; sayfa kaydırılır.
 fn kaydirilabilir_sayfa(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context) {
     let alan = ui.available_rect_before_wrap();
-    let tiyatro = app.tiyatro;
-    if tiyatro {
-        // Tiyatro: video kenardan kenara; kaydırma çubuğu yer ayırmaz (yalnızca fare yaklaşınca belirir),
-        // bilgi sütunu zaten kenarlardan içeride olduğu için hiçbir şeyi örtmez
-        ui.spacing_mut().scroll = egui::style::ScrollStyle::floating();
-    } else {
-        // Sağdaki takip düğmesi / izleyici sayısı / kartlar kaydırma çubuğuna yapışmasın
-        ui.spacing_mut().scroll.bar_inner_margin = 12.0;
-    }
+    // Sağdaki takip düğmesi / izleyici sayısı / kartlar kaydırma çubuğuna yapışmasın
+    ui.spacing_mut().scroll.bar_inner_margin = 12.0;
     tema::kaydirma(ui, egui::ScrollArea::vertical().auto_shrink([false, false]).id_salt("izle_sayfasi"), |ui| {
         let w = ui.available_width();
         // Başlık ve "Hakkında" videonun sütununa hizalanır (video yükseklikten dolayı daraldığında
@@ -602,14 +597,6 @@ fn kaydirilabilir_sayfa(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Conte
         if app.video_durumu == VideoDurumu::Cevrimdisi {
             // Yayında değil: oynatıcı yerine çevrimdışı kartı
             cevrimdisi_karti(app, ui, w);
-        } else if tiyatro {
-            // Tiyatro: video tüm genişliği kaplar; altta başlık satırının üst kısmı görünür kalır ki
-            // aşağıda içerik olduğu belli olsun (görüntü video alanı içinde oranını korur)
-            let h = (alan.height() - 96.0).max(160.0);
-            let (video, _) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::hover());
-            video_alani(app, ui, ctx, video);
-            // Bilgi sütunu kenarlara yapışmaz; çok geniş ekranda da okunabilir genişlikte kalır
-            sutun = (w - 2.0 * 28.0).min(1400.0).max(w.min(420.0));
         } else {
             // Video, başlık satırı görünür kalacak şekilde ekrana sığar
             let h = (w * 9.0 / 16.0).min((alan.height() - 118.0).max(160.0));

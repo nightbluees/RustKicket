@@ -18,6 +18,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
   shows the same ring, and if a stream stalls while playing, the ring shows how much of the buffer has refilled.
 - The live latency setting now explains both modes in plain language: how far behind live each one plays (about 3-5 seconds
   for Low latency, about 20-30 seconds for Stable), why, and what to expect in return. How the modes work has not changed.
+- Theater mode now shows only the video, filling the whole area next to the chat like on the Kick website. The channel info
+  and follow button below the video are back when you leave theater mode (T or Esc).
 
 ### Fixed
 
