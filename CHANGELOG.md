@@ -16,6 +16,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
   percentage comes from what has actually happened (channel found, quality list received, connected, first data, buffer
   filling), so it stops when the connection stalls and shows 100% only once the first picture is on screen. The mini player
   shows the same ring, and if a stream stalls while playing, the ring shows how much of the buffer has refilled.
+- The live latency setting now explains both modes in plain language: how far behind live each one plays (about 3-5 seconds
+  for Low latency, about 20-30 seconds for Stable), why, and what to expect in return. How the modes work has not changed.
 
 ### Fixed
 

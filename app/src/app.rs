@@ -389,9 +389,10 @@ impl Uygulama {
             kat_devam: false,
             kat_ek_yukleniyor: false,
             takip_hepsi: false,
-            // Test kancası: RUSTKICKET_TEST_AYAR=gorunum|hakkinda → ayarlar o sekmede açık başlar
+            // Test kancası: RUSTKICKET_TEST_AYAR=gorunum|video|hakkinda → ayarlar o sekmede açık başlar
             ayar_sekmesi: match std::env::var("RUSTKICKET_TEST_AYAR").as_deref() {
                 Ok("gorunum") => crate::ui::settings::AyarSekmesi::Gorunum,
+                Ok("video") => crate::ui::settings::AyarSekmesi::Video,
                 Ok("hakkinda") => crate::ui::settings::AyarSekmesi::Hakkinda,
                 _ => Default::default(),
             },
