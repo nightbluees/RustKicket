@@ -232,6 +232,9 @@ mod gst_oynatici {
     /// Ses moduna geçişte ayrıştırıcının iz değiştirmesine tanınan süre (ölçülen: 30–170 ms)
     const IZ_DEGISIM_SURESI: std::time::Duration = std::time::Duration::from_millis(1500);
 
+    /// Ses modunda açılırken görüntü izini bırakma isteği geri çevrilirse bu aralıkla yinelenir
+    const SES_SECIM_ARALIGI: std::time::Duration = std::time::Duration::from_millis(100);
+
     /// Tampon dolana kadar en fazla bu kadar beklenir
     const TAMPON_EN_FAZLA_SN: u64 = 8;
 
@@ -478,6 +481,17 @@ mod gst_oynatici {
         Ok((olcek, gpu))
     }
 
+    /// Yayındaki ses izlerinin kimlikleri
+    fn ses_izleri(c: &gst::StreamCollection) -> Vec<gst::glib::GString> {
+        c.iter().filter(|a| a.stream_type().contains(gst::StreamType::AUDIO)).filter_map(|a| a.stream_id()).collect()
+    }
+
+    /// Hatta yalnızca ses izlerini seç: görüntü çözülmez. false: ses izi yok ya da istek reddedildi (seçim değişmez).
+    fn yalniz_sesi_sec(playbin: &gst::Element, c: &gst::StreamCollection) -> bool {
+        let ses = ses_izleri(c);
+        !ses.is_empty() && playbin.send_event(gst::event::SelectStreams::new(ses.iter().map(|s| s.as_str())))
+    }
+
     impl Oynatici {
         /// `yalniz_ses`: SES MODU — görüntü hattı hiç kurulmaz (çözücü, renk dönüştürme, ölçekleme, doku yükleme
         /// yok); playbin yalnızca sesi çözer. Çağıran ayrıca yalnızca-ses varyantına kilitler (görüntü indirilmez).
@@ -629,6 +643,8 @@ mod gst_oynatici {
             let iz_degisimi: Arc<Mutex<Option<std::time::Instant>>> = Arc::new(Mutex::new(None));
             let (izler2, iz_degisimi2) = (izler.clone(), iz_degisimi.clone());
             let mut ertelenen: Option<i32> = None;
+            // Ses modu: görüntü izini bırakma isteği bekliyor mu, en son ne zaman denendi
+            let (mut ses_secilecek, mut ses_denemesi) = (false, None::<std::time::Instant>);
             let veri_yolu_is = std::thread::Builder::new()
                 .name(if onizleme { "rustkicket-onizleme-bus" } else { "rustkicket-video-bus" }.into())
                 .spawn(move || {
@@ -664,8 +680,14 @@ mod gst_oynatici {
                             }
                             Some(MessageView::Eos(_)) => gonder(VideoOlayi::Bitti),
                             Some(MessageView::StreamCollection(c)) => {
-                                *izler2.lock().unwrap_or_else(|x| x.into_inner()) = Some(c.stream_collection());
+                                let c = c.stream_collection();
+                                ses_secilecek = yalniz_ses;
+                                *izler2.lock().unwrap_or_else(|x| x.into_inner()) = Some(c);
                                 gonder(VideoOlayi::Akis);
+                            }
+                            // Hattın gerçekte seçtiği izler: görüntü hâlâ seçiliyse istek yinelenir
+                            Some(MessageView::StreamsSelected(s)) if yalniz_ses => {
+                                ses_secilecek = s.streams().any(|a| a.stream_type().contains(gst::StreamType::VIDEO));
                             }
                             Some(MessageView::Buffering(b)) => yuzde = Some(b.percent()),
                             Some(MessageView::StateChanged(d))
@@ -674,6 +696,15 @@ mod gst_oynatici {
                                 gonder(VideoOlayi::Calisiyor)
                             }
                             Some(_) => {}
+                        }
+                        // Ses modunda açılış: "flags" görüntüyü yalnızca ÇIKIŞA bağlamaz, playbin3 yine de çözer (ekran kartı boşuna
+                        // çalışırdı). İzler belli olur olmaz yalnız ses seçilir. Hat o an isteği geri çevirebilir: yeniden denenir.
+                        if ses_secilecek && ses_denemesi.is_none_or(|t| t.elapsed() >= SES_SECIM_ARALIGI) {
+                            ses_denemesi = Some(std::time::Instant::now());
+                            let c = izler2.lock().unwrap_or_else(|x| x.into_inner()).clone();
+                            if let (Some(pb), Some(c)) = (pb2.upgrade(), c) {
+                                ses_secilecek = !yalniz_sesi_sec(&pb, &c);
+                            }
                         }
                         // Ağdan gelen veri bitince oynatmayı tampon dolana kadar beklet: aksi halde görüntü takılır, ses kopar ve
                         // senkron bozulur (GStreamer'ın önerdiği yöntem).
@@ -821,13 +852,12 @@ mod gst_oynatici {
         /// 2'sinde hat 1,5 sn sonra tamamen duruyor (ses de). Görüntüye dönüş yeni hatla yapılır (`Uygulama::ses_modu_ayarla`).
         pub fn sese_gec(&self, bant: Option<u64>) -> bool {
             let Some(c) = self.izler.lock().unwrap_or_else(|x| x.into_inner()).clone() else { return false };
-            let ses: Vec<_> = c.iter().filter(|a| a.stream_type().contains(gst::StreamType::AUDIO)).filter_map(|a| a.stream_id()).collect();
-            if ses.is_empty() {
+            if ses_izleri(&c).is_empty() {
                 return false;
             }
             self.goruntu_gerekli(false);
             *self.iz_degisimi.lock().unwrap_or_else(|x| x.into_inner()) = Some(std::time::Instant::now());
-            if !self.playbin.send_event(gst::event::SelectStreams::new(ses.iter().map(|s| s.as_str()))) {
+            if !yalniz_sesi_sec(&self.playbin, &c) {
                 return false;
             }
             self.kalite_kilitle(bant);
@@ -964,6 +994,30 @@ mod gst_oynatici {
                 });
             }
             (std::mem::take(&mut BOSLUK.lock().unwrap()), COZULEN.swap(0, Ordering::Relaxed))
+        }
+
+        /// Yalnızca test: hattaki görüntü çözücülere (varsa) giren parçaları `sayac`ta say. Sık çağrılır: çözücü açılışta
+        /// sonradan eklenir. Dönüş: hatta görüntü çözücü var mı.
+        #[cfg(test)]
+        pub fn goruntu_cozuculeri_say(&self, sayac: &Arc<AtomicU64>) -> bool {
+            let bin = self.playbin.downcast_ref::<gst::Bin>().expect("playbin");
+            let mut var = false;
+            for e in bin.iterate_recurse().into_iter().flatten().filter(|e| e.factory().is_some_and(|f| f.name().contains("264dec"))) {
+                var = true;
+                let pad = e.static_pad("sink").expect("çözücü girişi");
+                // SAFETY: anahtar yalnızca burada ve hep `bool` ile kullanılır
+                unsafe {
+                    if pad.data::<bool>("sayiliyor").is_none() {
+                        pad.set_data("sayiliyor", true);
+                        let s = sayac.clone();
+                        pad.add_probe(gst::PadProbeType::BUFFER, move |_, _| {
+                            s.fetch_add(1, Ordering::Relaxed);
+                            gst::PadProbeReturn::Ok
+                        });
+                    }
+                }
+            }
+            var
         }
 
         /// Oynatma konumu (saniye, akış zamanı; yalnızca test günlüğü için)
@@ -1186,6 +1240,69 @@ mod olcum {
         let (duraklama, _, cozulen) = izle("ses", sure);
         assert!(duraklama < 2000);
         assert_eq!(cozulen, 0, "görüntü hâlâ çözülüyor");
+    }
+
+    /// SES MODUNDA AÇILIŞ: yayın doğrudan ses modunda açılır, iki gecikme modunda RUSTKICKET_OLCUM_TUR (3) kez ve hepsi birlikte.
+    /// Görüntü çözücüye (varsa) açılış anından sonra hiç veri gitmemeli, ses kesilmeden akmalı.
+    /// `cargo test --release ses_acilisi -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn ses_acilisi() {
+        /// Açılışın oturması: izler seçilmeden yola çıkmış birkaç parça bu sürede çözücüye ulaşabilir
+        const OTURMA_SN: u64 = 8;
+        let _ = tracing_subscriber::fmt().with_max_level(tracing::Level::WARN).try_init();
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let (url, kaliteler) = yayin_bul();
+        let bant = kaliteler.iter().find(|k| k.yalniz_ses()).map(|k| k.bant).or_else(|| kaliteler.iter().map(|k| k.bant).min());
+        let tur: usize = std::env::var("RUSTKICKET_OLCUM_TUR").ok().and_then(|v| v.parse().ok()).unwrap_or(3);
+        let sure: u64 = std::env::var("RUSTKICKET_OLCUM_SN").ok().and_then(|v| v.parse().ok()).unwrap_or(40);
+        let isler: Vec<_> = (0..tur * 2)
+            .map(|i| {
+                let url = url.clone();
+                std::thread::spawn(move || {
+                    let gmod = GecikmeModu { dusuk: i % 2 == 0, kademe: 0 };
+                    let bas = std::time::Instant::now();
+                    let o = Oynatici::baslat(egui::Context::default(), &url, 0.0, true, 1280, bant, true, gmod).expect("başlatılamadı");
+                    let sayac = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+                    let (mut cozucu, mut acilis, mut acilista, mut son, mut en_uzun, mut en_uzun_sonra) = (false, None, 0, 0.0, 0, 0);
+                    let mut degisti = bas;
+                    while bas.elapsed().as_secs() < sure {
+                        while let Ok(ol) = o.olaylar.try_recv() {
+                            assert!(!matches!(ol, VideoOlayi::Hata(_) | VideoOlayi::Bitti), "{i}: {ol:?}");
+                        }
+                        cozucu |= o.goruntu_cozuculeri_say(&sayac);
+                        let k = o.konum_sn().unwrap_or(0.0);
+                        if k > son + 0.001 {
+                            if acilis.is_none() && k > 0.5 {
+                                acilis = Some(bas.elapsed().as_millis());
+                            } else if bas.elapsed().as_secs() < OTURMA_SN {
+                                en_uzun = en_uzun.max(degisti.elapsed().as_millis());
+                            } else {
+                                en_uzun_sonra = en_uzun_sonra.max(degisti.elapsed().as_millis());
+                            }
+                            (son, degisti) = (k, std::time::Instant::now());
+                        }
+                        if bas.elapsed().as_secs() < OTURMA_SN {
+                            acilista = sayac.load(std::sync::atomic::Ordering::Relaxed);
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                    let cozulen = sayac.load(std::sync::atomic::Ordering::Relaxed);
+                    println!(
+                        "{i} dusuk={}: açılış {acilis:?} ms, konum {son:.1}, en uzun duraklama ilk {OTURMA_SN} sn {en_uzun} ms, sonra {en_uzun_sonra} ms, takılma {}, gecikme {:.1?}, çözücü var={cozucu}, açılışta giren {acilista}, toplam {cozulen}",
+                        gmod.dusuk,
+                        o.yeniden_tampon_sayisi(),
+                        o.gecikme_sn()
+                    );
+                    (acilis, degisti.elapsed().as_millis(), cozulen - acilista)
+                })
+            })
+            .collect();
+        for (i, is) in isler.into_iter().enumerate() {
+            let (acilis, durali, cozulen) = is.join().expect("ölçüm");
+            assert!(acilis.is_some() && durali < 2000, "{i}: ses akmıyor");
+            assert_eq!(cozulen, 0, "{i}: görüntü hâlâ çözülüyor");
+        }
     }
 
     /// STRES: Gözat önizlemesinde hızlı kart geçişi ve art arda kanal açıp kapatmanın arayüzsüz benzetimi. Hatlar

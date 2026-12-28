@@ -22,6 +22,7 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 ### Fixed
 
 - The loading indicator no longer disappears for a moment, leaving a black picture, just before the stream starts.
+- Opening a stream in audio mode no longer decodes the hidden picture on the graphics card.
 
 ## [0.10.0] — 2026-12-27 — Mini player
 
