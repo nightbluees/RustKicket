@@ -10,6 +10,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-28 — Faster low-latency start
+
 ### Added
 
 - New "Stream start speed" setting (Settings → Video, for Low latency mode): Automatic, Fast or Normal. Automatic is the
