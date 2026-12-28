@@ -10,6 +10,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-28 — Full-area theater mode, lighter audio mode
+
 ### Changed
 
 - New stream loading screen: a single smooth ring with the real progress in the middle, and no explanatory text. The
