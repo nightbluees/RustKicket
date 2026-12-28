@@ -78,6 +78,8 @@ fn main() -> eframe::Result {
     let _ = std::thread::Builder::new().name("onbellek-temizlik".into()).spawn(onbellek::temizle);
     let yol = config::Ayarlar::varsayilan_yol();
     let ayarlar = config::Ayarlar::yukle(&yol);
+    video::vekil::hizli_acilis_ayarla(ayarlar.hizli_acilis);
+    video::vekil::kayitli_hizi_yukle(ayarlar.baglanti_hizi.clone());
     let baslik = localization::t(ayarlar.dil, localization::M::UygulamaAdi);
 
     let secenekler = eframe::NativeOptions {

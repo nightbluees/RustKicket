@@ -78,6 +78,7 @@ O Kick deixa algumas categorias (por exemplo, Slots & Casino) indisponíveis em 
 No modo **Baixa latência** (o padrão), o RustKicket costuma reproduzir cerca de **3–4 segundos** atrás da transmissão. Um player HLS padrão começa três durações-alvo atrás, o que no Kick dá cerca de 18 segundos.
 
 - **Começa na borda ao vivo.** As playlists do Kick anunciam com antecedência os próximos segmentos de vídeo (`EXT-X-PREFETCH`), e os players padrão ignoram essas linhas. O RustKicket as utiliza: a reprodução começa no segmento que ainda está sendo produzido, e os dados são reproduzidos conforme chegam.
+- **Abre rápido.** Em uma conexão rápida, o buffer é preenchido com segmentos já concluídos e o excedente é descartado antes da reprodução, então a transmissão abre mais cedo sem ficar mais atrás. Você pode mudar isso em Configurações → Vídeo.
 - **Um buffer que se adapta.** Começa em 3 segundos. Se a conexão travar, ele cresce em etapas até 8 segundos; depois volta a diminuir e retorna à borda ao vivo.
 - **Medida, não estimada.** O atraso é calculado pelas marcações de tempo da própria transmissão e exibido ao vivo na barra do player.
 - **A qualidade da imagem não é trocada por velocidade.** A qualidade nunca é reduzida automaticamente e é a mesma nos dois modos. O modo **Estável** reproduz mais atrás, para conexões instáveis.

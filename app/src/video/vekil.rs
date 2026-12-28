@@ -11,7 +11,7 @@
 //!   `#EXT-X-SERVER-CONTROL:HOLD-BACK` eklenir. GStreamer canlı başlangıcı listenin SONUNDAN HOLD-BACK geriye gidip o
 //!   noktayı içeren parçanın başına yuvarlayarak seçer. Listenin sonundaki 2 PREFETCH parçası GELECEKTİR (ilki
 //!   üretilmekte, ikincisi henüz başlamadı); bu yüzden HOLD-BACK = PREFETCH sayısı × ortalama − 0,25 sn → başlangıç
-//!   tam olarak ÜRETİLMEKTE OLAN parçanın başı (canlı uç). 5 Aralık hatası: HOLD-BACK 0,5 parçaydı → başlangıç
+//!   tam olarak ÜRETİLMEKTE OLAN parçanın başı (canlı uç). Bağlantı hızlıysa açılışta daha geriden başlanır (`acilis_plani`). 5 Aralık hatası: HOLD-BACK 0,5 parçaydı → başlangıç
 //!   henüz başlamamış İKİNCİ prefetch parçasına düşüyordu → 8–13 sn yükleme ekranı, sıfıra yakın tampon, takılma.
 //!   Tampon eşiği HOLD-BACK'ten bağımsız, açıkça verilir (`KADEME_TAMPON_SN`, hlsdemux2 high-watermark-time).
 //!   `#EXT-X-TARGETDURATION` en uzun parçanın yuvarlanmışına indirilir (Kick 6 → 4): hlsdemux2 listeyi hedef süre
@@ -50,6 +50,23 @@ pub struct VekilDurumu {
     pub saat_farki: Mutex<Option<f64>>,
     /// Son görülen ortalama parça süresi (sn)
     pub ort_parca: Mutex<Option<f64>>,
+    /// Oynatılan kalitenin bit hızı (bit/sn)
+    pub bit_hizi: Mutex<Option<f64>>,
+    /// Hızlı açılış: ilk listede bir kez hesaplanır, sonra değişmez
+    pub acilis: Mutex<Option<AcilisPlani>>,
+}
+
+/// Oynatmanın hangi parçadan başlayacağı (bkz. `acilis_plani`)
+#[derive(Debug, Clone, Copy)]
+pub struct AcilisPlani {
+    /// Üretilmekte olan parçadan önce istenen HAZIR parça sayısı
+    pub on_parca: usize,
+    /// Üretilmekte olan parçanın başından beri geçen süre (sn); bilinmiyorsa None
+    pub yas: Option<f64>,
+    /// Önden istenen parçaların toplam süresi (sn)
+    pub on_sure: f64,
+    /// Listenin alındığı an
+    pub an: std::time::Instant,
 }
 
 /// Kademe → canlı uçta tutulan tampon (sn). Kick'in kendi oynatıcısı ~2 sn tutuyor; gerçek ağda (5 Aralık raporu)
@@ -70,6 +87,33 @@ fn pdt_coz(s: &str) -> Option<f64> {
         s.get(19..).and_then(|k| k.strip_prefix('.')).map(|k| k.chars().take_while(|c| c.is_ascii_digit()).collect::<String>()).filter(|k| !k.is_empty());
     let ek = kesir.and_then(|k| format!("0.{k}").parse::<f64>().ok()).unwrap_or(0.0);
     Some(tam + ek)
+}
+
+/// Hızlı açılış ayarı (Ayarlar → Video)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum HizliAcilis {
+    /// Yalnızca bu ağda ölçülmüş hız yetiyorsa
+    #[default]
+    Otomatik,
+    /// Hız bilinmese ya da yetmese de
+    Acik,
+    Kapali,
+}
+
+static HIZLI_ACILIS: Mutex<HizliAcilis> = Mutex::new(HizliAcilis::Otomatik);
+
+/// Seçim bir sonraki yayın açılışından itibaren geçerlidir
+pub fn hizli_acilis_ayarla(h: HizliAcilis) {
+    *HIZLI_ACILIS.lock().unwrap_or_else(|e| e.into_inner()) = h;
+}
+
+fn hizli_acilis_secimi() -> HizliAcilis {
+    *HIZLI_ACILIS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Hızlı açılış denenebilir mi (ölçümde eski davranışla karşılaştırmak için ortam değişkeniyle de kapatılır)
+pub fn hizli_acilis() -> bool {
+    hizli_acilis_secimi() != HizliAcilis::Kapali && std::env::var_os("RUSTKICKET_TEST_ESKI_ACILIS").is_none()
 }
 
 /// Göreli adresi taban adrese göre mutlak yap
@@ -248,12 +292,115 @@ pub fn liste_ozellikleri(metin: &str) -> ListeOzellikleri {
     oz
 }
 
-/// Varyant listesini düşük gecikme için dönüştür. Dönen: (yeni liste, özellikler, ilk parçanın yayın saati)
-pub fn varyant_donustur(metin: &str, taban: &str) -> (String, ListeOzellikleri, Option<f64>) {
+/// Yayın saati ile parçanın gerçekten inebildiği an arasındaki pay (Kick'in işleme süresi, sn; ölçülen ~0,6)
+pub const ISLEME_PAYI_SN: f64 = 0.6;
+/// Hazır parça yalnızca bağlantı yayının bit hızının en az bu katıysa istenir. Altında canlı uca yetişmek uzun sürer: 28 Aralık
+/// ölçümünde 3,4 katta açılış kısalmadı, gecikme 3,4 → 7,2 sn oldu.
+const EN_AZ_HIZ_KATI: f64 = 6.0;
+/// Fazladan parça indirmenin sabit maliyeti (ek istek, fazlanın atlanması; sn)
+const EK_PARCA_MALIYETI_SN: f64 = 0.35;
+
+/// Bağlantının son ölçülen hızı ve ölçüldüğü ağ: başka ağa (ör. telefonun internetine) geçilince eski hız kullanılmaz
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct BaglantiHizi {
+    pub mbit: u32,
+    /// Bilgisayarın yerel ağ adresinin ilk üç bölümü (ör. "192.168.1"); yalnızca bu bilgisayarda durur
+    pub ag: String,
+}
+
+/// Son açılışta (yayın ya da kart önizlemesi) ilk verinin inme hızı. Ayrı bir hız testi yapılmaz.
+static BAGLANTI_HIZI: Mutex<Option<BaglantiHizi>> = Mutex::new(None);
+
+/// Şu anki yerel ağ. UDP `connect` paket göndermez, yalnızca Windows'un hangi bağlantıyı seçeceğini söyler
+/// (192.0.2.1: belgelere ayrılmış, hiçbir sunucuya ait olmayan adres).
+fn yerel_ag() -> String {
+    let adres = std::net::UdpSocket::bind("0.0.0.0:0").and_then(|s| s.connect("192.0.2.1:9").and_then(|_| s.local_addr()));
+    adres.ok().and_then(|a| a.ip().to_string().rsplit_once('.').map(|(b, _)| b.to_string())).unwrap_or_default()
+}
+
+/// `onizleme`: kart önizlemesi az veri indirir, hızı olduğundan düşük gösterebilir: bilinen değeri yalnızca yükseltir
+pub fn baglanti_hizi_yaz(bit_sn: f64, onizleme: bool) {
+    let yeni = BaglantiHizi { mbit: (bit_sn / 1e6).round().max(1.0) as u32, ag: yerel_ag() };
+    let mut h = BAGLANTI_HIZI.lock().unwrap_or_else(|e| e.into_inner());
+    if onizleme && h.as_ref().is_some_and(|h| h.ag == yeni.ag && h.mbit >= yeni.mbit) {
+        return;
+    }
+    tracing::info!("bağlantı hızı: {} Mbit/sn", yeni.mbit);
+    *h = Some(yeni);
+}
+
+/// Ayarlarda saklanan değeri yükle / saklanacak değeri al
+pub fn kayitli_hizi_yukle(h: Option<BaglantiHizi>) {
+    *BAGLANTI_HIZI.lock().unwrap_or_else(|e| e.into_inner()) = h;
+}
+
+pub fn kaydedilecek_hiz() -> Option<BaglantiHizi> {
+    BAGLANTI_HIZI.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Bu ağda ölçülmüş hız (bit/sn)
+fn baglanti_hizi() -> Option<f64> {
+    kaydedilecek_hiz().filter(|h| !h.ag.is_empty() && h.ag == yerel_ag()).map(|h| f64::from(h.mbit) * 1e6)
+}
+
+/// HIZLI AÇILIŞ: oynatma hangi parçadan başlasın? Üretilmekte olan parçanın yalnızca o ana kadarki kısmı (yaşı) hemen iner,
+/// tamponun kalanı canlı hızda beklenir. Ondan önceki HAZIR parçalar da istenirse tampon indirme hızında dolar; fazlası
+/// oynatmadan önce atlanır (`Oynatici`), yani canlıya uzaklık artmaz. Hızlı bağlantıda beklemeyi neredeyse sıfırlar; yavaş
+/// bağlantıda ise hazır parçaları indirmek beklemekten uzun sürer: hız yetmiyorsa ya da bilinmiyorsa parça istenmez.
+///
+/// `bit_hizi`: yayının, `baglanti`: internetin hızı (bit/sn; bilinmiyorsa None).
+/// Yaş bilinemiyorsa (liste saat içermiyor ya da yayın saati sunucununkiyle tutarsız) 0 sayılır: gereğinden çok parça istemek
+/// yalnızca biraz fazla indirme demektir. `zorla`: kullanıcı "Açık" seçti, bağlantı en az gereken hızdaymış gibi davranılır.
+pub fn acilis_plani(metin: &str, tampon_sn: f64, bit_hizi: Option<f64>, baglanti: Option<f64>, zorla: bool) -> AcilisPlani {
+    let oz = liste_ozellikleri(metin);
+    let mut plan = AcilisPlani { on_parca: 0, yas: None, on_sure: 0.0, an: std::time::Instant::now() };
+    if oz.prefetch == 0 || oz.part {
+        return plan;
+    }
+    let (mut parca, mut pdt, mut sure) = (Vec::new(), None, 0.0);
+    for t in metin.lines().map(str::trim) {
+        if let Some(v) = t.strip_prefix("#EXT-X-PROGRAM-DATE-TIME:") {
+            pdt = pdt_coz(v);
+        } else if let Some(v) = t.strip_prefix("#EXTINF:") {
+            sure = v.split(',').next().and_then(|x| x.trim().parse().ok()).unwrap_or(0.0);
+        } else if !t.is_empty() && !t.starts_with('#') {
+            parca.push((pdt.take(), sure));
+        }
+    }
+    plan.yas = match (sunucu_saati(metin), parca.last()) {
+        (Some(saat), Some((Some(son_pdt), son_sure))) => Some(saat - (son_pdt + son_sure)),
+        _ => None,
+    }
+    .filter(|y| (0.0..=ortalama_parca(metin).unwrap_or(2.0) * 2.0).contains(y));
+
+    let inen = (plan.yas.unwrap_or(0.0) - ISLEME_PAYI_SN).max(0.0);
+    let olculen = baglanti.zip(bit_hizi).map(|(b, y)| b / y.max(1.0)).filter(|k| *k >= EN_AZ_HIZ_KATI);
+    let Some(kat) = olculen.or(zorla.then_some(EN_AZ_HIZ_KATI)) else { return plan };
+    // Hazır veri inerken canlı uç da ilerler: `kat` hızla (kat − 1) sn/sn yaklaşılır
+    let sure = |on_sure: f64| ((inen + on_sure) / (kat - 1.0)).max(tampon_sn - inen - on_sure);
+    let mut en_kisa = sure(0.0);
+    let mut on_sure = 0.0;
+    for (i, (_, s)) in parca.iter().rev().take(4).enumerate() {
+        on_sure += s;
+        let t = sure(on_sure) + EK_PARCA_MALIYETI_SN;
+        if t < en_kisa {
+            en_kisa = t;
+            (plan.on_parca, plan.on_sure) = (i + 1, on_sure);
+        }
+    }
+    plan
+}
+
+/// Varyant listesini düşük gecikme için dönüştür. `on_parca`: bkz. `acilis_plani`.
+/// Dönen: (yeni liste, özellikler, ilk parçanın yayın saati)
+pub fn varyant_donustur(metin: &str, taban: &str, on_parca: usize) -> (String, ListeOzellikleri, Option<f64>) {
     let ort_tum = ortalama_parca(metin).unwrap_or(2.0).max(0.5);
     let oz = liste_ozellikleri(metin);
+    let sure_oku = |l: &str| l.trim().strip_prefix("#EXTINF:").and_then(|v| v.split(',').next()?.trim().parse::<f64>().ok());
+    let on_sure: f64 = metin.lines().rev().filter_map(sure_oku).take(on_parca).sum();
     // Başlangıç: üretilmekte olan (ilk PREFETCH) parçanın başı. PREFETCH yoksa son (tamamlanmış) parçanın başı.
-    let hb = if oz.prefetch > 0 { (oz.prefetch as f64 * ort_tum - 0.25).max(0.25) } else { ort_tum * 0.9 };
+    let hb = if oz.prefetch > 0 { (oz.prefetch as f64 * ort_tum - 0.25).max(0.25) + on_sure } else { ort_tum * 0.9 };
     // Hedef süre: en uzun parçanın (PREFETCH için ortalama) yuvarlanmışı; HLS kuralı EXTINF yuvarlanmışı ≤ hedef süre
     let en_uzun =
         metin.lines().filter_map(|l| l.trim().strip_prefix("#EXTINF:")).filter_map(|v| v.split(',').next()?.trim().parse::<f64>().ok()).fold(ort_tum, f64::max);
@@ -457,9 +604,26 @@ async fn baglanti(mut akis: tokio::net::TcpStream, p: Arc<Paylasilan>) {
                     *f = Some(f.map_or(fark, |x| x.max(fark)));
                 }
             }
+            let bit_hizi = sira
+                .and_then(|s| p.ozetler.lock().unwrap_or_else(|e| e.into_inner()).get(&s).cloned())
+                .and_then(|o| o.split_whitespace().last()?.parse::<f64>().ok());
+            *p.durum.bit_hizi.lock().unwrap_or_else(|e| e.into_inner()) = bit_hizi;
             *p.durum.ort_parca.lock().unwrap_or_else(|e| e.into_inner()) = ortalama_parca(&m);
             let (yeni, oz, ilk) = if p.dusuk {
-                varyant_donustur(&m, &adres)
+                let on_parca = if hizli_acilis() {
+                    let mut plan = p.durum.acilis.lock().unwrap_or_else(|e| e.into_inner());
+                    let tampon = kademe_tamponu(p.durum.kademe.load(Ordering::Relaxed));
+                    let plan = plan.get_or_insert_with(|| acilis_plani(&m, tampon, bit_hizi, baglanti_hizi(), hizli_acilis_secimi() == HizliAcilis::Acik));
+                    // Yalnızca açılışta: sonraki listelerde geri başlangıç, yayın yeniden eşitlenirse gecikmeyi artırırdı
+                    if plan.an.elapsed() < std::time::Duration::from_secs(5) {
+                        plan.on_parca
+                    } else {
+                        0
+                    }
+                } else {
+                    0
+                };
+                varyant_donustur(&m, &adres, on_parca)
             } else {
                 let (yeni, ilk) = varyant_gecir(&m, &adres);
                 (yeni, liste_ozellikleri(&m), ilk)
@@ -609,7 +773,7 @@ mod testler {
         let liste = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:10\n\
             #EXT-X-PROGRAM-DATE-TIME:2026-12-04T18:00:00.500Z\n#EXTINF:2.000,\nseg10.ts\n#EXTINF:2.000,\nseg11.ts\n\
             #EXTINF:1.900,\nseg12.ts\n#EXT-X-PREFETCH:seg13.ts\n#EXT-X-PREFETCH:seg14.ts\n";
-        let (yeni, oz, ilk) = varyant_donustur(liste, TABAN);
+        let (yeni, oz, ilk) = varyant_donustur(liste, TABAN, 0);
         assert_eq!(oz.prefetch, 2);
         assert!(!oz.part && oz.pdt);
         // 2 PREFETCH × ortalama (2+2+1,9)/3 − 0,25 → üretilmekte olan parçanın başı
@@ -624,10 +788,46 @@ mod testler {
     }
 
     #[test]
+    fn hizli_acilis_hazir_parcadan_baslar() {
+        // `yas`: üretilmekte olan parçanın (p.ts) başından beri geçen süre
+        let liste = |sure: f64, yas: f64| {
+            let bas = crate::zaman::iso_unix("2026-12-28T18:00:00Z").unwrap() as f64;
+            let mut l = format!("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-DATERANGE:ID=\"a\",X-SERVER-TIME=\"{:.2}\"\n", bas + sure + yas);
+            for i in 0..4 {
+                if i == 3 {
+                    l.push_str("#EXT-X-PROGRAM-DATE-TIME:2026-12-28T18:00:00.000Z\n");
+                }
+                l.push_str(&format!("#EXTINF:{sure:.3},live\nhttps://c/{i}.ts\n"));
+            }
+            l + "#EXT-X-PREFETCH:https://c/p.ts\n#EXT-X-PREFETCH:https://c/q.ts\n"
+        };
+        let bas = |l: &str| {
+            let n = acilis_plani(l, 3.0, Some(8e6), Some(100e6), false).on_parca;
+            (n, baslangic_parcasi(&varyant_donustur(l, TABAN, n).0))
+        };
+        // Yaş yetiyorsa eskisi gibi üretilmekte olan parça; yetmiyorsa gereği kadar hazır parça
+        assert_eq!(bas(&liste(4.167, 3.5)), (0, "https://c/p.ts".into()));
+        assert_eq!(bas(&liste(4.167, 1.0)), (1, "https://c/3.ts".into()));
+        assert_eq!(bas(&liste(2.0, 1.5)), (1, "https://c/3.ts".into()));
+        assert_eq!(bas(&liste(2.0, 0.2)), (2, "https://c/2.ts".into()));
+        // Saat tutarsız (28 Aralık, gerçek yayın: 10 sn fark): yaş 0 sayılır
+        assert_eq!(bas(&liste(2.0, 10.1)), (2, "https://c/2.ts".into()));
+        assert_eq!(acilis_plani("#EXTM3U\n#EXTINF:2,\na.ts\n", 3.0, Some(8e6), Some(100e6), true).on_parca, 0, "PREFETCH yok");
+        // Bağlantı yavaşsa ya da hızı bilinmiyorsa parça istenmez
+        assert_eq!(acilis_plani(&liste(4.167, 0.1), 3.0, Some(9e6), None, false).on_parca, 0);
+        // "Açık" seçiliyse hız bilinmese de, yetmese de denenir
+        assert_eq!(acilis_plani(&liste(4.167, 0.1), 3.0, Some(9e6), None, true).on_parca, 1);
+        assert_eq!(acilis_plani(&liste(4.167, 0.1), 3.0, None, Some(20e6), true).on_parca, 1);
+        let plan = |yas: f64, mbit: f64| acilis_plani(&liste(4.167, yas), 3.0, Some(9e6), Some(mbit * 1e6), false).on_parca;
+        assert_eq!((plan(0.1, 45.0), plan(1.0, 100.0)), (0, 1));
+        assert_eq!((plan(2.4, 60.0), plan(2.4, 300.0)), (0, 1));
+    }
+
+    #[test]
     fn gercek_ll_hls_degistirilmez() {
         let liste = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=1.0\n\
             #EXT-X-PART-INF:PART-TARGET=0.33\n#EXTINF:4.0,\ns1.mp4\n#EXT-X-PART:DURATION=0.33,URI=\"p1.mp4\"\n#EXT-X-PRELOAD-HINT:TYPE=PART,URI=\"p2.mp4\"\n";
-        let (yeni, oz, _) = varyant_donustur(liste, TABAN);
+        let (yeni, oz, _) = varyant_donustur(liste, TABAN, 0);
         assert!(oz.part && oz.part_hold_back && oz.preload_hint);
         assert!(yeni.contains("#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=1.0\n"));
         assert!(!yeni.contains("HOLD-BACK=8"));
@@ -637,7 +837,7 @@ mod testler {
     #[test]
     fn var_olan_hold_back_degistirilir() {
         let liste = "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-SERVER-CONTROL:HOLD-BACK=6.0,CAN-SKIP-UNTIL=12\n#EXTINF:2,\na.ts\n";
-        let (yeni, _, ilk) = varyant_donustur(liste, TABAN);
+        let (yeni, _, ilk) = varyant_donustur(liste, TABAN, 0);
         // PREFETCH yok: son (tamamlanmış) parçanın başı
         assert!(yeni.contains("#EXT-X-SERVER-CONTROL:HOLD-BACK=1.800,CAN-SKIP-UNTIL=12\n"), "{yeni}");
         assert_eq!(ilk, None);
@@ -652,7 +852,7 @@ mod testler {
             #EXT-X-PROGRAM-DATE-TIME:2026-12-05T04:27:41.838Z\n#EXTINF:4.167,live\nhttps://c/v1/segment/b.ts\n\
             #EXT-X-PREFETCH:https://c/v1/segment/c.ts?dna=x\n#EXT-X-PREFETCH:https://c/v1/segment/d.ts?dna=x\n";
         assert_eq!(sunucu_saati(liste), Some(1796444869.17));
-        let (yeni, oz, ilk) = varyant_donustur(liste, TABAN);
+        let (yeni, oz, ilk) = varyant_donustur(liste, TABAN, 0);
         assert_eq!((oz.prefetch, oz.hedef_sure, oz.pdt), (2, 6.0, true));
         assert!(yeni.contains("#EXT-X-SERVER-CONTROL:HOLD-BACK=8.084\n"), "{yeni}");
         assert!(yeni.contains("#EXT-X-TARGETDURATION:4\n") && !yeni.contains("TARGETDURATION:6"), "{yeni}");

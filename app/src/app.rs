@@ -1634,6 +1634,11 @@ impl Uygulama {
             a.ulasti(asama, Instant::now());
             if a.bitti() && !once {
                 tracing::info!("yayın açılış aşamaları (ms):{}", a.sureler());
+                let hiz = crate::video::vekil::kaydedilecek_hiz();
+                if hiz != self.ayarlar.baglanti_hizi {
+                    self.ayarlar.baglanti_hizi = hiz;
+                    self.ayarlari_kaydet_sessiz();
+                }
             }
         }
     }
@@ -1702,6 +1707,15 @@ impl Uygulama {
     pub fn ortam_modu_ayarla(&mut self, acik: bool) {
         if self.ayarlar.ortam_modu != acik {
             self.ayarlar.ortam_modu = acik;
+            self.ayarlari_kaydet_sessiz();
+        }
+    }
+
+    /// Hızlı açılış (kaydedilir). İzlenen yayına dokunulmaz; bir sonraki açılıştan itibaren geçerlidir.
+    pub fn hizli_acilis_ayarla(&mut self, h: crate::video::vekil::HizliAcilis) {
+        if self.ayarlar.hizli_acilis != h {
+            self.ayarlar.hizli_acilis = h;
+            crate::video::vekil::hizli_acilis_ayarla(h);
             self.ayarlari_kaydet_sessiz();
         }
     }
