@@ -10,6 +10,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-29 — Chat replies, mentions and slow mode
+
 ### Added
 
 - Reply to chat messages: point at a message for Reply, Mention and Copy, or double-click it to reply. Replies in chat show
