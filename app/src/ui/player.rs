@@ -3,6 +3,7 @@
 use crate::app::{SeciliKanal, Uygulama, VideoDurumu};
 use crate::arkaplan::ResimTuru;
 use crate::localization::M;
+use crate::ui::cift_tik::cift_tiklandi;
 use crate::ui::ikon::{self, Ikon};
 use crate::ui::tema::{self, ARKA_PLAN, SOLUK, VURGU, YUZEY};
 use eframe::egui::{self, Color32};
@@ -45,24 +46,18 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
 
 fn video_alani(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, video: egui::Rect) {
     let koseler = if app.tam_ekran || app.tiyatro { 0.0 } else { tema::KOSE_KART };
-    // Önce tüm alanı tıklanabilir yap; kontroller üstte çizildiği için öncelikli
+    // Önce tüm alanı tıklanabilir yap; kontroller üstte çizildiği için öncelikli. Tek tıklama yalnızca kontrolleri gösterir;
+    // duraklatma ve devam ettirme kontrol çubuğundaki düğmeden yapılır
     let cevap = ui.interact(video, ui.scope_id().with("video"), egui::Sense::click());
     // Kontrol düğmeleri video alanını örttüğünde de "üzerinde" sayılmalı: dikdörtgen kontrolü kullanılır
     let ustunde = ui.rect_contains_pointer(video);
-    if ustunde && ctx.input(|i| i.pointer.delta() != egui::Vec2::ZERO || i.pointer.any_pressed()) {
-        app.son_hareket = std::time::Instant::now();
+    // Klavye odağı görüntüye gelince kontroller açılır: sonraki Sekme oynat/duraklat düğmesine gider. Fareyle odak kalmaz
+    if cevap.clicked_by(egui::PointerButton::Primary) {
+        cevap.surrender_focus();
     }
-    if cevap.double_clicked() {
-        let yeni = !app.tam_ekran;
-        app.tam_ekran_ayarla(ctx, yeni);
-    } else if cevap.clicked() && app.secili.is_some() {
-        // Kontrol çubuğu bölgesine yapılan tıklama (ör. çok hızlı tıklamada düğme kaçarsa)
-        // videoyu duraklatmasın
-        let cubuk = egui::Rect::from_min_max(egui::pos2(video.left(), video.bottom() - 84.0), video.right_bottom());
-        let cubukta = app.kontroller_gorunur(ctx) && cevap.interact_pointer_pos().is_some_and(|p| cubuk.contains(p));
-        if !cubukta {
-            app.oynat_duraklat(ctx);
-        }
+    let odakta = cevap.has_focus();
+    if odakta || (ustunde && ctx.input(|i| i.pointer.delta() != egui::Vec2::ZERO || i.pointer.any_pressed())) {
+        app.son_hareket = std::time::Instant::now();
     }
     // Ekrandaki fiziksel piksel genişliğine göre çözme boyutunu ayarla
     // (mini oynatıcı açıkken boyutu o pencere belirler)
@@ -123,14 +118,23 @@ fn video_alani(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, video
     }
     if app.video_durumu == VideoDurumu::Duraklatildi && !app.pip_acik() {
         let r = egui::Rect::from_center_size(video.center(), egui::vec2(72.0, 72.0));
+        // Durum işareti, düğme değil: "oynat" simgesi tıklanacak yer sanılırdı (devam: duraklatılmışken hep görünen çubuktan)
         p.circle_filled(r.center(), 36.0, Color32::from_black_alpha(150));
-        ikon::ciz(&p, r.shrink(20.0), Ikon::Oynat, Color32::WHITE);
+        ikon::ciz(&p, r.shrink(20.0), Ikon::Duraklat, Color32::WHITE);
     }
 
-    if app.secili.is_some() && app.kontroller_gorunur(ctx) && (ustunde || app.kalite_menusu || cubuk_odakta(ctx) || app.video_durumu != VideoDurumu::Oynuyor) {
+    if app.secili.is_some()
+        && app.kontroller_gorunur(ctx)
+        && (ustunde || odakta || app.kalite_menusu || cubuk_odakta(ctx) || app.video_durumu != VideoDurumu::Oynuyor)
+    {
         kontrol_cubugu(app, ui, ctx, video);
     } else if ustunde && app.tam_ekran {
         ctx.set_cursor_icon(egui::CursorIcon::None);
+    }
+    // Görüntü burada değilse (mini oynatıcıda) ya da üstünde menü/panel açıksa tıklamalar onların işidir
+    if cift_tiklandi(ui, &cevap, app.kalite_menusu || app.ayarlar_acik || app.pip_acik()) {
+        let yeni = !app.tam_ekran;
+        app.tam_ekran_ayarla(ctx, yeni);
     }
 }
 
@@ -263,6 +267,8 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
     // Alt köşeler videonunki gibi yuvarlak (açık temada karartmanın sivri köşeleri dışarı taşıyordu)
     let kose = if app.tam_ekran || app.tiyatro { 0.0 } else { tema::KOSE_KART };
     tema::dikey_gecis_alt_koseli(&p, alt, Color32::from_black_alpha(150), Color32::from_black_alpha(220), kose);
+    // Düğmelerin arasına ve yazılara yapılan tıklama görüntüye geçmez (çift tıklama tam ekran yapmasın)
+    ui.interact(alt, ui.scope_id().with("kontrol_cubugu"), egui::Sense::CLICK);
     let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(cubuk).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let cui = &mut cui;
     cui.spacing_mut().item_spacing.x = GRUP_ICI;

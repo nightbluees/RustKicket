@@ -602,6 +602,10 @@ pub const VIDEO_METIN: Color32 = Color32::from_rgb(0xE2, 0xE5, 0xE9);
 /// okuyucu için ad. `icerik` ikon alanını ve o anki rengi alır.
 fn video_cerceve(ui: &mut egui::Ui, genislik: f32, ad: &str, sense: egui::Sense, icerik: impl FnOnce(&egui::Painter, Rect, Color32)) -> egui::Response {
     let (rect, cevap) = ui.allocate_exact_size(vec2(genislik, VIDEO_DUGME), sense);
+    // Fareyle basılan düğmede klavye odağı kalmaz: sonra basılan Boşluk/Enter onu yeniden çalıştırmasın
+    if cevap.clicked_by(egui::PointerButton::Primary) {
+        cevap.surrender_focus();
+    }
     let etkin = ui.is_enabled();
     cevap.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, etkin, ad));
     if ui.is_rect_visible(rect) {

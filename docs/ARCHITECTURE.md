@@ -40,7 +40,8 @@ app/src/
   ui/                  arayüz parçaları; ortak renk, köşe, düğme, menü ve giriş kutusu bileşenleri tema.rs'te,
                        ayarlar panelinin grup/satır/seçenek/kaydırıcı parçaları ayar_parcalari.rs'te,
                        gömülü yazı tipinde olmayan harflerin yazı tipleri yazi_tipi.rs'te,
-                       mini oynatıcı (hep üstte duran küçük pencere) pip.rs'te
+                       mini oynatıcı (hep üstte duran küçük pencere) pip.rs'te,
+                       görüntüye çift tıklama (menü ve düğmelerle karışmadan) cift_tik.rs'te
   localization/        6 dil (eksik çeviri derleme hatasıdır)
 app/tests/gizlilik.rs  telemetri ve izinsiz sunucu denetimi
 ```

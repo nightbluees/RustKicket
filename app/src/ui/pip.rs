@@ -13,7 +13,7 @@
 use crate::app::{test_kancasi, Sayfa, Uygulama, VideoDurumu, Yukleme, KONTROL_GIZLEME};
 use crate::localization::{self, M};
 use crate::ui::ikon::{self, Ikon};
-use crate::ui::{baslik_cubugu, tema};
+use crate::ui::{baslik_cubugu, cift_tik, tema};
 use eframe::egui::{self, pos2, vec2, Color32, Rect, Sense, ViewportCommand, ViewportId};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -268,26 +268,19 @@ fn ciz(ui: &mut egui::Ui, o: &mut Ortak) {
 
     // Sürükleyince pencere taşınır, çift tıklayınca ana pencereye dönülür. Düğmeler sonra çizildiği için önceliklidir.
     let zemin = ui.interact(tam, ui.scope_id().with("tasi"), Sense::click_and_drag());
-    if zemin.double_clicked() {
-        o.eylemler.push(Eylem::Don);
-    } else if zemin.drag_started_by(egui::PointerButton::Primary) {
+    if zemin.drag_started_by(egui::PointerButton::Primary) {
         ctx.send_viewport_cmd(ViewportCommand::StartDrag);
     }
-    let (ustunde, hareket, bosluk, esc, kapan) = ctx.input(|i| {
+    let (ustunde, hareket, esc, kapan) = ctx.input(|i| {
         (
             i.pointer.hover_pos().is_some_and(|f| tam.contains(f)),
             i.pointer.delta() != egui::Vec2::ZERO || i.pointer.any_pressed(),
-            i.key_pressed(egui::Key::Space),
             i.key_pressed(egui::Key::Escape),
             i.viewport().close_requested(),
         )
     });
     if ustunde && hareket {
         o.son_hareket = Instant::now();
-    }
-    let odakta = ctx.memory(|m| m.focused().is_some());
-    if bosluk && !odakta {
-        o.eylemler.push(Eylem::OynatDuraklat);
     }
     if esc || kapan {
         o.eylemler.push(Eylem::Kapat);
@@ -296,6 +289,7 @@ fn ciz(ui: &mut egui::Ui, o: &mut Ortak) {
     // Kontroller fare durunca (ya da pencereden çıkınca) gizlenir; duraklatılmışken fare üstündeyken hep görünür
     let gecen = o.son_hareket.elapsed();
     let taze = gecen < KONTROL_GIZLEME;
+    let odakta = ctx.memory(|m| m.focused().is_some());
     let kontroller = odakta || (ustunde && (taze || b.gorunum == Gorunum::Duraklatildi));
     if ustunde && taze {
         ctx.request_repaint_after(KONTROL_GIZLEME - gecen);
@@ -303,6 +297,9 @@ fn ciz(ui: &mut egui::Ui, o: &mut Ortak) {
     durum_ciz(ui, &p, tam, &b, o.doku.is_some(), kontroller);
     if kontroller {
         kontrolleri_ciz(ui, &p, tam, &b, &mut o.eylemler);
+    }
+    if cift_tik::cift_tiklandi(ui, &zemin, false) {
+        o.eylemler.push(Eylem::Don);
     }
     baslik_cubugu::boyutlandirma_kenarlari(ui);
 
@@ -610,6 +607,49 @@ mod pencere {
 #[cfg(test)]
 mod testler {
     use super::*;
+
+    /// Mini pencerenin tamamı, gerçek fare ve tuş olaylarıyla: uygulamadan istenen işler
+    #[test]
+    fn tiklama_ve_bosluk_yayini_durdurmaz() {
+        use crate::ui::cift_tik::testler::Deneme;
+        let eski = || Instant::now().checked_sub(KONTROL_GIZLEME * 2).unwrap();
+        let mut o = Ortak {
+            bilgi: Bilgi { gorunum: Gorunum::Oynuyor, yukleme: None, yalniz_ses: false, sessiz: false, kanal: "kanal".into() },
+            doku: None,
+            eylemler: Vec::new(),
+            genislik: 0.0,
+            son_hareket: eski(),
+            baslik: "test penceresi".into(),
+            oran: ORAN,
+            onceki_yer: None,
+            pencere: None,
+        };
+        let mut d = Deneme::yeni(vec2(480.0, 270.0));
+        // Fare ortada bir süredir kıpırdamıyor: kontroller gizli
+        let orta = pos2(240.0, 135.0);
+        d.fare(orta, &mut |ui| ciz(ui, &mut o));
+        o.son_hareket = eski();
+        d.bekle(&mut |ui| ciz(ui, &mut o));
+        d.tus(egui::Key::Space, &mut |ui| ciz(ui, &mut o));
+        // Çift tıklama: ilki duraklat düğmesini ortaya çıkarır, ikincisi ona basmaz
+        d.tikla(orta, &mut |ui| ciz(ui, &mut o));
+        assert_eq!(o.eylemler, []);
+        d.tikla(orta, &mut |ui| ciz(ui, &mut o));
+        assert_eq!(std::mem::take(&mut o.eylemler), [Eylem::Don]);
+        // Duraklatma yalnızca düğmeden; sonra basılan Boşluk yeniden başlatmaz
+        d.bekle(&mut |ui| ciz(ui, &mut o));
+        d.tus(egui::Key::Space, &mut |ui| ciz(ui, &mut o));
+        assert_eq!(o.eylemler, []);
+        d.tikla(orta, &mut |ui| ciz(ui, &mut o));
+        assert_eq!(std::mem::take(&mut o.eylemler), [Eylem::OynatDuraklat]);
+        d.tus(egui::Key::Space, &mut |ui| ciz(ui, &mut o));
+        assert_eq!(o.eylemler, []);
+        // Düğmeye çift tıklama ana pencereye döndürmez
+        d.bekle(&mut |ui| ciz(ui, &mut o));
+        d.tikla(orta, &mut |ui| ciz(ui, &mut o));
+        d.tikla(orta, &mut |ui| ciz(ui, &mut o));
+        assert!(!o.eylemler.contains(&Eylem::Don), "{:?}", o.eylemler);
+    }
 
     const EKRAN: Alan = Alan { sol: 0, ust: 0, sag: 2560, alt: 1392 };
 

@@ -2980,8 +2980,7 @@ impl Uygulama {
 
     fn kisayollar(&mut self, ctx: &egui::Context) {
         let yazi_odakta = ctx.egui_wants_keyboard_input();
-        let (f11, esc, bosluk, t_tusu) =
-            ctx.input(|i| (i.key_pressed(egui::Key::F11), i.key_pressed(egui::Key::Escape), i.key_pressed(egui::Key::Space), i.key_pressed(egui::Key::T)));
+        let (f11, esc, t_tusu) = ctx.input(|i| (i.key_pressed(egui::Key::F11), i.key_pressed(egui::Key::Escape), i.key_pressed(egui::Key::T)));
         if f11 {
             let yeni = !self.tam_ekran;
             self.tam_ekran_ayarla(ctx, yeni);
@@ -2999,15 +2998,9 @@ impl Uygulama {
             // Tiyatroda üst çubuk ve kenar paneli gizli: Esc normal görünüme döndürür
             self.tiyatro = false;
         }
-        // Bir düğme klavye odağındaysa Boşluk o düğmeye basar (egui); ayrıca oynat/duraklat tetiklenmez
-        let dugme_odakta = ctx.memory(|m| m.focused().is_some());
-        if self.sayfa == Sayfa::Izle && !yazi_odakta && !self.ayarlar_acik {
-            if bosluk && !dugme_odakta {
-                self.oynat_duraklat(ctx);
-            }
-            if t_tusu {
-                self.tiyatro = !self.tiyatro;
-            }
+        // Oynat/duraklat'ın kısayolu yoktur, yalnızca ekrandaki düğmesi vardır (canlı yayında devam etmek yayını yeniden açar)
+        if self.sayfa == Sayfa::Izle && !yazi_odakta && !self.ayarlar_acik && t_tusu {
+            self.tiyatro = !self.tiyatro;
         }
     }
 
@@ -3137,8 +3130,8 @@ impl eframe::App for Uygulama {
     /// eframe bunu her pencerenin karesinden önce çağırır. Mini oynatıcı açıkken video kareleri yalnızca onu uyandırır; oynatıcının
     /// kare başına işleri burada yürür (ana pencere bunun için çizilmez).
     fn raw_input_hook(&mut self, ctx: &egui::Context, girdi: &mut egui::RawInput) {
+        test_kancasi::sahte_girdi(girdi);
         if self.pip.is_some() && girdi.viewport_id == ui::pip::kimlik() {
-            test_kancasi::pip_girdisi(girdi);
             self.video_isle(ctx);
             self.pip_isle(ctx);
         }
@@ -3426,8 +3419,10 @@ pub mod test_kancasi {
     static PIP_ADIM: std::sync::Mutex<Option<(Instant, usize)>> = std::sync::Mutex::new(None);
 
     /// RUSTKICKET_TEST_PIP="2:ac,6:kapat,10:tamekran,…": ilk video karesinden sonra verilen saniyelerde mini oynatıcı adımları.
-    /// Eylemler: ac, kapat, don, tamekran, kalite (sıradaki), sesmodu, duraklat, kucult, buyut, gozat, izle, yenile, bitir;
-    /// mini pencerede (0-1 arası konumla) "fare x y", "tikla x y" ve "boyut <genişlik>".
+    /// Eylemler: ac, kapat, don, tamekran, kalite (sıradaki), sesmodu, duraklat, kucult, buyut, gozat, izle, yenile, ayarlar, bitir;
+    /// mini pencerede "fare x y", "tikla x y", "cift x y", "tus <egui adı>" ve "boyut <genişlik>"; "ana-" önekiyle (ör. "ana-cift
+    /// 0.5 0.5") ana pencerede. Konum 0-1 arası orandır; dışındaki değer nokta sayılır (eksi: sağ/alt kenardan). Bilinmeyen
+    /// eylem (ör. "bak") yalnızca durumu günlüğe yazar.
     pub fn pip_senaryosu(app: &mut super::Uygulama, ctx: &eframe::egui::Context) {
         use eframe::egui::{ViewportCommand, ViewportId};
         let Some(metin) = deger("RUSTKICKET_TEST_PIP", &PIP) else { return };
@@ -3444,7 +3439,17 @@ pub mod test_kancasi {
         }
         *adim += 1;
         drop(d);
-        tracing::info!("test-pip {sn}: {eylem} (durum {:?}, canlı hat {}, kare {})", app.video_durumu, crate::video::canli_hat_sayisi(), app.son_kare_sayisi);
+        tracing::info!(
+            "test-pip {sn}: {eylem} (durum {:?}, canlı hat {}, kare {}, tam ekran {}, tiyatro {}, mini {}, menü {}, ayarlar {})",
+            app.video_durumu,
+            crate::video::canli_hat_sayisi(),
+            app.son_kare_sayisi,
+            app.tam_ekran,
+            app.tiyatro,
+            app.pip_acik(),
+            app.kalite_menusu,
+            app.ayarlar_acik
+        );
         match eylem {
             "ac" => app.pip_ac(ctx),
             "kapat" => app.pip_kapat(ctx, false),
@@ -3467,15 +3472,30 @@ pub mod test_kancasi {
             "gozat" => app.sayfaya_git(super::Sayfa::Kesfet),
             "izle" => app.sayfaya_git(super::Sayfa::Izle),
             "yenile" => app.yayini_yenile(),
+            "ayarlar" => app.ayarlar_acik = true,
             "bitir" => ctx.send_viewport_cmd_to(ViewportId::ROOT, ViewportCommand::Close),
             _ => {
-                let mut s = eylem.split(' ');
-                let ad = s.next().unwrap_or_default();
-                let n: Vec<f32> = s.filter_map(|x| x.parse().ok()).collect();
+                let (pencere, eylem) = eylem.strip_prefix("ana-").map_or((crate::ui::pip::kimlik(), eylem), |e| (ViewportId::ROOT, e));
+                let (ad, kalan) = eylem.split_once(' ').unwrap_or((eylem, ""));
+                let n: Vec<f32> = kalan.split(' ').filter_map(|x| x.parse().ok()).collect();
+                // Gerçek tıklamadaki gibi basma ve bırakma ayrı anlarda (ms)
+                let basmalar: &[(u64, bool)] = match ad {
+                    "tikla" => &[(50, true), (110, false)],
+                    "cift" => &[(50, true), (110, false), (170, true), (230, false)],
+                    _ => &[],
+                };
                 match (ad, n[..].first(), n.get(1)) {
-                    ("fare" | "tikla", Some(&x), Some(&y)) => {
-                        *PIP_FARE.lock().unwrap_or_else(|e| e.into_inner()) = Some((x, y, ad == "tikla"));
-                        ctx.request_repaint_after_for(Duration::from_millis(1), crate::ui::pip::kimlik());
+                    ("fare" | "tikla" | "cift", Some(&x), Some(&y)) => {
+                        sahte_ekle(ctx, pencere, 0, Sahte::Fare(x, y, None));
+                        for (ms, basili) in basmalar {
+                            sahte_ekle(ctx, pencere, *ms, Sahte::Fare(x, y, Some(*basili)));
+                        }
+                    }
+                    ("tus", ..) => {
+                        if let Some(tus) = eframe::egui::Key::from_name(kalan) {
+                            sahte_ekle(ctx, pencere, 0, Sahte::Tus(tus, true));
+                            sahte_ekle(ctx, pencere, 60, Sahte::Tus(tus, false));
+                        }
                     }
                     ("boyut", Some(&g), _) => {
                         ctx.send_viewport_cmd_to(crate::ui::pip::kimlik(), ViewportCommand::InnerSize(eframe::egui::vec2(g, g * 9.0 / 16.0)))
@@ -3487,19 +3507,49 @@ pub mod test_kancasi {
         ctx.request_repaint_after_for(Duration::from_millis(1), ViewportId::ROOT);
     }
 
-    /// Mini pencereye verilecek sahte fare olayı (konum 0-1, tıklama mı)
-    static PIP_FARE: std::sync::Mutex<Option<(f32, f32, bool)>> = std::sync::Mutex::new(None);
-    pub fn pip_girdisi(girdi: &mut eframe::egui::RawInput) {
-        use eframe::egui::{Event, PointerButton};
+    /// Senaryonun bir pencereye vereceği sahte olay
+    enum Sahte {
+        /// Konum ve düğme (None: yalnızca hareket)
+        Fare(f32, f32, Option<bool>),
+        Tus(eframe::egui::Key, bool),
+    }
+    static SAHTE: std::sync::Mutex<Vec<(eframe::egui::ViewportId, Instant, Sahte)>> = std::sync::Mutex::new(Vec::new());
+
+    fn sahte_ekle(ctx: &eframe::egui::Context, pencere: eframe::egui::ViewportId, ms: u64, olay: Sahte) {
+        let sure = Duration::from_millis(ms);
+        SAHTE.lock().unwrap_or_else(|e| e.into_inner()).push((pencere, Instant::now() + sure, olay));
+        // Gerçek fare gibi pencereyi dışarıdan uyandırır (duraklatılmışken pencere kendiliğinden çizilmez)
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(sure);
+            ctx.request_repaint_of(pencere);
+        });
+    }
+
+    /// Zamanı gelen sahte olayı pencerenin girdisine ekle (karede en çok bir tane: gerçek olaylar da ayrı karelere düşer)
+    pub fn sahte_girdi(girdi: &mut eframe::egui::RawInput) {
+        use eframe::egui::{pos2, Event, PointerButton};
         if deger("RUSTKICKET_TEST_PIP", &PIP).is_none() {
             return;
         }
-        let Some((x, y, tikla)) = PIP_FARE.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
+        let mut sira = SAHTE.lock().unwrap_or_else(|e| e.into_inner());
+        let simdi = Instant::now();
+        let Some(i) = sira.iter().position(|(p, an, _)| *p == girdi.viewport_id && *an <= simdi) else { return };
         let Some(alan) = girdi.screen_rect else { return };
-        let pos = alan.lerp_inside(eframe::egui::vec2(x, y));
-        girdi.events.push(Event::PointerMoved(pos));
-        for pressed in [true, false].into_iter().filter(|_| tikla) {
-            girdi.events.push(Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() });
+        match sira.remove(i).2 {
+            Sahte::Fare(x, y, basili) => {
+                let yer = |v: f32, bas: f32, son: f32| match v {
+                    v if (0.0..=1.0).contains(&v) => bas + v * (son - bas),
+                    v if v < 0.0 => son + v,
+                    v => bas + v,
+                };
+                let pos = pos2(yer(x, alan.left(), alan.right()), yer(y, alan.top(), alan.bottom()));
+                girdi.events.push(match basili {
+                    None => Event::PointerMoved(pos),
+                    Some(pressed) => Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() },
+                });
+            }
+            Sahte::Tus(key, pressed) => girdi.events.push(Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Default::default() }),
         }
     }
 
