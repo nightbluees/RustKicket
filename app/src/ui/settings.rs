@@ -363,7 +363,7 @@ fn hakkinda(ui: &mut egui::Ui, app: &mut Uygulama) {
 
 /// Öne çıkan özellikler: iki sütunlu, kutusuz liste
 fn ozellikler(ui: &mut egui::Ui, app: &Uygulama) {
-    const LISTE: [(Ikon, M, M); 9] = [
+    const LISTE: [(Ikon, M, M); 10] = [
         (Ikon::Ekran, M::OzHafifBaslik, M::OzHafif),
         (Ikon::Kilit, M::OzGizlilikBaslik, M::OzGizlilik),
         (Ikon::Oynat, M::OzOynaticiBaslik, M::OzOynatici),
@@ -373,6 +373,7 @@ fn ozellikler(ui: &mut egui::Ui, app: &Uygulama) {
         (Ikon::Anahtar, M::OzGirisBaslik, M::OzGiris),
         (Ikon::Kulaklik, M::OzSesBaslik, M::OzSes),
         (Ikon::Palet, M::OzKisiselBaslik, M::OzKisisel),
+        (Ikon::Pip, M::MiniOynatici, M::OzMini),
     ];
     const ARA: f32 = 24.0;
     let w = ((ui.available_width() - ARA) / 2.0).floor();

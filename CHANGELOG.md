@@ -27,6 +27,7 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 - Chat no longer moves while you are scrolled up or using a message's buttons.
 - The "Signed in" and "Kick follow list loaded" notices no longer appear on every startup, only when you sign in or refresh
   the list yourself.
+- The highlights in Settings → About now include the mini player and the new chat features.
 
 ### Fixed
 
