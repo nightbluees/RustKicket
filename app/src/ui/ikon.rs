@@ -587,8 +587,12 @@ pub fn yenile_dugmesi(ui: &mut egui::Ui, boyut: f32, yukleniyor: bool, ipucu: &s
 /// Simge düğmesinin zemini (beklerken saydam; üzerine gelince yumuşakça belirir, basılıyken koyulaşır, klavye
 /// odağında halka). Dönüş: simgenin rengi.
 fn simge_dugmesi_zemini(ui: &egui::Ui, rect: Rect, cevap: &egui::Response, tiklanir: bool) -> Color32 {
+    simge_zemini(ui, rect, cevap, tiklanir, cevap.id)
+}
+
+fn simge_zemini(ui: &egui::Ui, rect: Rect, cevap: &egui::Response, tiklanir: bool, gecis: egui::Id) -> Color32 {
     use crate::ui::tema::{odak_halkasi, ETIKET_METIN, KONTROL_BASILI, KONTROL_UST, METIN};
-    let t = ui.ctx().animate_bool(cevap.id.with("ust"), tiklanir && cevap.hovered());
+    let t = ui.ctx().animate_bool(gecis.with("ust"), tiklanir && cevap.hovered());
     let kose = rect.width() * 0.3;
     let p = ui.painter();
     if tiklanir && cevap.is_pointer_button_down_on() {
@@ -602,10 +606,16 @@ fn simge_dugmesi_zemini(ui: &egui::Ui, rect: Rect, cevap: &egui::Response, tikla
 
 /// Simge düğmesi (temaya uyar)
 pub fn dugme(ui: &mut egui::Ui, ikon: Ikon, boyut: f32, ipucu: &str) -> egui::Response {
+    dugme_gecisli(ui, ikon, boyut, ipucu, None)
+}
+
+/// `gecis`: üzerine gelme geçişinin kimliği. egui geçiş kayıtlarını hiç silmez; kimliği sürekli değişen düğmeler (sohbet
+/// mesajları) sabit bir kimlik verir ki bellekte birikmesin.
+pub fn dugme_gecisli(ui: &mut egui::Ui, ikon: Ikon, boyut: f32, ipucu: &str, gecis: Option<egui::Id>) -> egui::Response {
     let (rect, cevap) = ui.allocate_exact_size(vec2(boyut, boyut), egui::Sense::click());
     cevap.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), ipucu));
     if ui.is_rect_visible(rect) {
-        let renk = simge_dugmesi_zemini(ui, rect, &cevap, true);
+        let renk = simge_zemini(ui, rect, &cevap, true, gecis.unwrap_or(cevap.id));
         ciz(ui.painter(), rect.shrink(boyut * 0.21), ikon, renk);
     }
     if cevap.hovered() {

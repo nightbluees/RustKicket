@@ -322,6 +322,8 @@ pub struct Uygulama {
     sohbet_yetkili: bool,
     /// Son gönderimin numarası: kanal ya da hesap değişince artar, eski gönderimin sonucu yok sayılır
     gonderim_no: u64,
+    /// Son gönderim ve kanalı: kanal değişince geciken sonucu da işlenir (geri sayım, hata bildirimi)
+    son_gonderim: Option<(u64, String)>,
     /// Yanıtlanan mesaj (mesaj kutusunun üstünde gösterilir)
     pub yanit: Option<Yanitlama>,
     /// Sohbet listesinin kaydırma/duraklatma durumu
@@ -515,6 +517,7 @@ impl Uygulama {
             yavas: Default::default(),
             sohbet_yetkili: false,
             gonderim_no: 0,
+            son_gonderim: None,
             yanit: None,
             sohbet_gorunum: Default::default(),
             sohbet_sira: 0,
@@ -986,6 +989,7 @@ impl Uygulama {
         self.mesaj.clear();
         self.yanit = None;
         self.gonderimi_unut();
+        self.son_gonderim = None;
         self.bahisleri_yenile();
         self.bekleyen_takip = None;
         self.takip_islemi = None;
@@ -1040,6 +1044,7 @@ impl Uygulama {
             return;
         }
         tracing::info!("takip listesi hesabı değişti ({} kanal önceki listede)", self.favoriler.len());
+        self.son_gonderim = None;
         self.hesap = hesap;
         self.takip_canlisiz = false;
         self.web_oturum_durumunu_oku();
@@ -1177,6 +1182,7 @@ impl Uygulama {
         }
         self.mesaj_gonderiliyor = true;
         self.gonderim_no += 1;
+        self.son_gonderim = self.secili.as_ref().map(|k| (self.gonderim_no, k.slug.clone()));
         let yanit = self.yanit.as_ref().map(|y| Box::new(y.hedef.clone()));
         self.isci.gonder(Komut::MesajGonder { no: self.gonderim_no, yayinci_id, oda, metin, yanit });
     }
@@ -1206,6 +1212,10 @@ impl Uygulama {
 
     /// Mesaj kutusunun sonuna "@ad " ekle
     pub fn bahset(&mut self, ad: &str) {
+        // Kutunun sınırı yalnızca yazılan metne uygulanır; aşan mesajı Kick reddederdi
+        if self.mesaj.chars().count() + ad.chars().count() + 3 > ui::chat::MESAJ_SINIRI {
+            return;
+        }
         if !self.mesaj.is_empty() && !self.mesaj.ends_with(char::is_whitespace) {
             self.mesaj.push(' ');
         }
@@ -1727,10 +1737,10 @@ impl Uygulama {
         self.sohbet_ayar = None;
         self.kanal_iliski = None;
         self.sohbet_yetkili = false;
-        self.yanit = None;
         self.sohbet_gorunum = Default::default();
-        // Gönderilmekte olan metin başka kanalın kutusunda kalıp yanlışlıkla oraya da yazılmasın (gönderilmemiş taslak kalır)
-        if self.mesaj_gonderiliyor {
+        // Gönderilmekte olan metin başka kanalın kutusunda kalıp yanlışlıkla oraya da yazılmasın; yanıt metni de hedefi
+        // olmadan düz mesaj olarak gitmesin (gönderilmemiş sıradan taslak kalır)
+        if self.yanit.take().is_some() || self.mesaj_gonderiliyor {
             self.mesaj.clear();
         }
         self.gonderimi_unut();
@@ -2822,7 +2832,15 @@ impl Uygulama {
                     }
                 }
                 // Kanal ya da hesap değişmeden önceki gönderim
-                Olay::MesajSonuc { no, .. } if no != self.gonderim_no => {}
+                // Kanal değişti: kutuya dokunulmaz, ama o kanalın geri sayımı işler ve gönderilemeyen mesaj sessizce kaybolmaz
+                Olay::MesajSonuc { no, sonuc } if no != self.gonderim_no => {
+                    if let Some((_, slug)) = self.son_gonderim.take_if(|(n, _)| *n == no) {
+                        match sonuc {
+                            Ok(()) => self.yavas.gonderildi(&slug, Instant::now()),
+                            Err(_) => self.bildir(self.m(M::MesajGonderilemedi)),
+                        }
+                    }
+                }
                 Olay::MesajSonuc { sonuc, .. } => {
                     self.mesaj_gonderiliyor = false;
                     // Kutu gönderim sürerken kapalıydı: başka yere tıklanmadıysa yazmaya devam edilir
@@ -3215,7 +3233,11 @@ impl Uygulama {
             if !ctx.text_edit_focused() && !egui::Popup::is_any_open(ctx) {
                 self.ayarlari_kapat();
             }
-        } else if esc && self.yanit.is_some() && self.sohbet_paneli_gorunur() && !egui::Popup::is_any_open(ctx) {
+        } else if esc
+            && self.yanit.is_some()
+            && self.sohbet_paneli_gorunur()
+            && !(self.arama_acik || self.takip_giris_karti || self.web_giris_karti || egui::Popup::is_any_open(ctx))
+        {
             // Yazılan yanıt iptal edilir; taslak kalır, tiyatro modundan çıkmak için Esc'ye yeniden basılır
             self.yanit = None;
             self.sohbet_gorunum.odak_iste = true;
@@ -3764,10 +3786,10 @@ pub mod test_kancasi {
             return;
         }
         // Bilgisayarı o sırada kullanan kişinin faresi senaryoyu bozmasın
-        let gercek = girdi.events.iter().filter(|e| matches!(e, Event::PointerMoved(_) | Event::PointerButton { .. })).count();
-        if gercek > 0 {
-            tracing::info!("test-pip: {gercek} gerçek fare olayı yok sayıldı");
-            girdi.events.retain(|e| !matches!(e, Event::PointerMoved(_) | Event::PointerButton { .. } | Event::PointerGone | Event::MouseMoved(_)));
+        let gercek = |e: &Event| matches!(e, Event::PointerMoved(_) | Event::PointerButton { .. } | Event::PointerGone | Event::MouseMoved(_));
+        if let Some(e) = girdi.events.iter().find(|e| gercek(e)) {
+            tracing::info!("test-pip: gerçek fare olayı yok sayıldı ({e:?})");
+            girdi.events.retain(|e| !gercek(e));
         }
         let mut sira = SAHTE.lock().unwrap_or_else(|e| e.into_inner());
         let simdi = Instant::now();

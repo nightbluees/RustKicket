@@ -37,6 +37,8 @@ pub struct Gorunum {
     /// Bir sonraki karede en alta inilir (düğmeyle ya da kendi mesajımız gönderilince)
     pub sona_git: bool,
     parlayan: Option<(u64, Instant)>,
+    /// Son tıklamanın yapıldığı mesaj (düğmeye, alıntıya ya da başka yere tıklandıysa None)
+    son_tik: Option<u64>,
     /// Mesaj kutusuna odaklan (imleç metnin sonunda)
     pub odak_iste: bool,
 }
@@ -185,14 +187,19 @@ fn mesaj_listesi(app: &mut Uygulama, ui: &mut egui::Ui) {
     let mut c = Cizim {
         a,
         kanal: kanal.as_deref(),
-        yazabilir: a.oturum_kullanici.is_some() && a.sohbet_kilidi() == Kilit::Acik,
+        // Gönderim sürerken yanıt seçilemez: sonuç gelince kutu ve yanıt temizleniyor, yeni seçim de silinirdi
+        yazabilir: a.oturum_kullanici.is_some() && a.sohbet_kilidi() == Kilit::Acik && !a.mesaj_gonderiliyor,
+        onceki_tik: a.sohbet_gorunum.son_tik,
+        tik: None,
         parlaklik: 0.0,
         istenen: Vec::new(),
         rozet_resimleri: Vec::new(),
         eylem: None,
         seritte: false,
     };
-    let cikti = tema::kaydirma(ui, egui::ScrollArea::vertical().stick_to_bottom(true).auto_shrink([false, false]), |ui| {
+    // Canlandırmasız: "en alta in" aynı karede uygulanır; bir kare gecikince araya giren mesaj listeyi duraklamış bırakıyordu
+    let alan = egui::ScrollArea::vertical().stick_to_bottom(true).auto_shrink([false, false]).animated(false);
+    let cikti = tema::kaydirma(ui, alan, |ui| {
         // Satır arası boşluk satırların içindedir: imleç satırdan satıra geçerken arada boşluğa düşmez
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.add_space(6.0);
@@ -232,7 +239,10 @@ fn mesaj_listesi(app: &mut Uygulama, ui: &mut egui::Ui) {
             ui.scroll_to_cursor_animation(Some(egui::Align::BOTTOM), egui::style::ScrollAnimation::none());
         }
     });
-    let Cizim { istenen, mut rozet_resimleri, eylem, seritte, .. } = c;
+    let Cizim { istenen, mut rozet_resimleri, eylem, seritte, tik, .. } = c;
+    if ui.input(|i| i.pointer.primary_clicked()) {
+        app.sohbet_gorunum.son_tik = tik.filter(|_| eylem.is_none());
+    }
     for id in istenen {
         let _ = app.emote(id);
     }
@@ -281,6 +291,7 @@ fn en_yeni_dugmesi(app: &mut Uygulama, ui: &mut egui::Ui, liste: egui::Rect, yen
     }
     if c.clicked() {
         app.sohbet_gorunum.sona_git = true;
+        app.sohbet_gorunum.son_tik = None;
         ui.ctx().request_repaint();
     }
 }
@@ -317,6 +328,8 @@ struct Cizim<'a> {
     kanal: Option<&'a KanalV2>,
     /// Oturum açık ve sohbet kilitli değil: yanıtla/bahset düğmeleri gösterilir (yoksa yalnızca kopyala)
     yazabilir: bool,
+    onceki_tik: Option<u64>,
+    tik: Option<u64>,
     /// Çizilen mesajın vurgusu (1 → 0)
     parlaklik: f32,
     istenen: Vec<u64>,
@@ -475,7 +488,8 @@ impl Cizim<'_> {
         ic.spacing_mut().item_spacing.x = 0.0;
         let mut secilen = None;
         for (simge, ad, _) in gosterilen() {
-            if ikon::dugme(&mut ic, *simge, BOY, a.m(*ad)).clicked() {
+            let gecis = egui::Id::unique(("sohbet_eylem", a.m(*ad)));
+            if ikon::dugme_gecisli(&mut ic, *simge, BOY, a.m(*ad), Some(gecis)).clicked() {
                 secilen = Some(*simge);
             }
         }
@@ -484,16 +498,24 @@ impl Cizim<'_> {
             Some(Ikon::Yanitla) => self.eylem = Some(Eylem::Yanitla(m.sira)),
             Some(Ikon::Bahset) => self.eylem = Some(Eylem::Bahset(m.sira)),
             Some(_) => self.eylem = Some(Eylem::Kopyala(m.sira)),
-            // kick.com'daki gibi: mesaja çift tıklamak da yanıtlar
-            None if self.yazabilir && self.eylem.is_none() && !self.seritte && ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary)) => {
-                self.eylem = Some(Eylem::Yanitla(m.sira));
+            None if self.eylem.is_none() && !self.seritte && ui.input(|i| i.pointer.primary_clicked()) => {
+                self.tik = Some(m.sira);
+                // kick.com'daki gibi: mesaja çift tıklamak da yanıtlar. egui çift tıklamayı yalnız konumdan sayar: ilk tıklama
+                // listeyi kaydırdıysa ikincisi başka mesaja düşer, ona yanıt başlatılmaz (iki tıklama tek karede de gelebilir)
+                let (cift, basma) = ui.input(|i| {
+                    let basma = |e: &&egui::Event| matches!(e, egui::Event::PointerButton { button: egui::PointerButton::Primary, pressed: true, .. });
+                    (i.pointer.button_double_clicked(egui::PointerButton::Primary), i.events.iter().filter(basma).count())
+                });
+                if self.yazabilir && cift && (self.onceki_tik == Some(m.sira) || basma > 1) {
+                    self.eylem = Some(Eylem::Yanitla(m.sira));
+                }
             }
             None => {}
         }
     }
 }
 
-const MESAJ_SINIRI: usize = 500;
+pub const MESAJ_SINIRI: usize = 500;
 
 /// Kilidin kullanıcıya gösterilen sebebi (Arapça mantıksal sırada; `tema::uzun_ham` ile çizilir)
 fn kilit_metni(k: &Kilit) -> String {

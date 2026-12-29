@@ -10,6 +10,35 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+### Added
+
+- Reply to chat messages: point at a message for Reply, Mention and Copy, or double-click it to reply. Replies in chat show
+  the original message above them; click it to jump to the original.
+- Messages that mention you or reply to you are highlighted in green.
+- Slow mode status above the message box, with a countdown on the send button. You can keep typing while you wait.
+- "Latest messages" button with a new-message count when the chat is scrolled up.
+
+### Changed
+
+- Pausing and resuming is done only with the on-screen play/pause button, in both the main and the mini player.
+- The sign in the middle of a paused stream is now a pause icon.
+- Followed channels show who is live much sooner after startup: live status now comes with the follow list instead of a
+  separate request per channel. The regular refresh also sends far fewer requests to Kick.
+- Chat no longer moves while you are scrolled up or using a message's buttons.
+
+### Fixed
+
+- Clicking the video no longer pauses the stream, and double-clicking goes straight to full screen without interrupting
+  playback.
+- A quick second click after closing a menu or panel, or on the control bar, no longer switches to full screen by accident.
+- Double-clicking the mini player to return to the main window no longer pauses the stream when its controls were hidden.
+- The slow mode countdown now follows live interval changes, skips moderators and broadcasters, and starts when Kick rejects
+  a message for being sent too fast.
+
+### Removed
+
+- The Space shortcut for play/pause.
+
 ## [0.11.0] — 2026-12-28 — Full-area theater mode, lighter audio mode
 
 ### Changed
