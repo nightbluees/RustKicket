@@ -255,6 +255,20 @@ pub fn yerlestir(ui: &egui::Ui, metin: &str, yazi: FontId, renk: Color32, genisl
     ui.painter().layout(m.unwrap_or_else(|| metin.to_owned()), yazi, renk, genislik)
 }
 
+/// Metni tek satırda, sığmazsa "…" ile kısaltarak yerleştir. `ham`: dışarıdan gelen metin; Arapçaysa görsel sıraya çevrilir ve
+/// cümlenin başı sağda olduğu için sol ucu kısalır (arayüz metni zaten görsel sıradadır).
+pub fn tek_satir(ui: &egui::Ui, metin: &str, yazi: FontId, renk: Color32, genislik: f32, ham: bool) -> Arc<egui::Galley> {
+    let mut arapca = None;
+    if ham && crate::localization::rtl::arapca_var(metin) {
+        // "…" payı bırakılarak bölünür; ilk satır cümlenin başıdır
+        let s = sarili(ui, metin, &egui::TextFormat::simple(yazi.clone(), renk), genislik - yazi.size, 0.0, true);
+        arapca = s.map(|s| s.split_once('\n').map(|(ilk, _)| format!("…{ilk}")).unwrap_or(s));
+    }
+    let mut is = egui::text::LayoutJob::simple_singleline(arapca.unwrap_or_else(|| metin.to_owned()), yazi, renk);
+    is.wrap = egui::text::TextWrapping::truncate_at_width(genislik);
+    ui.fonts_mut(|f| f.layout_job(is))
+}
+
 /// `on_hover_text` için arayüz metni: ipucu balonunun genişliğinde bölünür
 pub fn ipucu_metni(ui: &egui::Ui, metin: &str) -> String {
     let bicim = egui::TextFormat::simple(egui::TextStyle::Body.resolve(ui.style()), METIN());

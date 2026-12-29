@@ -9,6 +9,8 @@ use crate::kick::oauth::OauthHata;
 use crate::kick::resmi::{Hata, Kanal, KategoriOzet, Siralama, Yayin, YayinSorgusu};
 use crate::kick::resmi_olmayan::KanalV2;
 use crate::kick::sohbet::{Mesaj, SohbetDurumu, SohbetOlayi};
+use crate::kick::sohbet_kurali::GonderimHatasi;
+use crate::kick::web_oturum::YanitHedefi;
 use crate::localization::{t, M};
 use crate::ui;
 use crate::video::acilis::{Acilis, Asama};
@@ -131,6 +133,17 @@ pub enum VideoDurumu {
 }
 
 pub const SOHBET_SINIRI: usize = 250;
+/// Kullanıcı yukarı kaydırmışken okuduğu mesajlar silinmesin diye tutulan üst sınır
+const DURAKLI_SOHBET_SINIRI: usize = 600;
+
+/// Mesaj kutusunda yanıtlanmakta olan mesaj
+pub struct Yanitlama {
+    pub hedef: YanitHedefi,
+    /// Tek satırlık metin
+    pub ozet: String,
+    /// Asıl mesaj bu arada silindi: yanıt gönderilemez (iptal edilince normal mesaj yazılır)
+    pub silindi: bool,
+}
 /// Kanal bilgisi erişim kontrolüne takılırsa en çok bu kadar kez yeniden sorulur (3, 6, 12 sn arayla)
 const ENGELDE_DENEME: u32 = 3;
 pub const KONTROL_GIZLEME: Duration = Duration::from_millis(2600);
@@ -303,8 +316,17 @@ pub struct Uygulama {
     /// İzlenen kanalın sohbet ayarları (takipçi/abone/emote/yavaş mod) ve kullanıcının kanalla ilişkisi
     pub sohbet_ayar: Option<crate::kick::sohbet_kurali::SohbetAyarlari>,
     pub kanal_iliski: Option<crate::kick::sohbet_kurali::KanalIliskisi>,
-    /// Yavaş modda bir sonraki mesaja kadar
-    pub yavas_bitis: Option<Instant>,
+    /// Yavaş mod ve hız sınırı geri sayımı
+    yavas: crate::kick::sohbet_kurali::YavasMod,
+    /// Son kendi mesajımızın rozeti bu kanalda yetkili olduğumuzu gösteriyor (ilişki geliştirici uygulamasıyla girişte bilinmez)
+    sohbet_yetkili: bool,
+    /// Son gönderimin numarası: kanal ya da hesap değişince artar, eski gönderimin sonucu yok sayılır
+    gonderim_no: u64,
+    /// Yanıtlanan mesaj (mesaj kutusunun üstünde gösterilir)
+    pub yanit: Option<Yanitlama>,
+    /// Sohbet listesinin kaydırma/duraklatma durumu
+    pub sohbet_gorunum: ui::chat::Gorunum,
+    sohbet_sira: u64,
     /// Kick'in kanal sayfası (takip/abone) güvenli pencerede açık
     pub kanal_sayfasi_acik: bool,
     /// Sürmekte olan takip işlemi (düğmede bekleme göstergesi için)
@@ -490,7 +512,12 @@ impl Uygulama {
             mesaj_gonderiliyor: false,
             sohbet_ayar: None,
             kanal_iliski: None,
-            yavas_bitis: None,
+            yavas: Default::default(),
+            sohbet_yetkili: false,
+            gonderim_no: 0,
+            yanit: None,
+            sohbet_gorunum: Default::default(),
+            sohbet_sira: 0,
             kanal_sayfasi_acik: false,
             takip_islemi: None,
             takip_giris_karti: false,
@@ -525,6 +552,10 @@ impl Uygulama {
         }
         // İsteğe bağlı (resmî olmayan): web anahtarı kayıtlıysa takip listesi açılışta bir kez alınır
         app.takip_cek_otomatik();
+        #[cfg(debug_assertions)]
+        if let Some(ad) = crate::test_senaryosu::oturum() {
+            (app.oturum_kullanici, app.oturum_web) = (Some(ad.to_string()), true);
+        }
         app
     }
 
@@ -950,9 +981,12 @@ impl Uygulama {
         self.takip_hepsi = false;
         // Kanalla ilişki (takip/abone), sohbet taslağı, bekleyen takip işlemleri
         self.kanal_iliski = None;
-        self.yavas_bitis = None;
+        self.yavas = Default::default();
+        self.sohbet_yetkili = false;
         self.mesaj.clear();
-        self.mesaj_gonderiliyor = false;
+        self.yanit = None;
+        self.gonderimi_unut();
+        self.bahisleri_yenile();
         self.bekleyen_takip = None;
         self.takip_islemi = None;
         self.takip_giris_karti = false;
@@ -975,7 +1009,9 @@ impl Uygulama {
         tracing::info!("hesap değiştiriliyor");
         self.oturum_kullanici = None;
         self.giris_bekleniyor = true;
-        self.mesaj_gonderiliyor = false;
+        self.yavas = Default::default();
+        self.sohbet_yetkili = false;
+        self.gonderimi_unut();
         // Liste hemen o hesabınkine geçer (oturum doğrulanınca teyit edilir)
         self.hesaba_gec(id.to_string());
         self.isci.gonder(if web { Komut::WebOturumYukle { id } } else { Komut::OturumYukle { hesap: Some(id) } });
@@ -1123,7 +1159,12 @@ impl Uygulama {
             return;
         }
         // Kısıtlama biliniyorsa Kick'e boşuna istek gönderilmez (sebep mesaj alanında gösteriliyor)
-        if self.sohbet_kilidi() != crate::kick::sohbet_kurali::Kilit::Acik || self.yavas_kalan() > 0 {
+        if self.sohbet_kilidi() != crate::kick::sohbet_kurali::Kilit::Acik || !self.yavas_kalan().is_zero() {
+            return;
+        }
+        // Yanıtlanan mesaj silindi: metin yanlışlıkla düz mesaj olarak gitmesin
+        if self.yanit.as_ref().is_some_and(|y| y.silindi) {
+            self.bildir(self.m(M::YanitHedefYok));
             return;
         }
         let yayinci_id =
@@ -1135,7 +1176,86 @@ impl Uygulama {
             return;
         }
         self.mesaj_gonderiliyor = true;
-        self.isci.gonder(Komut::MesajGonder { yayinci_id, oda, metin });
+        self.gonderim_no += 1;
+        let yanit = self.yanit.as_ref().map(|y| Box::new(y.hedef.clone()));
+        self.isci.gonder(Komut::MesajGonder { no: self.gonderim_no, yayinci_id, oda, metin, yanit });
+    }
+
+    /// Süren gönderimin sonucu artık beklenmez (kanal ya da hesap değişti)
+    fn gonderimi_unut(&mut self) {
+        self.mesaj_gonderiliyor = false;
+        self.gonderim_no += 1;
+    }
+
+    /// Mesaj kutusunu bu mesaja yanıt vermek için hazırla; yazılmış taslak korunur
+    pub fn yanitla(&mut self, sira: u64) {
+        let Some(m) = self.sohbet.iter().find(|m| m.sira == sira) else { return };
+        self.yanit = Some(Yanitlama {
+            hedef: YanitHedefi {
+                mesaj_id: m.id.clone(),
+                kullanici: m.kullanici.clone(),
+                kullanici_id: m.kullanici_id,
+                icerik: m.ham_icerik(),
+                konu: m.konu.clone(),
+            },
+            ozet: crate::kick::sohbet::ozetle(&m.parcalar),
+            silindi: false,
+        });
+        self.sohbet_gorunum.odak_iste = true;
+    }
+
+    /// Mesaj kutusunun sonuna "@ad " ekle
+    pub fn bahset(&mut self, ad: &str) {
+        if !self.mesaj.is_empty() && !self.mesaj.ends_with(char::is_whitespace) {
+            self.mesaj.push(' ');
+        }
+        self.mesaj.push_str(&format!("@{ad} "));
+        self.sohbet_gorunum.odak_iste = true;
+    }
+
+    /// Oturumdaki kullanıcı değişti: listedeki mesajların bahis işaretleri yeniden hesaplanır
+    fn bahisleri_yenile(&mut self) {
+        let ad = self.oturum_kullanici.as_deref().unwrap_or_default();
+        for m in &mut self.sohbet {
+            let yeni = m.bahsi_hesapla(ad);
+            if m.bahis != yeni {
+                m.bahis = yeni;
+                m.cizim_olcusu = Default::default();
+            }
+        }
+    }
+
+    /// Sohbete yeni mesaj geldi
+    fn sohbet_mesaji_geldi(&mut self, mut m: Mesaj) {
+        m.sira = self.sohbet_sira;
+        self.sohbet_sira += 1;
+        if let Some(ad) = &self.oturum_kullanici {
+            m.bahis = m.bahsi_hesapla(ad);
+            if m.kullanici.eq_ignore_ascii_case(ad) {
+                self.sohbet_yetkili = m.yetkili_rozeti();
+                if let Some(k) = &self.secili {
+                    self.yavas.sohbette_goruldu(&k.slug, Instant::now());
+                }
+            }
+        }
+        self.sohbet.push_back(m);
+        let sinir = if self.sohbet_gorunum.duraklatildi() { DURAKLI_SOHBET_SINIRI } else { SOHBET_SINIRI };
+        while self.sohbet.len() > sinir {
+            self.sohbet.pop_front();
+        }
+    }
+
+    /// Mesaj silindi (`None`: sohbet temizlendi): listeden çıkar; alıntılarda ve yazılan yanıtta metni gösterilmez
+    fn sohbet_mesaji_silindi(&mut self, id: Option<&str>) {
+        let silinen = |m: &str| id.is_none_or(|id| id == m);
+        self.sohbet.retain(|m| !silinen(&m.id));
+        for y in self.sohbet.iter_mut().filter_map(|m| m.yanit.as_mut()).filter(|y| silinen(&y.mesaj_id)) {
+            y.silindi = true;
+            y.ozet = String::new();
+        }
+        if let Some(y) = self.yanit.as_mut().filter(|y| silinen(&y.hedef.mesaj_id)) {
+            y.silindi = true;
+        }
     }
 
     // ------------------------------------------------------------ Kick'te takip
@@ -1529,9 +1649,24 @@ impl Uygulama {
         }
     }
 
-    /// Yavaş mod geri sayımı (kalan saniye; 0 = yazılabilir)
-    pub fn yavas_kalan(&self) -> u64 {
-        self.yavas_bitis.map(|b| b.saturating_duration_since(Instant::now()).as_secs_f32().ceil() as u64).unwrap_or(0)
+    /// Kanalın yavaş mod aralığı (saniye; 0 = kapalı)
+    pub fn yavas_sn(&self) -> u64 {
+        self.sohbet_ayar.as_ref().map_or(0, |a| a.yavas_sn)
+    }
+
+    /// Yavaş moddan muaf mı: yayıncı, moderatör, Kick görevlisi
+    pub fn yavas_muaf(&self) -> bool {
+        let kanal_sahibi = || match (&self.oturum_kullanici, &self.v2) {
+            (Some(ad), Some(v)) => v.ad.eq_ignore_ascii_case(ad),
+            _ => false,
+        };
+        self.sohbet_yetkili || self.kanal_iliski.as_ref().is_some_and(|i| i.yetkili) || kanal_sahibi()
+    }
+
+    /// Bir sonraki mesaja kadar kalan süre (yavaş mod ya da hız sınırı; 0 = gönderilebilir)
+    pub fn yavas_kalan(&self) -> Duration {
+        let Some(k) = &self.secili else { return Duration::ZERO };
+        self.yavas.kalan(&k.slug, self.yavas_sn(), self.yavas_muaf(), Instant::now())
     }
 
     /// "Kick'te takip et / abone ol": Kick'in kanal sayfası güvenli pencerede açılır; işlem Kick'in kendi
@@ -1559,9 +1694,14 @@ impl Uygulama {
         // önceden her basışta bağlantı kapanıyor, ~80 sn eski REST değeri itilen değerin üzerine yazılıyordu)
         let zaman = self.izleyici_zaman.take();
         let canli = self.izleyici_canli_kanal.take();
+        // Sohbet kuralları, yazılan yanıt ve süren gönderim de aynı kanala ait: korunur
+        let sohbet = (self.sohbet_ayar.take(), self.kanal_iliski.take(), self.yanit.take());
+        let gonderim = (self.sohbet_yetkili, std::mem::take(&mut self.mesaj_gonderiliyor), self.gonderim_no);
         self.izlemeyi_durdur();
         self.izleyici_zaman = zaman;
         self.izleyici_canli_kanal = canli;
+        (self.sohbet_ayar, self.kanal_iliski, self.yanit) = sohbet;
+        (self.sohbet_yetkili, self.mesaj_gonderiliyor, self.gonderim_no) = gonderim;
         self.son_yetisme = None;
         self.izlemeyi_baslat();
     }
@@ -1586,7 +1726,14 @@ impl Uygulama {
         self.sohbet_durumu = None;
         self.sohbet_ayar = None;
         self.kanal_iliski = None;
-        self.yavas_bitis = None;
+        self.sohbet_yetkili = false;
+        self.yanit = None;
+        self.sohbet_gorunum = Default::default();
+        // Gönderilmekte olan metin başka kanalın kutusunda kalıp yanlışlıkla oraya da yazılmasın (gönderilmemiş taslak kalır)
+        if self.mesaj_gonderiliyor {
+            self.mesaj.clear();
+        }
+        self.gonderimi_unut();
         self.canli_kademe = 0;
         self.dusuk_gecici_kapali = false;
         self.tampon_anlari.clear();
@@ -2263,6 +2410,10 @@ impl Uygulama {
         }
     }
 
+    fn sohbet_paneli_gorunur(&self) -> bool {
+        self.sayfa == Sayfa::Izle && self.ayarlar.sohbet_paneli_acik && !self.tam_ekran
+    }
+
     /// Video kontrollerinin görünür olup olmadığı (fare hareketinden sonra kısa süre)
     pub fn kontroller_gorunur(&self, ctx: &egui::Context) -> bool {
         let gecen = self.son_hareket.elapsed();
@@ -2597,6 +2748,7 @@ impl Uygulama {
                             self.oturum_web = web;
                             self.bildir(format!("{}: {ad}", self.m(M::GirisYapildi)));
                             self.oturum_kullanici = Some(ad.clone());
+                            self.bahisleri_yenile();
                             // Takip listesi hesaba göre: kimlik alınamadıysa ad kullanılır
                             let hesap = if id > 0 { id.to_string() } else { format!("ad:{ad}") };
                             self.ayarlar.son_hesap = (id > 0).then_some(id);
@@ -2669,26 +2821,36 @@ impl Uygulama {
                         }
                     }
                 }
-                Olay::MesajSonuc(r) => {
+                // Kanal ya da hesap değişmeden önceki gönderim
+                Olay::MesajSonuc { no, .. } if no != self.gonderim_no => {}
+                Olay::MesajSonuc { sonuc, .. } => {
                     self.mesaj_gonderiliyor = false;
-                    match r {
+                    // Kutu gönderim sürerken kapalıydı: başka yere tıklanmadıysa yazmaya devam edilir
+                    self.sohbet_gorunum.odak_iste |= ctx.memory(|m| m.focused().is_none());
+                    let slug = self.secili.as_ref().map(|k| k.slug.clone()).unwrap_or_default();
+                    match sonuc {
                         Ok(()) => {
                             self.mesaj.clear();
-                            // Yavaş mod: bir sonraki mesaja kadar geri sayım (yayıncı/moderatör muaf)
-                            let yetkili = self.kanal_iliski.as_ref().is_some_and(|i| i.yetkili);
-                            if let Some(a) = self.sohbet_ayar.as_ref().filter(|a| a.yavas_sn > 0 && !yetkili) {
-                                self.yavas_bitis = Some(Instant::now() + Duration::from_secs(a.yavas_sn));
-                                ctx.request_repaint_after(Duration::from_millis(500));
-                            }
+                            self.yanit = None;
+                            self.sohbet_gorunum.sona_git = true;
+                            self.yavas.gonderildi(&slug, Instant::now());
                         }
-                        Err(kod) => {
+                        // Taslak ve yanıt hedefi korunur
+                        Err(hata) => {
+                            self.yavas.reddedildi(hata, &slug, self.yavas_sn(), Instant::now());
                             // Kick reddetti: kural/ilişki değişmiş olabilir → yeniden sor; sebep mesaj alanında görünür
                             self.sohbet_kurali_yenile();
-                            let m = match kod {
-                                429 => self.m(M::MesajYavas).to_string(),
-                                403 => self.m(M::MesajYetkisiz).to_string(),
-                                401 => self.m(M::GirisGerekli).to_string(),
-                                k => format!("{} (HTTP {k})", self.m(M::MesajGonderilemedi)),
+                            let m = match hata {
+                                GonderimHatasi::YavasMod | GonderimHatasi::HizSiniri => self.m(M::MesajYavas).to_string(),
+                                GonderimHatasi::AsilYok => {
+                                    if let Some(y) = &mut self.yanit {
+                                        y.silindi = true;
+                                    }
+                                    self.m(M::YanitHedefYok).to_string()
+                                }
+                                GonderimHatasi::Kod(403) => self.m(M::MesajYetkisiz).to_string(),
+                                GonderimHatasi::Kod(401) => self.m(M::GirisGerekli).to_string(),
+                                GonderimHatasi::Kod(k) => format!("{} (HTTP {k})", self.m(M::MesajGonderilemedi)),
                             };
                             self.bildir(m);
                         }
@@ -2811,14 +2973,9 @@ impl Uygulama {
                     }
                     match olay {
                         SohbetOlayi::Durum(d) => self.sohbet_durumu = Some(d),
-                        SohbetOlayi::Mesaj(m) => {
-                            self.sohbet.push_back(*m);
-                            while self.sohbet.len() > SOHBET_SINIRI {
-                                self.sohbet.pop_front();
-                            }
-                        }
-                        SohbetOlayi::Silindi(id) => self.sohbet.retain(|m| m.id != id),
-                        SohbetOlayi::Temizlendi => self.sohbet.clear(),
+                        SohbetOlayi::Mesaj(m) => self.sohbet_mesaji_geldi(*m),
+                        SohbetOlayi::Silindi(id) => self.sohbet_mesaji_silindi(Some(&id)),
+                        SohbetOlayi::Temizlendi => self.sohbet_mesaji_silindi(None),
                         SohbetOlayi::Ayarlar(a) => self.sohbet_ayar = Some(a),
                         SohbetOlayi::YasakDegisti(ad) => {
                             if self.oturum_kullanici.as_deref().is_some_and(|b| b.eq_ignore_ascii_case(&ad)) {
@@ -3058,6 +3215,10 @@ impl Uygulama {
             if !ctx.text_edit_focused() && !egui::Popup::is_any_open(ctx) {
                 self.ayarlari_kapat();
             }
+        } else if esc && self.yanit.is_some() && self.sohbet_paneli_gorunur() && !egui::Popup::is_any_open(ctx) {
+            // Yazılan yanıt iptal edilir; taslak kalır, tiyatro modundan çıkmak için Esc'ye yeniden basılır
+            self.yanit = None;
+            self.sohbet_gorunum.odak_iste = true;
         } else if esc && self.tam_ekran {
             self.tam_ekran_ayarla(ctx, false);
         } else if esc && self.tiyatro && self.sayfa == Sayfa::Izle && !ctx.egui_wants_keyboard_input() {
@@ -3197,6 +3358,10 @@ impl eframe::App for Uygulama {
     /// kare başına işleri burada yürür (ana pencere bunun için çizilmez).
     fn raw_input_hook(&mut self, ctx: &egui::Context, girdi: &mut egui::RawInput) {
         test_kancasi::sahte_girdi(girdi);
+        #[cfg(debug_assertions)]
+        if girdi.viewport_id == egui::ViewportId::ROOT {
+            crate::test_senaryosu::kare(self, ctx, girdi);
+        }
         if self.pip.is_some() && girdi.viewport_id == ui::pip::kimlik() {
             self.video_isle(ctx);
             self.pip_isle(ctx);
@@ -3597,6 +3762,12 @@ pub mod test_kancasi {
         use eframe::egui::{pos2, Event, PointerButton};
         if deger("RUSTKICKET_TEST_PIP", &PIP).is_none() {
             return;
+        }
+        // Bilgisayarı o sırada kullanan kişinin faresi senaryoyu bozmasın
+        let gercek = girdi.events.iter().filter(|e| matches!(e, Event::PointerMoved(_) | Event::PointerButton { .. })).count();
+        if gercek > 0 {
+            tracing::info!("test-pip: {gercek} gerçek fare olayı yok sayıldı");
+            girdi.events.retain(|e| !matches!(e, Event::PointerMoved(_) | Event::PointerButton { .. } | Event::PointerGone | Event::MouseMoved(_)));
         }
         let mut sira = SAHTE.lock().unwrap_or_else(|e| e.into_inner());
         let simdi = Instant::now();

@@ -31,16 +31,108 @@ pub enum Rozet {
     Resim { url: String, ad: String },
 }
 
+/// Bir mesajın yanıtladığı asıl mesaj (`metadata.original_message` / `original_sender`)
+#[derive(Debug, Clone, PartialEq)]
+pub struct Yanit {
+    pub mesaj_id: String,
+    pub kullanici: String,
+    /// Tek satırlık, kısaltılmış metin (`ozetle`); mesaj gelince bir kez hazırlanır
+    pub ozet: String,
+    /// Asıl mesaj silindi: metni artık gösterilmez
+    pub silindi: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mesaj {
     pub id: String,
+    /// Uygulamaya geliş sırası (sohbet paneli kaydırılınca listenin başı buna göre sabit tutulur)
+    pub sira: u64,
     pub kullanici: String,
+    pub kullanici_id: u64,
     pub renk: Option<[u8; 3]>,
     pub rozetler: Vec<Rozet>,
     pub parcalar: Vec<Parca>,
+    pub yanit: Option<Box<Yanit>>,
+    /// Yanıt zincirinin ilk mesajı (`thread_parent_id`); zincirde değilse None
+    pub konu: Option<String>,
+    /// Oturumdaki kullanıcıdan bahsediyor ya da onun mesajını yanıtlıyor (geldiğinde hesaplanır)
+    pub bahis: bool,
     /// Arayüz: son çizimdeki (genişlik, yükseklik). Sohbet paneli ekran dışındaki mesajları yerleştirmeden bu
     /// yükseklikte boşluk bırakır (her video karesinde 100 mesajın hepsi yeniden yerleştirilmesin). 0 = henüz çizilmedi.
     pub cizim_olcusu: std::cell::Cell<[f32; 2]>,
+}
+
+impl Mesaj {
+    /// Kick'in gönderdiği ham içerik (emoteler `[emote:kimlik:ad]` biçiminde): yanıt gönderirken ve kopyalarken kullanılır
+    pub fn ham_icerik(&self) -> String {
+        let mut s = String::new();
+        for p in &self.parcalar {
+            match p {
+                Parca::Metin(t) => s.push_str(t),
+                Parca::Emote { id, ad } => s.push_str(&format!("[emote:{id}:{ad}]")),
+            }
+        }
+        s
+    }
+
+    /// `ad` (oturumdaki kullanıcı) bu mesajda anılıyor mu ya da mesaj onun mesajına mı yanıt? Kendi mesajı sayılmaz.
+    pub fn bahsi_hesapla(&self, ad: &str) -> bool {
+        !ad.is_empty()
+            && !self.kullanici.eq_ignore_ascii_case(ad)
+            && (self.yanit.as_ref().is_some_and(|y| y.kullanici.eq_ignore_ascii_case(ad))
+                || self.parcalar.iter().any(|p| matches!(p, Parca::Metin(t) if bahsediyor(t, ad))))
+    }
+
+    /// Gönderen bu kanalda yayıncı, moderatör ya da Kick görevlisi mi (rozetinden)
+    pub fn yetkili_rozeti(&self) -> bool {
+        self.rozetler.iter().any(|r| matches!(r, Rozet::Tur(t) if matches!(t.as_str(), "broadcaster" | "moderator" | "staff")))
+    }
+}
+
+/// Metinde "@ad" geçiyor mu: büyük/küçük harf ayrımı yok, ad bütün olarak eşleşir ("@ali", "@aliveli" içinde aranmaz;
+/// "posta@ali" bahis değildir). Kick kullanıcı adları ASCII harf, rakam ve alt çizgiden oluşur; adres adlarında tire de olur.
+pub fn bahsediyor(metin: &str, ad: &str) -> bool {
+    let b = metin.as_bytes();
+    let harf = |c: Option<&u8>| c.is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_');
+    !ad.is_empty()
+        && metin.match_indices('@').any(|(i, _)| {
+            let son = i + 1 + ad.len();
+            b.get(i + 1..son).is_some_and(|m| m.eq_ignore_ascii_case(ad.as_bytes()))
+                && !(i > 0 && harf(b.get(i - 1)))
+                && !harf(b.get(son))
+                && !(b.get(son) == Some(&b'-') && harf(b.get(son + 1)))
+        })
+}
+
+/// Alıntı satırında gösterilen metnin en uzun hâli (daha uzunu panele zaten sığmaz)
+const OZET_SINIRI: usize = 160;
+
+/// Mesajın tek satırlık özeti: emoteler adıyla, satır sonları ve art arda boşluklar tek boşluk
+pub fn ozetle(parcalar: &[Parca]) -> String {
+    let mut s = String::new();
+    let mut n = 0;
+    let sozcukler = parcalar.iter().flat_map(|p| {
+        match p {
+            Parca::Metin(t) => t.as_str(),
+            Parca::Emote { ad, .. } => ad.as_str(),
+        }
+        .split_whitespace()
+    });
+    for sozcuk in sozcukler {
+        if n > 0 {
+            s.push(' ');
+            n += 1;
+        }
+        for c in sozcuk.chars() {
+            if n >= OZET_SINIRI {
+                s.push('…');
+                return s;
+            }
+            s.push(c);
+            n += 1;
+        }
+    }
+    s
 }
 
 /// Bir mesajda en çok bu kadar rozet gösterilir (Kick'in sohbeti de 4 ile sınırlar)
@@ -172,9 +264,30 @@ fn renk(hex: &str) -> Option<[u8; 3]> {
     Some([b(0)?, b(2)?, b(4)?])
 }
 
+/// Mesajın yanıtladığı asıl mesaj. Biçim canlı sohbetten doğrulandı (29 Ara 2026): `type:"reply"`,
+/// `metadata.original_sender{id,username}`, `metadata.original_message{id,content}`, `thread_parent_id`.
+fn yanit_ayristir(ic: &Value) -> Option<Box<Yanit>> {
+    if ic.get("type").and_then(|t| t.as_str()) != Some("reply") {
+        return None;
+    }
+    let metin = |yol: &str| ic.pointer(yol).and_then(|x| x.as_str()).unwrap_or_default();
+    let (mesaj_id, kullanici) = (metin("/metadata/original_message/id"), metin("/metadata/original_sender/username"));
+    if mesaj_id.is_empty() || kullanici.is_empty() {
+        return None;
+    }
+    let ozet = ozetle(&parcala(metin("/metadata/original_message/content")));
+    // Silinmiş asıl mesajın metni boş gelir
+    Some(Box::new(Yanit { mesaj_id: mesaj_id.to_string(), kullanici: kullanici.to_string(), silindi: ozet.is_empty(), ozet }))
+}
+
 pub fn mesaj_ayristir(ic: &Value) -> Option<Mesaj> {
     let icerik = ic.get("content")?.as_str()?;
     Some(Mesaj {
+        sira: 0,
+        kullanici_id: ic.pointer("/sender/id").and_then(|x| x.as_u64()).unwrap_or(0),
+        yanit: yanit_ayristir(ic),
+        konu: ic.get("thread_parent_id").and_then(|x| x.as_str()).filter(|k| !k.is_empty()).map(String::from),
+        bahis: false,
         id: ic.get("id").map(|x| x.as_str().map(String::from).unwrap_or_else(|| x.to_string())).unwrap_or_default(),
         kullanici: ic.pointer("/sender/username").and_then(|x| x.as_str()).unwrap_or("?").to_string(),
         renk: ic.pointer("/sender/identity/color").and_then(|x| x.as_str()).and_then(renk),
@@ -438,6 +551,60 @@ mod testler {
         assert!(!kick_resmi_mi("https://user@kotu.test/a.png"));
         assert!(!kick_resmi_mi("http://files.kick.com/a.png"));
         assert_eq!(rozetleri_ayristir(None), vec![]);
+    }
+
+    #[test]
+    fn yanit_gercek_bicim() {
+        // Kick'in canlı sohbetindeki yanıt olayı (29 Ara 2026; adlar ve metinler değiştirildi)
+        let ic = json!({"id":"2c186b21-d565-4535-9f87-d247fbba6cff","chatroom_id":26581095,"content":"katılıyorum [emote:37226:KEKW]","type":"reply",
+            "sender":{"id":139,"username":"veli","slug":"veli","identity":{"color":"#4CFF75","badges":[]}},
+            "metadata":{"original_sender":{"id":85056553,"username":"Ali_Can"},
+                "original_message":{"id":"01a2c272-2d8e-7c91-bef0-d3424f032e7b","content":"bugün  çok iyi\n[emote:5:LUL]"},"message_ref":"1798558636762"},
+            "thread_parent_id":"01a2c26d-3f70-7418-8ba2-4dfcd7435a3e"});
+        let m = mesaj_ayristir(&ic).unwrap();
+        let y = m.yanit.as_ref().unwrap();
+        assert_eq!((y.mesaj_id.as_str(), y.kullanici.as_str()), ("01a2c272-2d8e-7c91-bef0-d3424f032e7b", "Ali_Can"));
+        assert_eq!((y.ozet.as_str(), y.silindi), ("bugün çok iyi LUL", false));
+        assert_eq!(m.konu.as_deref(), Some("01a2c26d-3f70-7418-8ba2-4dfcd7435a3e"));
+        assert_eq!((m.kullanici_id, m.ham_icerik().as_str()), (139, "katılıyorum [emote:37226:KEKW]"));
+        // Kendi mesajımıza yanıt da bahistir (ad büyük/küçük harfe bakmadan)
+        assert!(m.bahsi_hesapla("ali_can") && !m.bahsi_hesapla("ali") && !m.bahsi_hesapla(""));
+
+        // Düz mesajda alıntı yok; asıl mesajı eksik/bozuk yanıt düz mesaj olarak gösterilir
+        let duz = json!({"id":"a","content":"x","type":"message","sender":{"username":"b"},"metadata":{"message_ref":"1"}});
+        assert!(mesaj_ayristir(&duz).is_some_and(|m| m.yanit.is_none() && m.konu.is_none()));
+        for bozuk in [json!(null), json!({}), json!({"original_message":{"id":"1"}}), json!({"original_message":5,"original_sender":[]})] {
+            let ic = json!({"id":"a","content":"x","type":"reply","sender":{"username":"b"},"metadata":bozuk});
+            assert!(mesaj_ayristir(&ic).is_some_and(|m| m.yanit.is_none()));
+        }
+        // Asıl mesajın metni yoksa silinmiştir
+        let ic = json!({"content":"x","type":"reply","sender":{"username":"b"},"metadata":{"original_message":{"id":"1","content":""},"original_sender":{"username":"c"}}});
+        assert!(mesaj_ayristir(&ic).unwrap().yanit.unwrap().silindi);
+    }
+
+    #[test]
+    fn bahis_ad_siniri() {
+        for m in ["@ali", "selam @ali!", "@ALI naber", "(@Ali)", "@veli @ali", "@ali'ye", "@@ali", "şu @ali, bu", "@ali-", "こんにちは@aliさん", "@ali\nnaber"]
+        {
+            assert!(bahsediyor(m, "ali"), "{m}");
+        }
+        for m in ["ali", "@aliveli", "@ali_1", "@ali2", "posta@ali", "@ ali", "@al", "@ali-veli", "@", "", "@şali"] {
+            assert!(!bahsediyor(m, "ali"), "{m}");
+        }
+        assert!(bahsediyor("@Ali_Can?", "ali_can"));
+        assert!(!bahsediyor("@ali", ""));
+        // Kendi yazdığımız mesaj bize bahis sayılmaz
+        let m = mesaj_ayristir(&json!({"content":"@ali deneme","sender":{"username":"Ali"}})).unwrap();
+        assert!(!m.bahsi_hesapla("ali"));
+    }
+
+    #[test]
+    fn ozet_kisalir() {
+        let o = ozetle(&parcala(&"ş".repeat(400)));
+        assert_eq!(o.chars().count(), OZET_SINIRI + 1);
+        assert!(o.ends_with('…'));
+        assert_eq!(ozetle(&parcala("  a \n b[emote:1:KEKW]c ")), "a b KEKW c");
+        assert_eq!(ozetle(&parcala("   ")), "");
     }
 
     #[test]

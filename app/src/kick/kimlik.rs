@@ -148,6 +148,11 @@ pub fn web_oturum_kaydet(hesap: &str, anahtar: &str) -> Result<(), String> {
 }
 
 pub fn web_oturum_oku(hesap: &str) -> Option<String> {
+    // Test kancası: yerel sahte sunucuya karşı oturum; gerçek kayıt okunmaz (`test_senaryosu.rs`)
+    #[cfg(debug_assertions)]
+    if crate::test_senaryosu::oturum().is_some() {
+        return Some("test".into());
+    }
     oku(&web_hedefi(hesap))
 }
 

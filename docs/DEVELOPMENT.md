@@ -123,6 +123,8 @@ Yalnızca geliştirme içindir; ortam değişkeniyle açılır.
 | Değişken | Etki |
 |---|---|
 | `RUSTKICKET_TEST_GUNCELLEME=<port>` | Güncellemeyi GitHub yerine `127.0.0.1:<port>`'tan alır (yalnızca geliştirme derlemesi) |
+| `RUSTKICKET_TEST_SENARYO="<sn>:<adım>;…"` | Arayüzü fare/klavye olaylarıyla dener, `resim <png>` ile ekran görüntüsü alır; adımlar: `app/src/test_senaryosu.rs` (yalnızca geliştirme derlemesi) |
+| `RUSTKICKET_TEST_OTURUM=<ad>` | Oturum açılmış gibi davranır; yalnızca `RUSTKICKET_TEST_WEB` `http://127.0.0.1:…` ise (yalnızca geliştirme derlemesi) |
 | `RUSTKICKET_TEST_PERF=1` | 10 sn'de bir kare hızı günlüğü; oynatıcı sessiz |
 | `RUSTKICKET_TEST_MOD=1` | Yayın açılınca ~45 sn'lik video/ses modu geçiş senaryosu (hızlı geçişler dahil) çalıştırır, sesin en uzun duraklamasını günlüğe yazar |
 | `RUSTKICKET_TEST_KANAL=<ad>` ya da `ilk` | Açılışta kanalı açar |

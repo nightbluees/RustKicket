@@ -5,6 +5,7 @@
 //! - Erişim token'ı yalnızca bellekte; yenileme token'ı Windows Kimlik Bilgisi Yöneticisi'nde.
 //! - Token'lar günlüğe yazılmaz.
 
+use crate::kick::sohbet_kurali::{red_sebebi, GonderimHatasi};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use serde_json::{json, Value};
@@ -219,21 +220,32 @@ pub async fn iptal(http: &reqwest::Client, token: &str, tur: &str) {
         .await;
 }
 
-/// Sohbete mesaj gönder. Ok(()) veya HTTP durum kodu.
-pub async fn mesaj_gonder(http: &reqwest::Client, erisim: &str, yayinci_id: u64, metin: &str) -> Result<(), u16> {
+/// Resmî gönderme gövdesi (docs.kick.com, Chat API): yanıtta `reply_to_message_id` eklenir
+fn mesaj_govdesi(yayinci_id: u64, metin: &str, yanit: Option<&str>) -> Value {
+    let mut g = json!({ "type": "user", "content": metin, "broadcaster_user_id": yayinci_id });
+    if let Some(id) = yanit {
+        g["reply_to_message_id"] = json!(id);
+    }
+    g
+}
+
+/// Sohbete mesaj gönder. `yanit`: yanıtlanan mesajın kimliği
+pub async fn mesaj_gonder(http: &reqwest::Client, erisim: &str, yayinci_id: u64, metin: &str, yanit: Option<&str>) -> Result<(), GonderimHatasi> {
     let y = http
         .post(format!("{}/v1/chat", api_taban()))
         .bearer_auth(erisim)
-        .json(&json!({ "type": "user", "content": metin, "broadcaster_user_id": yayinci_id }))
+        .json(&mesaj_govdesi(yayinci_id, metin, yanit))
         .send()
         .await
-        .map_err(|_| 0u16)?;
+        .map_err(|_| GonderimHatasi::Kod(0))?;
     let kod = y.status().as_u16();
     let v: Value = y.json().await.unwrap_or(Value::Null);
     if (200..300).contains(&kod) && v.pointer("/data/is_sent").and_then(|x| x.as_bool()).unwrap_or(true) {
         Ok(())
+    } else if kod == 429 {
+        Err(red_sebebi(&v).unwrap_or(GonderimHatasi::HizSiniri))
     } else {
-        Err(kod)
+        Err(red_sebebi(&v).unwrap_or(GonderimHatasi::Kod(kod)))
     }
 }
 
@@ -250,6 +262,12 @@ mod testler {
         let (d3, _) = pkce().unwrap();
         assert_ne!(d2, d3);
         assert_ne!(d2, URL_SAFE_NO_PAD.encode([0u8; 32]));
+    }
+    #[test]
+    fn resmi_mesaj_govdesi() {
+        assert_eq!(mesaj_govdesi(7, "selam", None), json!({"type":"user","content":"selam","broadcaster_user_id":7}));
+        let id = "2c186b21-d565-4535-9f87-d247fbba6cff";
+        assert_eq!(mesaj_govdesi(7, "selam", Some(id)), json!({"type":"user","content":"selam","broadcaster_user_id":7,"reply_to_message_id":id}));
     }
     #[test]
     fn sorgu_okuma() {

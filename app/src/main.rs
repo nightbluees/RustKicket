@@ -16,6 +16,8 @@ mod logging;
 mod onbellek;
 mod onizleme;
 mod sistem_bilgisi;
+#[cfg(debug_assertions)]
+mod test_senaryosu;
 mod ui;
 mod video;
 mod yardimci;
