@@ -83,6 +83,12 @@ pub enum Ikon {
     SagOk,
     /// Geçmiş: saat ve geriye dönen ok (izleme geçmişi)
     Gecmis,
+    /// Yanıtla: sola dönen kıvrık ok (sohbet mesajını yanıtla)
+    Yanitla,
+    /// Bahset: @ işareti
+    Bahset,
+    /// Saat (yavaş mod)
+    Saat,
 }
 
 fn p(r: Rect, x: f32, y: f32) -> Pos2 {
@@ -432,6 +438,28 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
             yuvarlak_cizgi(painter, pts, st);
             yuvarlak_cizgi(painter, vec![uc + vec2(-0.05, -0.24) * r.width(), uc, uc + vec2(0.24, -0.02) * r.width()], st);
             yuvarlak_cizgi(painter, vec![p(r, 0.5, 0.3), p(r, 0.5, 0.52), p(r, 0.65, 0.61)], st);
+        }
+        Ikon::Yanitla => {
+            yuvarlak_cizgi(painter, vec![p(r, 0.36, 0.16), p(r, 0.1, 0.42), p(r, 0.36, 0.68)], st);
+            // Okun gövdesi sağda aşağı kıvrılır
+            let m = p(r, 0.58, 0.72);
+            let mut pts = vec![p(r, 0.1, 0.42)];
+            pts.extend((0..=8).map(|i| m + Vec2::angled(-std::f32::consts::FRAC_PI_2 * (1.0 - i as f32 / 8.0)) * r.width() * 0.3));
+            pts.push(p(r, 0.88, 0.84));
+            yuvarlak_cizgi(painter, pts, st);
+        }
+        Ikon::Bahset => {
+            let (m, yr) = (r.center(), r.width() * 0.41);
+            painter.circle_stroke(m, r.width() * 0.16, st);
+            // İçteki dairenin sağındaki kuyruk ve çevresini saran, sağ altta açık yay
+            let mut pts = vec![p(r, 0.66, 0.34), p(r, 0.66, 0.56)];
+            pts.extend((0..=6).map(|i| p(r, 0.785, 0.56) + Vec2::angled(std::f32::consts::PI * (1.0 - i as f32 / 6.0)) * r.width() * 0.125));
+            pts.extend((0..=24).map(|i| m + Vec2::angled(-(i as f32) / 24.0 * 5.3) * yr));
+            yuvarlak_cizgi(painter, pts, st);
+        }
+        Ikon::Saat => {
+            painter.circle_stroke(r.center(), r.width() * 0.38, st);
+            yuvarlak_cizgi(painter, vec![p(r, 0.5, 0.28), p(r, 0.5, 0.52), p(r, 0.65, 0.62)], st);
         }
         Ikon::PaneliDaralt => {
             yuvarlak_cizgi(painter, vec![p(r, 0.14, 0.5), p(r, 0.66, 0.5)], st);

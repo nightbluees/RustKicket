@@ -10,6 +10,9 @@
 //!   `following_since`, `subscription{expires_at}`, `banned{banned_at,expires_at,permanent}`, yetki alanları.
 //! - Sitenin kilit sırası: moderatör/yayıncı muaf → yasak/susturma → abone modu → takipçi modu (takip yok /
 //!   süre dolmadı) → yavaş mod. Burada aynı sıra uygulanır.
+//! - Yavaş mod sitede (29 Aralık 2026): kalan = aralık − son mesajdan geçen süre; aralık geri sayım sürerken değişirse
+//!   yeni aralığa göre yeniden hesaplanır, moderatör/yayıncı/yönetici muaftır. Reddedilen mesajın sebebi yanıtın
+//!   `status.message` alanındadır (`SLOW_MODE_ERROR`, `RATE_LIMIT_ERROR`, `ORIGINAL_MESSAGE_NOT_FOUND_ERROR` …).
 //! - Takip etme ucu (`/api/v2/channels/*/follow`) Kasada bot korumasının listesinde: uygulama takip/abone
 //!   işlemini KENDİSİ YAPMAZ; kullanıcı Kick'in kendi sayfasında yapar (yardımcı pencere, `yardimci.rs`).
 
@@ -17,6 +20,7 @@ use crate::kick::resmi::Hata;
 use crate::kick::resmi_olmayan::json_iste;
 use crate::kick::uclar::uclar;
 use serde_json::Value;
+use std::time::{Duration, Instant};
 
 /// Kanalın sohbet ayarları
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -65,6 +69,78 @@ pub enum Kilit {
     TakipSuresi {
         kalan_dk: u64,
     },
+}
+
+/// Mesajın gönderilememe sebebi
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GonderimHatasi {
+    /// Yavaş modun süresi dolmamış
+    YavasMod,
+    /// Kısa sürede çok fazla mesaj (yavaş moddan bağımsız genel sınır)
+    HizSiniri,
+    /// Yanıtlanan mesaj artık yok
+    AsilYok,
+    /// Diğerleri: HTTP kodu ya da Kick'in hata kodu (0 = ağ hatası)
+    Kod(u16),
+}
+
+/// Kick'in red yanıtındaki sebep. Site ucu `status.message`, yeni uç `data.type` alanında bildirir.
+pub fn red_sebebi(v: &Value) -> Option<GonderimHatasi> {
+    let ad = ["/status/message", "/data/type"].iter().find_map(|y| v.pointer(y).and_then(|x| x.as_str()))?;
+    match ad {
+        "SLOW_MODE_ERROR" | "SLOW_MODE" => Some(GonderimHatasi::YavasMod),
+        "RATE_LIMIT_ERROR" | "RATE_LIMITED" => Some(GonderimHatasi::HizSiniri),
+        "ORIGINAL_MESSAGE_NOT_FOUND_ERROR" | "INVALID_REPLY" => Some(GonderimHatasi::AsilYok),
+        _ => None,
+    }
+}
+
+/// Genel hız sınırına takılınca (ya da yavaş modun aralığı bilinmiyorken) yeniden denemeden önce beklenen süre
+const HIZ_SINIRI_BEKLEME: Duration = Duration::from_secs(5);
+
+/// Yavaş mod geri sayımı. Kalan süre saklanmaz, son mesajın anından ve o anki ayardan hesaplanır: mod geri sayım
+/// sürerken açılır, kapanır ya da aralığı değişirse sonuç kendiliğinden doğru olur.
+#[derive(Debug, Default)]
+pub struct YavasMod {
+    /// Son mesajın gittiği kanal ve anı (başka kanalda geri sayım olmaz; aynı kanala dönünce sürer)
+    son: Option<(String, Instant)>,
+    /// Genel hız sınırı: bu ana kadar beklenir (moderatör de muaf değil)
+    engel: Option<Instant>,
+}
+
+impl YavasMod {
+    /// Kick mesajı kabul etti
+    pub fn gonderildi(&mut self, slug: &str, simdi: Instant) {
+        self.son = Some((slug.to_string(), simdi));
+    }
+
+    /// Kendi mesajımız sohbette göründü: başka yerden (tarayıcı, telefon) yazıldıysa geri sayım ondan başlar.
+    /// Buradan gönderilenin yansıması birkaç saniye geç gelebilir; süreyi uzatmaz.
+    pub fn sohbette_goruldu(&mut self, slug: &str, simdi: Instant) {
+        const YANSIMA: Duration = Duration::from_secs(3);
+        if self.son.as_ref().is_none_or(|(s, an)| s != slug || simdi.saturating_duration_since(*an) > YANSIMA) {
+            self.gonderildi(slug, simdi);
+        }
+    }
+
+    /// Kick mesajı reddetti. Yalnızca hızla ilgili redler bekletir; diğer hatalarda hemen yeniden denenebilir.
+    pub fn reddedildi(&mut self, hata: GonderimHatasi, slug: &str, yavas_sn: u64, simdi: Instant) {
+        match hata {
+            // Son mesajın Kick'teki anı bilinmiyor: siteyle aynı biçimde tam aralık beklenir
+            GonderimHatasi::YavasMod if yavas_sn > 0 => self.gonderildi(slug, simdi),
+            GonderimHatasi::YavasMod | GonderimHatasi::HizSiniri => self.engel = Some(simdi + HIZ_SINIRI_BEKLEME),
+            GonderimHatasi::AsilYok | GonderimHatasi::Kod(_) => {}
+        }
+    }
+
+    /// Sonraki mesaja kadar kalan süre. `yavas_sn`: kanalın o anki aralığı (0 = kapalı), `muaf`: yayıncı/moderatör
+    pub fn kalan(&self, slug: &str, yavas_sn: u64, muaf: bool, simdi: Instant) -> Duration {
+        let yavas = match &self.son {
+            Some((s, an)) if s == slug && !muaf => Duration::from_secs(yavas_sn).saturating_sub(simdi.saturating_duration_since(*an)),
+            _ => Duration::ZERO,
+        };
+        yavas.max(self.engel.map_or(Duration::ZERO, |e| e.saturating_duration_since(simdi)))
+    }
 }
 
 fn acik_mi(v: &Value, yol: &str) -> bool {
@@ -191,6 +267,16 @@ pub fn saniye_metni(sn: i64) -> String {
     }
 }
 
+/// Yavaş modun aralığı ve geri sayımı: birkaç dakikaya kadar saniyeyle ("90 sn"), tam dakika ve uzunu dakikayla
+pub fn aralik_metni(sn: u64) -> String {
+    use crate::localization::{m, M};
+    if sn >= 60 && (sn.is_multiple_of(60) || sn > 300) {
+        dakika_metni(sn.div_ceil(60))
+    } else {
+        format!("{sn} {}", m(M::BirimSaniye))
+    }
+}
+
 #[cfg(test)]
 mod testler {
     use super::*;
@@ -241,6 +327,76 @@ mod testler {
         assert_eq!(kilit(&herkes, Some(&kalici), SIMDI), Kilit::KaliciYasak);
         let mod_ = KanalIliskisi { yetkili: true, ..Default::default() };
         assert_eq!(kilit(&abone, Some(&mod_), SIMDI), Kilit::Acik);
+    }
+
+    #[test]
+    fn yavas_mod_geri_sayimi() {
+        let t0 = Instant::now();
+        let sn = Duration::from_secs;
+        let mut y = YavasMod::default();
+        // Hiç mesaj gönderilmedi: beklenmez
+        assert_eq!(y.kalan("a", 10, false, t0), sn(0));
+        y.gonderildi("a", t0);
+        assert_eq!(y.kalan("a", 10, false, t0), sn(10));
+        assert_eq!(y.kalan("a", 10, false, t0 + Duration::from_millis(9500)), Duration::from_millis(500));
+        assert_eq!(y.kalan("a", 10, false, t0 + sn(10)), sn(0));
+        // Yetkili muaf; başka kanalda geri sayım yok, aynı kanala dönünce sürer
+        assert_eq!(y.kalan("a", 10, true, t0), sn(0));
+        assert_eq!(y.kalan("b", 10, false, t0), sn(0));
+        // Geri sayım sürerken mod kapandı, uzadı, kısaldı, yeniden açıldı
+        let t4 = t0 + sn(4);
+        assert_eq!(y.kalan("a", 0, false, t4), sn(0));
+        assert_eq!(y.kalan("a", 30, false, t4), sn(26));
+        assert_eq!(y.kalan("a", 5, false, t4), sn(1));
+        assert_eq!(y.kalan("a", 3, false, t4), sn(0));
+        assert_eq!(y.kalan("a", 10, false, t4), sn(6));
+    }
+
+    #[test]
+    fn yavas_mod_redler() {
+        let t0 = Instant::now();
+        let sn = Duration::from_secs;
+        // Başarısız gönderim geri sayım başlatmaz
+        let mut y = YavasMod::default();
+        for h in [GonderimHatasi::Kod(0), GonderimHatasi::Kod(500), GonderimHatasi::Kod(403), GonderimHatasi::AsilYok] {
+            y.reddedildi(h, "a", 10, t0);
+            assert_eq!(y.kalan("a", 10, false, t0), sn(0), "{h:?}");
+        }
+        // Yavaş mod reddi: tam aralık; aralık bilinmiyorsa kısa bekleme
+        y.reddedildi(GonderimHatasi::YavasMod, "a", 10, t0);
+        assert_eq!(y.kalan("a", 10, false, t0), sn(10));
+        let mut y = YavasMod::default();
+        y.reddedildi(GonderimHatasi::YavasMod, "a", 0, t0);
+        assert_eq!(y.kalan("a", 0, false, t0), HIZ_SINIRI_BEKLEME);
+        // Genel hız sınırı yavaş mod kapalıyken ve yetkilide de bekletir, sonra kalkar
+        let mut y = YavasMod::default();
+        y.reddedildi(GonderimHatasi::HizSiniri, "a", 0, t0);
+        assert_eq!(y.kalan("a", 0, true, t0), HIZ_SINIRI_BEKLEME);
+        assert_eq!(y.kalan("a", 0, true, t0 + HIZ_SINIRI_BEKLEME), sn(0));
+    }
+
+    #[test]
+    fn baska_yerden_yazilan_mesaj_geri_sayimi_baslatir() {
+        let t0 = Instant::now();
+        let sn = Duration::from_secs;
+        let mut y = YavasMod::default();
+        y.gonderildi("a", t0);
+        // Buradan gönderilenin yansıması süreyi uzatmaz
+        y.sohbette_goruldu("a", t0 + sn(2));
+        assert_eq!(y.kalan("a", 10, false, t0 + sn(2)), sn(8));
+        y.sohbette_goruldu("a", t0 + sn(6));
+        assert_eq!(y.kalan("a", 10, false, t0 + sn(6)), sn(10));
+    }
+
+    #[test]
+    fn red_sebepleri() {
+        let site = |m: &str| red_sebebi(&json!({"status":{"error":true,"code":400,"message":m}}));
+        assert_eq!(site("SLOW_MODE_ERROR"), Some(GonderimHatasi::YavasMod));
+        assert_eq!(site("RATE_LIMIT_ERROR"), Some(GonderimHatasi::HizSiniri));
+        assert_eq!(site("ORIGINAL_MESSAGE_NOT_FOUND_ERROR"), Some(GonderimHatasi::AsilYok));
+        assert_eq!(site("BANNED_ERROR"), None);
+        assert_eq!(red_sebebi(&json!({"data":{"type":"SLOW_MODE"}})), Some(GonderimHatasi::YavasMod));
+        assert_eq!(red_sebebi(&json!("x")), None);
     }
 
     #[test]

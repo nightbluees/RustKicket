@@ -119,10 +119,13 @@ pub enum Komut {
         id: u64,
     },
     /// `oda`: sohbet odası (web oturumuyla gönderim için), `yayinci_id`: resmî API ile gönderim için
+    /// `no`: sonucun hangi gönderime ait olduğu (kanal ya da hesap değiştiyse eski sonuç yok sayılır)
     MesajGonder {
+        no: u64,
         yayinci_id: u64,
         oda: Option<u64>,
         metin: String,
+        yanit: Option<Box<web_oturum::YanitHedefi>>,
     },
     /// Kanalın sohbet ayarları + (Kick hesabıyla girildiyse) kullanıcının kanalla ilişkisi
     SohbetKurali {
@@ -241,7 +244,10 @@ pub enum Olay {
         resim: Option<egui::ColorImage>,
     },
     Oturum(OturumOlayi),
-    MesajSonuc(Result<(), u16>),
+    MesajSonuc {
+        no: u64,
+        sonuc: Result<(), sohbet_kurali::GonderimHatasi>,
+    },
 }
 
 /// Ağ işçisinin tokio çalışma ortamı: HLS aracısı gibi başka bileşenler kendi iş parçacığı/ortamını kurmak yerine
@@ -271,6 +277,9 @@ fn yazilari_hazirla(o: &Olay) {
     match o {
         Olay::Sohbet { olay: SohbetOlayi::Mesaj(m), .. } => {
             hazirla(&m.kullanici);
+            if let Some(y) = &m.yanit {
+                hazirla(&y.ozet);
+            }
             for p in &m.parcalar {
                 if let Parca::Metin(t) = p {
                     hazirla(t);
@@ -344,6 +353,11 @@ impl Isci {
                     let oturum: std::sync::Arc<tokio::sync::Mutex<Option<Oturum>>> = Default::default();
                     // Kick hesabıyla açılmış oturum: (kullanıcı kimliği, anahtar). Yalnızca bellekte.
                     let web_oturum: std::sync::Arc<tokio::sync::Mutex<Option<(u64, String)>>> = Default::default();
+                    // Test kancası: yerel sahte sunucuya karşı oturum (`test_senaryosu.rs`)
+                    #[cfg(debug_assertions)]
+                    if crate::test_senaryosu::oturum().is_some() {
+                        *web_oturum.lock().await = Some((1, "test".into()));
+                    }
                     let sinir = std::sync::Arc::new(tokio::sync::Semaphore::new(6));
                     let mut sohbet_gorevi: Option<tokio::task::JoinHandle<()>> = None;
                     // Gerçek zamanlı izleyici sayısı (izlenen kanal başına tek bağlantı; kanal değişince/izleme bitince kapanır)
@@ -807,21 +821,22 @@ impl Isci {
                                     });
                                 }
                             }
-                            Komut::MesajGonder { yayinci_id, oda, metin } => {
+                            Komut::MesajGonder { no, yayinci_id, oda, metin, yanit } => {
+                                const YETKISIZ: sohbet_kurali::GonderimHatasi = sohbet_kurali::GonderimHatasi::Kod(401);
                                 let (cid, sec) = kimlik_bilgisi.clone();
                                 let (http, og, c, ot, wo) = (http.clone(), olay_gonder.clone(), ctx.clone(), oturum.clone(), web_oturum.clone());
                                 tokio::spawn(async move {
                                     // Kick hesabıyla giriş yapıldıysa sitenin kendi gönderme ucu (geliştirici uygulaması gerekmez)
                                     let web_anahtar = wo.lock().await.as_ref().map(|(_, a)| a.clone());
                                     if let (Some(a), Some(oda)) = (web_anahtar, oda) {
-                                        let sonuc = web_oturum::mesaj_gonder(&http, &a, oda, &metin).await;
-                                        let _ = og.send(Olay::MesajSonuc(sonuc));
+                                        let sonuc = web_oturum::mesaj_gonder(&http, &a, oda, &metin, yanit.as_deref()).await;
+                                        let _ = og.send(Olay::MesajSonuc { no, sonuc });
                                         uyandir(&c);
                                         return;
                                     }
                                     let mut kilit = ot.lock().await;
                                     let Some(o) = kilit.as_mut() else {
-                                        let _ = og.send(Olay::MesajSonuc(Err(401)));
+                                        let _ = og.send(Olay::MesajSonuc { no, sonuc: Err(YETKISIZ) });
                                         uyandir(&c);
                                         return;
                                     };
@@ -829,11 +844,12 @@ impl Isci {
                                     if std::time::Instant::now() >= o.bitis {
                                         oturumu_yenile(&http, &cid, &sec, o).await;
                                     }
-                                    let mut sonuc = oauth::mesaj_gonder(&http, &o.erisim, yayinci_id, &metin).await;
-                                    if sonuc == Err(401) && oturumu_yenile(&http, &cid, &sec, o).await {
-                                        sonuc = oauth::mesaj_gonder(&http, &o.erisim, yayinci_id, &metin).await;
+                                    let asil = yanit.as_ref().map(|y| y.mesaj_id.as_str());
+                                    let mut sonuc = oauth::mesaj_gonder(&http, &o.erisim, yayinci_id, &metin, asil).await;
+                                    if sonuc == Err(YETKISIZ) && oturumu_yenile(&http, &cid, &sec, o).await {
+                                        sonuc = oauth::mesaj_gonder(&http, &o.erisim, yayinci_id, &metin, asil).await;
                                     }
-                                    let _ = og.send(Olay::MesajSonuc(sonuc));
+                                    let _ = og.send(Olay::MesajSonuc { no, sonuc });
                                     uyandir(&c);
                                 });
                             }
