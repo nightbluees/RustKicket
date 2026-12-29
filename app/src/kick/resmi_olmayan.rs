@@ -2,7 +2,7 @@
 //! Yayın adresi (HLS) ve sohbet odası kimliği için. Resmî API bunları sunmaz.
 //! Dürüst User-Agent; tarayıcı taklidi, çerez veya Cloudflare aşma YOK.
 
-use crate::kick::resmi::Hata;
+use crate::kick::resmi::{Hata, Yayin};
 use serde_json::Value;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -107,10 +107,42 @@ pub async fn json_iste(ne: &str, istek: reqwest::RequestBuilder) -> Result<Value
     serde_json::from_str(&govde).map_err(|_| Hata::Sunucu(kod))
 }
 
-/// Takip listesindeki bir kanal: adı ve (yanıtta varsa) profil resmi
-pub type TakipKanali = (String, Option<String>);
+/// Takip listesindeki bir kanal: adı ve (yanıtta varsa) profil resmi ile canlı durumu
+#[derive(Debug, Clone, PartialEq)]
+pub struct TakipKanali {
+    pub slug: String,
+    pub avatar: Option<String>,
+    /// None: yanıtta canlı bilgisi yok (ayrıca sorulur); Some(None): yayında değil
+    pub canli: Option<Option<Yayin>>,
+}
 
-/// Takip yanıtının bir sayfası: kanallar (ad + profil resmi) ve sonraki sayfa imleci.
+/// Takip öğesindeki canlı bilgi: `is_live`, `viewer_count`, `category_name`, `session_title`, `user_username`.
+/// Küçük resim, dil ve başlangıç zamanı bu yanıtta yoktur; sol panel bunları kullanmaz.
+fn takip_canlisi(slug: &str, avatar: &Option<String>, o: &Value) -> Option<Option<Yayin>> {
+    let metin = |k: &str| o.get(k).and_then(|x| x.as_str()).unwrap_or_default().trim().to_string();
+    if !o.get("is_live")?.as_bool()? {
+        return Some(None);
+    }
+    // İzleyici sayısı yoksa 0 göstermektense kanal ayrıca sorulur
+    let izleyici = o.get("viewer_count").and_then(sayi_ya_da_metin)?;
+    let ad = metin("user_username");
+    Some(Some(Yayin {
+        yayinci_id: 0,
+        slug: slug.to_string(),
+        ad: if ad.is_empty() { slug.to_string() } else { ad },
+        kategori_id: 0,
+        kategori_resmi: None,
+        baslik: metin("session_title"),
+        izleyici,
+        kategori: metin("category_name"),
+        kucuk_resim: None,
+        dil: String::new(),
+        avatar: avatar.clone(),
+        baslangic: None,
+    }))
+}
+
+/// Takip yanıtının bir sayfası: kanallar (ad, profil resmi, canlı durum) ve sonraki sayfa imleci.
 /// Kanal öğesinin adı `channel_slug`, `slug` ya da `channel.slug`; içteki kategori slug'ları alınmaz.
 pub fn takip_sayfasi(v: &Value) -> (Vec<TakipKanali>, Option<String>) {
     let dizi = v.get("channels").or_else(|| v.get("data")).and_then(|d| d.as_array()).or_else(|| v.as_array());
@@ -124,7 +156,9 @@ pub fn takip_sayfasi(v: &Value) -> (Vec<TakipKanali>, Option<String>) {
                 .find_map(|p| o.pointer(p).and_then(|s| s.as_str()))
                 .and_then(crate::arkaplan::resim_adresi)
                 .filter(|u| u.starts_with("http"));
-            Some((ad.to_lowercase(), resim))
+            let slug = ad.to_lowercase();
+            let canli = takip_canlisi(&slug, &resim, o);
+            Some(TakipKanali { slug, avatar: resim, canli })
         })
         .collect();
     let imlec = ["nextCursor", "next_cursor", "cursor"].iter().find_map(|k| match v.get(*k) {
@@ -139,6 +173,7 @@ pub fn takip_sayfasi(v: &Value) -> (Vec<TakipKanali>, Option<String>) {
 /// Kick'in kullanım şartlarına aykırıdır (kullanıcı bilerek açar). Dürüst User-Agent; Cloudflare/erişim
 /// kontrolü engellerse AŞILMAZ (`Hata::Engellendi`). Anahtar yalnızca başlıkta gider, hiçbir yere yazılmaz.
 pub async fn takip_edilenler(http: &reqwest::Client, anahtar: &str) -> Result<Vec<TakipKanali>, Hata> {
+    let bas = std::time::Instant::now();
     let mut hepsi: Vec<TakipKanali> = Vec::new();
     let mut imlec: Option<String> = None;
     let u = crate::kick::uclar::uclar();
@@ -162,7 +197,7 @@ pub async fn takip_edilenler(http: &reqwest::Client, anahtar: &str) -> Result<Ve
         let (adlar, sonraki) = takip_sayfasi(&v);
         let once = hepsi.len();
         for a in adlar {
-            if !hepsi.iter().any(|h| h.0 == a.0) {
+            if !hepsi.iter().any(|h| h.slug == a.slug) {
                 hepsi.push(a);
             }
         }
@@ -173,7 +208,13 @@ pub async fn takip_edilenler(http: &reqwest::Client, anahtar: &str) -> Result<Ve
         }
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     }
-    tracing::info!("takip listesi (web oturumu): {} kanal", hepsi.len());
+    let canli = hepsi.iter().filter(|k| matches!(k.canli, Some(Some(_)))).count();
+    let bilinmeyen = hepsi.iter().filter(|k| k.canli.is_none()).count();
+    tracing::info!(
+        "takip listesi (web oturumu): {} kanal, {canli} canlı, {bilinmeyen} kanalın canlı bilgisi yok ({} ms)",
+        hepsi.len(),
+        bas.elapsed().as_millis()
+    );
     Ok(hepsi)
 }
 
@@ -291,14 +332,22 @@ mod testler {
     #[test]
     fn takip_sayfasi_ayristirma() {
         use serde_json::json;
-        let v = json!({"channels":[{"channel_slug":"Eray","is_live":true,"profile_picture":"https://files.kick.com/images/user/1/profile_image/a.webp"},{"slug":"burhi","livestream":{"categories":[{"slug":"just-chatting"}]}}],"nextCursor":20});
-        assert_eq!(
-            takip_sayfasi(&v),
-            (
-                vec![("eray".to_string(), Some("https://files.kick.com/images/user/1/profile_image/a.webp".to_string())), ("burhi".to_string(), None)],
-                Some("20".to_string())
-            )
-        );
+        let resim = "https://files.kick.com/images/user/1/profile_image/a.webp";
+        let v = json!({"channels":[
+            {"channel_slug":"Eray","is_live":true,"profile_picture":resim,"viewer_count":1234,"category_name":"Just Chatting",
+             "user_username":"Eray","session_title":" Selam "},
+            {"channel_slug":"kapali","is_live":false,"profile_picture":null,"viewer_count":0,"category_name":"","user_username":"Kapali","session_title":null},
+            {"channel_slug":"sayisiz","is_live":true},
+            {"slug":"burhi","livestream":{"categories":[{"slug":"just-chatting"}]}}],"nextCursor":20});
+        let (k, imlec) = takip_sayfasi(&v);
+        assert_eq!(imlec.as_deref(), Some("20"));
+        assert_eq!(k.iter().map(|k| k.slug.as_str()).collect::<Vec<_>>(), ["eray", "kapali", "sayisiz", "burhi"]);
+        assert_eq!((k[0].avatar.as_deref(), k[1].avatar.as_deref()), (Some(resim), None));
+        let y = k[0].canli.clone().flatten().unwrap();
+        assert_eq!((y.slug.as_str(), y.ad.as_str(), y.izleyici, y.kategori.as_str(), y.baslik.as_str()), ("eray", "Eray", 1234, "Just Chatting", "Selam"));
+        assert_eq!(k[1].canli, Some(None));
+        // Canlı bilgisi eksik olan kanal "çevrimdışı" sayılmaz, ayrıca sorulur
+        assert_eq!((&k[2].canli, &k[3].canli), (&None, &None));
         assert_eq!(takip_sayfasi(&json!({"channels":[],"nextCursor":null})), (vec![], None));
         assert_eq!(takip_sayfasi(&json!({"message":"Unauthenticated."})).0.len(), 0);
     }

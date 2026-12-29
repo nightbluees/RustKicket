@@ -190,6 +190,10 @@ pub struct Uygulama {
     /// Bu oturumda web anahtarıyla takip listesi alınmış hesaplar (otomatik alma bir kez)
     takip_cekilen: std::collections::HashSet<String>,
     pub takip_cekiliyor: bool,
+    /// Süren takip listesi isteği arka plan yenilemesi mi (bildirim gösterilmez, liste değiştirilmez)
+    pub takip_sessiz: bool,
+    /// Takip listesi yanıtı canlı durumu vermiyor ya da alınamıyor: durum kanal kanal sorulur
+    takip_canlisiz: bool,
     /// Açık hesap için web anahtarı kayıtlı mı (her karede Kimlik Bilgisi Yöneticisi'ni okumamak için önbellek)
     web_oturum_var: bool,
     pub secret_kayitli: bool,
@@ -414,6 +418,8 @@ impl Uygulama {
             oturum_web: false,
             takip_cekilen: Default::default(),
             takip_cekiliyor: false,
+            takip_sessiz: false,
+            takip_canlisiz: false,
             web_oturum_var: false,
             secret_kayitli,
             tam_ekran: false,
@@ -762,12 +768,25 @@ impl Uygulama {
 
     /// Kayıtlı web anahtarıyla takip listesini al (resmî olmayan, isteğe bağlı)
     pub fn takip_cek(&mut self) {
-        if self.takip_cekiliyor || !self.web_oturum_kayitli() {
+        if !self.web_oturum_kayitli() || (self.takip_cekiliyor && !self.takip_sessiz) {
+            return;
+        }
+        self.bildir(self.m(M::WebOturumAliniyor));
+        self.takip_listesi_iste(false);
+    }
+
+    /// Takip listesini ve onunla gelen canlı durumları iste. Süren arka plan isteği varken elle istenirse ikinci istek
+    /// atılmaz, sürenin sonucu kullanıcıya gösterilir.
+    fn takip_listesi_iste(&mut self, sessiz: bool) {
+        if self.takip_cekiliyor {
+            self.takip_sessiz &= sessiz;
             return;
         }
         self.takip_cekiliyor = true;
+        self.takip_sessiz = sessiz;
         self.takip_cekilen.insert(self.hesap.clone());
-        self.bildir(self.m(M::WebOturumAliniyor));
+        self.favori_kontrol = Some(Instant::now());
+        self.takip_yukleniyor = true;
         self.isci.gonder(Komut::TakipCek { hesap: self.hesap.clone() });
     }
 
@@ -926,6 +945,7 @@ impl Uygulama {
         self.takip_yukleniyor = false;
         self.takip_hatasi = None;
         self.takip_cekiliyor = false;
+        self.takip_canlisiz = false;
         self.takip_cekilen.clear();
         self.takip_hepsi = false;
         // Kanalla ilişki (takip/abone), sohbet taslağı, bekleyen takip işlemleri
@@ -985,6 +1005,7 @@ impl Uygulama {
         }
         tracing::info!("takip listesi hesabı değişti ({} kanal önceki listede)", self.favoriler.len());
         self.hesap = hesap;
+        self.takip_canlisiz = false;
         self.web_oturum_durumunu_oku();
         self.favori_canli.clear();
         self.favorileri_yukle();
@@ -1020,7 +1041,7 @@ impl Uygulama {
     /// kanal başına bir istek atılıyor, yanıtı gelmeyen kanal takipten çıkarılmış sayılıp listeden siliniyordu.
     fn takip_listesi_geldi(&mut self, kanallar: Vec<crate::kick::resmi_olmayan::TakipKanali>) {
         let adet = kanallar.len();
-        let liste: Vec<Favori> = kanallar.into_iter().map(|(slug, avatar)| Favori { slug, yayinci_id: 0, avatar, sabit: false }).collect();
+        let liste: Vec<Favori> = kanallar.into_iter().map(|k| Favori { slug: k.slug, yayinci_id: 0, avatar: k.avatar, sabit: false }).collect();
         if let Some(db) = &mut self.db {
             match db.listeyi_esitle(&self.hesap, &liste) {
                 Ok(silinen) => tracing::info!("takip listesi Kick ile eşitlendi: {adet} kanal, {silinen} çıkarıldı"),
@@ -1040,7 +1061,18 @@ impl Uygulama {
         if self.kimlik_hazir() && !kimliksiz.is_empty() {
             self.isci.gonder(Komut::KanallariBul { hesap: self.hesap.clone(), sluglar: kimliksiz });
         }
-        self.favori_durumu_iste();
+    }
+
+    /// Takip yanıtındaki canlı durumları yaz; yanıtta durumu olmayan kanallar ayrıca sorulur. Kick her kanalı 1-2 saniyede
+    /// yanıtladığı için tek tek sormak 25 kanalda 7-13 sn sürüyordu, listenin tamamı ~1 sn'de geliyor (29 Aralık ölçümü).
+    fn takip_canlilari_geldi(&mut self, kanallar: &[crate::kick::resmi_olmayan::TakipKanali]) {
+        let bilinen: Vec<String> = kanallar.iter().filter(|k| k.canli.is_some()).map(|k| k.slug.clone()).collect();
+        self.takip_canlisiz = bilinen.is_empty();
+        canli_durumu_yenile(&mut self.favori_canli, kanallar.iter().filter_map(|k| k.canli.clone().flatten()).collect(), &bilinen, &[]);
+        self.takip_yukleniyor = false;
+        self.takip_hatasi = None;
+        let eksik = self.favoriler.iter().filter(|f| !bilinen.contains(&f.slug)).map(|f| (f.yayinci_id, f.slug.clone())).collect();
+        self.kanal_kanal_sor(eksik);
     }
 
     /// Kick'teki takip listesi bu hesap için alınabilir mi (Kick hesabıyla giriş yapılmış)
@@ -1197,8 +1229,21 @@ impl Uygulama {
         self.favori_durumu_iste();
     }
 
+    /// Takip edilenlerin canlı durumunu iste: geliştirici uygulamasıyla resmî toplu sorgu, yoksa Kick'in takip listesi
+    /// (birkaç istek); o da canlı durumu vermiyorsa kanal başına bir istek
     fn favori_durumu_iste(&mut self) {
-        let kanallar: Vec<(u64, String)> = self.favoriler.iter().map(|f| (f.yayinci_id, f.slug.clone())).collect();
+        if self.favoriler.is_empty() {
+            return;
+        }
+        if self.kick_listesi_var() && !self.kimlik_hazir() && !self.takip_canlisiz {
+            // Oturumdaki ilk istek listeyi de eşitler ve sonucu bildirir
+            self.takip_listesi_iste(self.takip_cekilen.contains(&self.hesap));
+            return;
+        }
+        self.kanal_kanal_sor(self.favoriler.iter().map(|f| (f.yayinci_id, f.slug.clone())).collect());
+    }
+
+    fn kanal_kanal_sor(&mut self, kanallar: Vec<(u64, String)>) {
         if kanallar.is_empty() {
             return;
         }
@@ -2437,23 +2482,43 @@ impl Uygulama {
                 // Kick bu kategoriyi bu bağlantıya kapatmış: yayın listesi boş gelir, sebebi sayfada yazılır
                 Olay::KategoriAyrintisi { id, sonuc: Err(Hata::IcerikKisitli) } => self.kisitli_kategori = Some(id),
                 Olay::KategoriAyrintisi { .. } => {}
-                Olay::TakipCekildi { hesap, sonuc } => {
+                // Başka hesaba geçildiyse eski hesabın listesi yeni hesaba eklenmez; yeni hesabınki henüz istenmediyse istenir
+                Olay::TakipCekildi { hesap, .. } if hesap != self.hesap => {
                     self.takip_cekiliyor = false;
+                    self.takip_yukleniyor = false;
+                    self.takip_cek_otomatik();
+                }
+                Olay::TakipCekildi { sonuc, .. } => {
+                    self.takip_cekiliyor = false;
+                    let sessiz = self.takip_sessiz;
                     match sonuc {
-                        // Başka hesaba geçildiyse eski hesabın listesi yeni hesaba eklenmez
-                        Ok(kanallar) if hesap == self.hesap => {
-                            if kanallar.is_empty() {
+                        Ok(kanallar) => {
+                            // Arka plan yenilemesi yalnızca canlı durumu yazar, listeyi değiştirmez: sayfalar alınırken sırası
+                            // kayan bir kanal atlanabilir, silinirse sabitlemesi de giderdi
+                            if kanallar.is_empty() && !sessiz {
                                 self.bildir(self.m(M::TakipBos));
-                            } else {
-                                self.takip_listesi_geldi(kanallar);
+                            } else if !sessiz {
+                                self.takip_listesi_geldi(kanallar.clone());
                             }
+                            self.takip_canlilari_geldi(&kanallar);
                         }
-                        Ok(_) => {}
-                        Err(Hata::Yetki(_)) => self.bildir(self.m(M::WebOturumYetki)),
-                        Err(Hata::Engellendi) => self.bildir(self.m(M::WebOturumEngel)),
                         Err(e) => {
-                            let m = self.hata_metni(&e);
-                            self.bildir(m);
+                            let m = match &e {
+                                Hata::Yetki(_) => self.m(M::WebOturumYetki).to_string(),
+                                Hata::Engellendi => self.m(M::WebOturumEngel).to_string(),
+                                e => self.hata_metni(e),
+                            };
+                            self.takip_yukleniyor = false;
+                            if e == Hata::TooManyRequests {
+                                // Kick sınır koydu: kanal kanal sormak daha da çok istek olurdu
+                                self.takip_hatasi = Some(m.clone());
+                            } else {
+                                self.takip_canlisiz = matches!(e, Hata::Yetki(_) | Hata::Engellendi);
+                                self.kanal_kanal_sor(self.favoriler.iter().map(|f| (f.yayinci_id, f.slug.clone())).collect());
+                            }
+                            if !sessiz {
+                                self.bildir(m);
+                            }
                         }
                     }
                 }
@@ -2543,6 +2608,7 @@ impl Uygulama {
                             }
                             self.ayarlari_kaydet_sessiz();
                             self.hesaba_gec(hesap);
+                            self.takip_canlisiz = false;
                             // Hesaba geçildikten sonra: anahtar kayıtlıysa takip listesi (bu oturumda bir kez)
                             self.web_oturum_durumunu_oku();
                             self.favorileri_yukle();
@@ -2630,7 +2696,7 @@ impl Uygulama {
                 }
                 // Başka hesabın (ya da çıkış öncesinin) canlı durumu: yok sayılır
                 Olay::FavoriDurum { hesap, .. } if hesap != self.hesap => {}
-                Olay::FavoriDurum { sonuc: Ok(crate::kick::resmi::CanliSonuc { canli: liste, alinamayan }), .. } => {
+                Olay::FavoriDurum { sorulan, sonuc: Ok(crate::kick::resmi::CanliSonuc { canli: liste, alinamayan }), .. } => {
                     self.takip_yukleniyor = false;
                     self.takip_hatasi = None;
                     // Canlı olanların profil resmi resmî yanıtta zaten var: kaydedilir (ayrı istek gerekmez)
@@ -2643,7 +2709,7 @@ impl Uygulama {
                             }
                         }
                     }
-                    canli_durumu_yenile(&mut self.favori_canli, liste, &alinamayan);
+                    canli_durumu_yenile(&mut self.favori_canli, liste, &sorulan, &alinamayan);
                 }
                 Olay::Avatar { slug, url } => self.avatar_kaydet(&slug, &url),
                 // Eski (yerini yenisi almış) istek yanıtı yok sayılır
@@ -3715,9 +3781,9 @@ pub fn olcek_uygula(ctx: &egui::Context, olcek: f32) {
 }
 
 /// Takip listesinin canlı durumunu yenile. Durumu alınamayan kanal son bilinen hâliyle kalır: önceden geçici bir hata,
-/// yayındaki kanalı iki dakikalığına "çevrimdışı" gösteriyordu.
-fn canli_durumu_yenile(kayit: &mut HashMap<String, Yayin>, canli: Vec<Yayin>, alinamayan: &[String]) {
-    kayit.retain(|slug, _| alinamayan.contains(slug));
+/// yayındaki kanalı iki dakikalığına "çevrimdışı" gösteriyordu. Bu istekte sorulmayan kanallara dokunulmaz.
+fn canli_durumu_yenile(kayit: &mut HashMap<String, Yayin>, canli: Vec<Yayin>, sorulan: &[String], alinamayan: &[String]) {
+    kayit.retain(|slug, _| !sorulan.contains(slug) || alinamayan.contains(slug));
     kayit.extend(canli.into_iter().map(|y| (y.slug.clone(), y)));
 }
 
@@ -3732,12 +3798,13 @@ mod testler {
             let yanit = serde_json::json!({"data":{"viewers": izleyici}});
             (slug.to_string(), crate::kick::anonim::canli_kaydi(slug, &yanit).unwrap())
         };
-        let mut kayit: std::collections::HashMap<String, Yayin> = [y("a", 1), y("b", 2), y("c", 3)].into();
-        // a: yeni sayı; b: istek başarısız (eski hâli kalır); c: yanıt geldi, yayında değil; d: hiç bilinmiyordu
-        canli_durumu_yenile(&mut kayit, vec![y("a", 10).1], &["b".to_string(), "d".to_string()]);
+        let mut kayit: std::collections::HashMap<String, Yayin> = [y("a", 1), y("b", 2), y("c", 3), y("e", 5)].into();
+        // a: yeni sayı; b: istek başarısız (eski hâli kalır); c: yanıt geldi, yayında değil; d: hiç bilinmiyordu; e: sorulmadı
+        let s = |l: &[&str]| l.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        canli_durumu_yenile(&mut kayit, vec![y("a", 10).1], &s(&["a", "b", "c", "d"]), &s(&["b", "d"]));
         let mut kalan: Vec<_> = kayit.values().map(|y| (y.slug.as_str(), y.izleyici)).collect();
         kalan.sort();
-        assert_eq!(kalan, [("a", 10), ("b", 2)]);
+        assert_eq!(kalan, [("a", 10), ("b", 2), ("e", 5)]);
     }
 
     #[test]

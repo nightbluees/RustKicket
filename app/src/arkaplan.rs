@@ -207,6 +207,8 @@ pub enum Olay {
     },
     FavoriDurum {
         hesap: String,
+        /// Bu istekte sorulan kanallar (listenin tamamı olmayabilir)
+        sorulan: Vec<String>,
         sonuc: Result<crate::kick::resmi::CanliSonuc, Hata>,
     },
     YerelFavoriDurum {
@@ -839,7 +841,10 @@ impl Isci {
                             }
                             Komut::FavoriDurum { hesap, kanallar } => {
                                 let ist = istemci.clone();
-                                arkada!(async move { Some(Olay::FavoriDurum { hesap, sonuc: ist.canli_durumlari(&kanallar).await }) });
+                                arkada!(async move {
+                                    let sonuc = ist.canli_durumlari(&kanallar).await;
+                                    Some(Olay::FavoriDurum { hesap, sorulan: kanallar.into_iter().map(|k| k.1).collect(), sonuc })
+                                });
                             }
                             Komut::YerelFavoriDurum { no, kanallar } => {
                                 let ist = istemci.clone();

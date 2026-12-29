@@ -237,7 +237,7 @@ fn hesap(ui: &mut egui::Ui, app: &mut Uygulama) {
             }
             if app.web_oturum_kayitli() {
                 let (baslik, metin) = (app.m(M::TakipListesiBaslik), app.m(M::TakipListesiAciklama));
-                if app.takip_cekiliyor {
+                if app.takip_cekiliyor && !app.takip_sessiz {
                     let (_, yer) = parca::satir(ui, Bas::Simge(Ikon::Kalp), baslik, metin, 20.0, false);
                     parca::denetim(ui, yer, |ui| ui.add(tema::Cark::new().size(18.0)));
                 } else if parca::dugmeli(ui, Bas::Simge(Ikon::Kalp), baslik, metin, app.m(M::WebOturumSimdi), false) {
