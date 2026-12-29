@@ -25,6 +25,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 - Followed channels show who is live much sooner after startup: live status now comes with the follow list instead of a
   separate request per channel. The regular refresh also sends far fewer requests to Kick.
 - Chat no longer moves while you are scrolled up or using a message's buttons.
+- The "Signed in" and "Kick follow list loaded" notices no longer appear on every startup, only when you sign in or refresh
+  the list yourself.
 
 ### Fixed
 

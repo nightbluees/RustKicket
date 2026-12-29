@@ -205,6 +205,10 @@ pub struct Uygulama {
     pub takip_cekiliyor: bool,
     /// Süren takip listesi isteği arka plan yenilemesi mi (bildirim gösterilmez, liste değiştirilmez)
     pub takip_sessiz: bool,
+    /// Listeyi kullanıcı istedi: sonucu bildirilir (açılışta kendiliğinden alınınca yalnızca hata bildirilir)
+    takip_elle: bool,
+    /// Kayıtlı oturum açılışta kendiliğinden açılıyor: "Giriş yapıldı" bildirimi gösterilmez
+    acilis_oturumu: bool,
     /// Takip listesi yanıtı canlı durumu vermiyor ya da alınamıyor: durum kanal kanal sorulur
     takip_canlisiz: bool,
     /// Açık hesap için web anahtarı kayıtlı mı (her karede Kimlik Bilgisi Yöneticisi'ni okumamak için önbellek)
@@ -443,6 +447,8 @@ impl Uygulama {
             takip_cekilen: Default::default(),
             takip_cekiliyor: false,
             takip_sessiz: false,
+            takip_elle: false,
+            acilis_oturumu: false,
             takip_canlisiz: false,
             web_oturum_var: false,
             secret_kayitli,
@@ -546,9 +552,11 @@ impl Uygulama {
         match app.ayarlar.son_hesap {
             Some(id) if web_kayitli => {
                 app.giris_bekleniyor = true;
+                app.acilis_oturumu = true;
                 app.isci.gonder(Komut::WebOturumYukle { id });
             }
             _ if app.kimlik_hazir() && kimlik::yenileme_var(app.ayarlar.son_hesap) => {
+                app.acilis_oturumu = true;
                 app.isci.gonder(Komut::OturumYukle { hesap: app.ayarlar.son_hesap });
             }
             _ => {}
@@ -802,9 +810,10 @@ impl Uygulama {
 
     /// Kayıtlı web anahtarıyla takip listesini al (resmî olmayan, isteğe bağlı)
     pub fn takip_cek(&mut self) {
-        if !self.web_oturum_kayitli() || (self.takip_cekiliyor && !self.takip_sessiz) {
+        if !self.web_oturum_kayitli() {
             return;
         }
+        self.takip_elle = true;
         self.bildir(self.m(M::WebOturumAliniyor));
         self.takip_listesi_iste(false);
     }
@@ -827,7 +836,7 @@ impl Uygulama {
     /// Açılışta / hesap değişince: anahtar kayıtlıysa bu oturumda bir kez otomatik al
     fn takip_cek_otomatik(&mut self) {
         if !self.takip_cekilen.contains(&self.hesap) && self.web_oturum_kayitli() {
-            self.takip_cek();
+            self.takip_listesi_iste(false);
         }
     }
 
@@ -979,6 +988,7 @@ impl Uygulama {
         self.takip_yukleniyor = false;
         self.takip_hatasi = None;
         self.takip_cekiliyor = false;
+        self.takip_elle = false;
         self.takip_canlisiz = false;
         self.takip_cekilen.clear();
         self.takip_hepsi = false;
@@ -1096,7 +1106,6 @@ impl Uygulama {
             }
         }
         self.favorileri_yukle();
-        self.bildir(format!("{}: {adet}", self.m(M::TakipListesiGuncellendi)));
         // Resmî API canlı durumu kimlikle (toplu) sorar: kimliği bilinmeyenler bir kez çözümlenir
         let kimliksiz: Vec<String> = self.favoriler.iter().filter(|f| f.yayinci_id == 0).map(|f| f.slug.clone()).collect();
         if self.kimlik_hazir() && !kimliksiz.is_empty() {
@@ -2652,14 +2661,20 @@ impl Uygulama {
                 Olay::TakipCekildi { sonuc, .. } => {
                     self.takip_cekiliyor = false;
                     let sessiz = self.takip_sessiz;
+                    let elle = std::mem::take(&mut self.takip_elle);
                     match sonuc {
                         Ok(kanallar) => {
                             // Arka plan yenilemesi yalnızca canlı durumu yazar, listeyi değiştirmez: sayfalar alınırken sırası
                             // kayan bir kanal atlanabilir, silinirse sabitlemesi de giderdi
-                            if kanallar.is_empty() && !sessiz {
-                                self.bildir(self.m(M::TakipBos));
-                            } else if !sessiz {
+                            if !sessiz && !kanallar.is_empty() {
                                 self.takip_listesi_geldi(kanallar.clone());
+                            }
+                            if elle {
+                                let m = match kanallar.len() {
+                                    0 => self.m(M::TakipBos).to_string(),
+                                    n => format!("{}: {n}", self.m(M::TakipListesiGuncellendi)),
+                                };
+                                self.bildir(m);
                             }
                             self.takip_canlilari_geldi(&kanallar);
                         }
@@ -2740,6 +2755,7 @@ impl Uygulama {
                 Olay::Oturum(o) => {
                     self.giris_bekleniyor = false;
                     self.web_giris_karti = false;
+                    let acilista = std::mem::take(&mut self.acilis_oturumu);
                     // Girişten sonra yapılacak takip yalnızca bu giriş başarılı olursa (iptal/hata → unutulur)
                     let bekleyen = self.bekleyen_takip.take();
                     match o {
@@ -2756,7 +2772,9 @@ impl Uygulama {
                                 ad
                             };
                             self.oturum_web = web;
-                            self.bildir(format!("{}: {ad}", self.m(M::GirisYapildi)));
+                            if !acilista {
+                                self.bildir(format!("{}: {ad}", self.m(M::GirisYapildi)));
+                            }
                             self.oturum_kullanici = Some(ad.clone());
                             self.bahisleri_yenile();
                             // Takip listesi hesaba göre: kimlik alınamadıysa ad kullanılır
