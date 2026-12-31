@@ -10,6 +10,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+## [0.13.0] — 2026-12-31 — Keyboard shortcuts and full language filter
+
 ### Added
 
 - Keyboard shortcuts while watching: F for full screen, M to mute or unmute, F5 to reload only the stream (chat stays
