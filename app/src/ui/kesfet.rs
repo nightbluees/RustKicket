@@ -6,7 +6,7 @@
 use crate::app::{GozatSekme, KategoriListesi, Liste, SeciliKanal, Uygulama};
 use crate::arkaplan::ResimTuru;
 use crate::kick::resmi::{Hata, KategoriOzet, Siralama, Yayin};
-use crate::localization::{self, M};
+use crate::localization::{self, yayin_dilleri, M};
 use crate::ui::ikon::{self, Ikon};
 use crate::ui::tema::{self, ARKA_PLAN, SOLUK, VURGU, YUZEY};
 use eframe::egui;
@@ -204,21 +204,8 @@ fn dil_menusu(app: &mut Uygulama, dugme: &egui::Response) {
     let mut temizle = false;
     tema::menu(dugme, true).show(|ui| {
         let arayuz = app.ayarlar.dil;
-        // Seçililer önce, sonra yaygın diller ve listede görülen diğer diller
-        let mut kodlar: Vec<String> = app.ayarlar.gozat_diller.clone();
-        for k in localization::YAYGIN_DILLER {
-            if !kodlar.iter().any(|x| x == k) {
-                kodlar.push(k.to_string());
-            }
-        }
-        if let Liste::Hazir(l) = &app.liste {
-            for y in l {
-                let k = y.dil.to_lowercase();
-                if !k.is_empty() && !kodlar.contains(&k) {
-                    kodlar.push(k);
-                }
-            }
-        }
+        let gorulen = if let Liste::Hazir(l) = &app.liste { l.as_slice() } else { &[] };
+        let kodlar = yayin_dilleri::filtre_dilleri(arayuz, &app.ayarlar.gozat_diller, &app.oneri_dilleri, gorulen.iter().map(|y| y.dil.as_str()));
         ui.set_width(270.0);
         ui.spacing_mut().item_spacing.y = 2.0;
         ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 34.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -232,14 +219,13 @@ fn dil_menusu(app: &mut Uygulama, dugme: &egui::Response) {
         });
         tema::arama_alani(ui, &mut app.dil_arama, localization::m(M::Ara), ui.available_width());
         ui.add_space(4.0);
-        let arama = app.dil_arama.to_lowercase();
         tema::kaydirma(ui, egui::ScrollArea::vertical().max_height(300.0), |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             for k in &kodlar {
-                let ad = localization::dil_adi(arayuz, k);
-                if !arama.is_empty() && !ad.to_lowercase().contains(&arama) && !k.contains(&arama) {
+                if !yayin_dilleri::aramaya_uyar(arayuz, k, &app.dil_arama) {
                     continue;
                 }
+                let ad = yayin_dilleri::dil_adi(arayuz, k);
                 if tema::menu_satiri(ui, &ad, app.ayarlar.gozat_diller.contains(k), true).clicked() {
                     degisen = Some(k.clone());
                 }
@@ -502,7 +488,7 @@ fn kart(app: &mut Uygulama, ui: &mut egui::Ui, y: &Yayin, g: f32) -> KartTiklama
         }
         if !y.dil.is_empty() {
             let en_cok = ui.available_width();
-            tema::etiket_hapi(ui, &localization::dil_adi(app.ayarlar.dil, &y.dil), en_cok, false);
+            tema::etiket_hapi(ui, &yayin_dilleri::dil_adi(app.ayarlar.dil, &y.dil), en_cok, false);
         }
     });
     if favori_tik {

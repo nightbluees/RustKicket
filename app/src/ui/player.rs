@@ -825,7 +825,7 @@ fn yayin_karti(app: &mut Uygulama, ui: &mut egui::Ui, k: &SeciliKanal) {
     let v2 = app.v2.clone();
     let mut etiketler: Vec<String> = Vec::new();
     if let Some(v) = &v2 {
-        let dil = (!v.dil.is_empty()).then(|| crate::localization::dil_adi(app.ayarlar.dil, &dil_kodu(&v.dil)).to_string());
+        let dil = (!v.dil.is_empty()).then(|| crate::localization::yayin_dilleri::dil_adi(app.ayarlar.dil, &v.dil));
         etiketler.extend(dil.clone());
         if v.yetiskin {
             etiketler.push("18+".into());
@@ -884,23 +884,6 @@ fn izleyici_rengi(app: &Uygulama) -> Color32 {
         VURGU().gamma_multiply(0.45)
     } else {
         VURGU()
-    }
-}
-
-/// Kick'in verdiği dil adını ("Turkish") koda çevir; kod geldiyse olduğu gibi
-fn dil_kodu(dil: &str) -> String {
-    match dil.to_ascii_lowercase().as_str() {
-        "turkish" => "tr".into(),
-        "english" => "en".into(),
-        "spanish" => "es".into(),
-        "german" => "de".into(),
-        "french" => "fr".into(),
-        "portuguese" => "pt".into(),
-        "arabic" => "ar".into(),
-        "russian" => "ru".into(),
-        "italian" => "it".into(),
-        "polish" => "pl".into(),
-        k => k.to_string(),
     }
 }
 

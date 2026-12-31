@@ -13,6 +13,7 @@ mod es;
 mod pt;
 pub mod rtl;
 mod ru;
+pub mod yayin_dilleri;
 
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -473,90 +474,6 @@ pub fn sistem_metni(m: M) -> &'static str {
     }
 }
 
-/// Gözat dil filtresinde önce gösterilen diller
-pub const YAYGIN_DILLER: &[&str] = &["tr", "en", "es", "de", "fr", "pt", "ar", "ru", "it", "pl", "nl", "az"];
-
-/// Dil kodunun (BCP 47, ör. "tr", "pt-BR") arayüz dilindeki adı. Bilinmeyen kod olduğu gibi gösterilir.
-pub fn dil_adi(arayuz: Dil, kod: &str) -> String {
-    // Bazı Kick uçları (kanal/canlı durum) kod yerine İngilizce ad verir ("Turkish"): önce koda çevrilir
-    let k = ingilizce_addan_kod(kod).map(str::to_string).unwrap_or_else(|| kod.to_ascii_lowercase());
-    let kok = k.split(['-', '_']).next().unwrap_or("");
-    let (tr, en) = match kok {
-        "tr" => ("Türkçe", "Turkish"),
-        "en" => ("İngilizce", "English"),
-        "es" => ("İspanyolca", "Spanish"),
-        "de" => ("Almanca", "German"),
-        "fr" => ("Fransızca", "French"),
-        "pt" => ("Portekizce", "Portuguese"),
-        "ar" => ("Arapça", "Arabic"),
-        "ru" => ("Rusça", "Russian"),
-        "it" => ("İtalyanca", "Italian"),
-        "pl" => ("Lehçe", "Polish"),
-        "nl" => ("Felemenkçe", "Dutch"),
-        "az" => ("Azerbaycan dili", "Azerbaijani"),
-        "ja" => ("Japonca", "Japanese"),
-        "ko" => ("Korece", "Korean"),
-        "zh" => ("Çince", "Chinese"),
-        "sv" => ("İsveççe", "Swedish"),
-        "no" | "nb" => ("Norveççe", "Norwegian"),
-        "da" => ("Danca", "Danish"),
-        "fi" => ("Fince", "Finnish"),
-        "el" => ("Yunanca", "Greek"),
-        "cs" => ("Çekçe", "Czech"),
-        "ro" => ("Romence", "Romanian"),
-        "hu" => ("Macarca", "Hungarian"),
-        "uk" => ("Ukraynaca", "Ukrainian"),
-        "hi" => ("Hintçe", "Hindi"),
-        "id" => ("Endonezce", "Indonesian"),
-        "th" => ("Tayca", "Thai"),
-        "vi" => ("Vietnamca", "Vietnamese"),
-        "he" => ("İbranice", "Hebrew"),
-        "fa" => ("Farsça", "Persian"),
-        "bg" => ("Bulgarca", "Bulgarian"),
-        "sr" => ("Sırpça", "Serbian"),
-        "hr" => ("Hırvatça", "Croatian"),
-        "ka" => ("Gürcüce", "Georgian"),
-        "ku" => ("Kürtçe", "Kurdish"),
-        _ => return kod.to_string(),
-    };
-    match arayuz {
-        Dil::Turkce => tr.to_string(),
-        Dil::English => en.to_string(),
-        // Diğer arayüz dillerinde yaygın diller kendi dillerinde; geri kalanı İngilizce
-        d => match yaygin_dil_adi(d, kok) {
-            Some(a) if d == Dil::Arapca => rtl::gorsel(a),
-            Some(a) => a.to_string(),
-            None => en.to_string(),
-        },
-    }
-}
-
-/// İngilizce dil adının ("Turkish", "english") kodu; ad değilse None
-fn ingilizce_addan_kod(ad: &str) -> Option<&'static str> {
-    const KODLAR: &[&str] = &[
-        "tr", "en", "es", "de", "fr", "pt", "ar", "ru", "it", "pl", "nl", "az", "ja", "ko", "zh", "sv", "no", "da", "fi", "el", "cs", "ro", "hu", "uk", "hi",
-        "id", "th", "vi", "he", "fa", "bg", "sr", "hr", "ka", "ku",
-    ];
-    if ad.len() <= 3 {
-        return None;
-    }
-    KODLAR.iter().copied().find(|k| dil_adi(Dil::English, k).eq_ignore_ascii_case(ad.trim()))
-}
-
-/// Gözat filtresinde en sık görülen dillerin İspanyolca/Portekizce/Rusça/Arapça adları
-fn yaygin_dil_adi(arayuz: Dil, kok: &str) -> Option<&'static str> {
-    const KODLAR: [&str; 10] = ["tr", "en", "es", "de", "fr", "pt", "ar", "ru", "it", "pl"];
-    let i = KODLAR.iter().position(|k| *k == kok)?;
-    let tablo: [&str; 10] = match arayuz {
-        Dil::Espanol => ["Turco", "Inglés", "Español", "Alemán", "Francés", "Portugués", "Árabe", "Ruso", "Italiano", "Polaco"],
-        Dil::Portugues => ["Turco", "Inglês", "Espanhol", "Alemão", "Francês", "Português", "Árabe", "Russo", "Italiano", "Polonês"],
-        Dil::Rusca => ["Турецкий", "Английский", "Испанский", "Немецкий", "Французский", "Португальский", "Арабский", "Русский", "Итальянский", "Польский"],
-        Dil::Arapca => ["التركية", "الإنجليزية", "الإسبانية", "الألمانية", "الفرنسية", "البرتغالية", "العربية", "الروسية", "الإيطالية", "البولندية"],
-        _ => return None,
-    };
-    Some(tablo[i])
-}
-
 #[cfg(test)]
 mod testler {
     use super::*;
@@ -583,21 +500,5 @@ mod testler {
         assert_eq!(t(Dil::Turkce, M::TamEkrandanCik), "Tam ekrandan çık (Esc)");
         assert!(t(Dil::Turkce, M::ResmiOlmayanBaslik).contains('î'));
         assert_eq!(t(Dil::English, M::Gozat), "Browse");
-    }
-
-    #[test]
-    fn ingilizce_dil_adi_cevrilir() {
-        assert_eq!(dil_adi(Dil::Turkce, "Turkish"), "Türkçe");
-        assert_eq!(dil_adi(Dil::Turkce, "english"), "İngilizce");
-        assert_eq!(dil_adi(Dil::Turkce, "tr"), "Türkçe");
-        assert_eq!(dil_adi(Dil::Espanol, "Turkish"), "Turco");
-        assert_eq!(dil_adi(Dil::Turkce, "Klingon"), "Klingon");
-    }
-
-    #[test]
-    fn dil_adlari() {
-        assert_eq!(dil_adi(Dil::Turkce, "tr"), "Türkçe");
-        assert_eq!(dil_adi(Dil::English, "pt-BR"), "Portuguese");
-        assert_eq!(dil_adi(Dil::English, "xx"), "xx");
     }
 }

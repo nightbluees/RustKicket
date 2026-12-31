@@ -174,7 +174,7 @@ pub struct Uygulama {
     /// Sol paneldeki önerilen kanallar (bölgeye ve dile göre; Gözat filtresinden bağımsız)
     pub onerilen: Vec<Yayin>,
     /// Son istenen önerilerin dilleri (öncelik sırasıyla)
-    oneri_dilleri: Vec<String>,
+    pub oneri_dilleri: Vec<String>,
     istek_no: u64,
     pub dil_arama: String,
     pub kat_arama: String,

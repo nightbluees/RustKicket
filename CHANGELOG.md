@@ -14,6 +14,8 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 - Keyboard shortcuts while watching: F for full screen, M to mute or unmute, F5 to reload only the stream (chat stays
   connected). Space, M and F5 also work in the mini player. They are ignored while you type and when a key is held down.
+- The language filter in Browse now offers all 55 languages that Kick has, in alphabetical order, with your own languages at
+  the top. Search in the list ignores accents ("cin" finds "Çince").
 - Settings > Shortcuts lists every keyboard shortcut and what it does.
 - "Support the developer" card in Settings > About, with a Buy Me a Coffee button that opens in your browser. RustKicket
   contacts nothing until you click it and never handles payment details.
@@ -28,6 +30,7 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 ### Fixed
 
 - Ctrl+Alt+Q no longer closes the app.
+- Filtering by English (India) showed no streams.
 
 ## [0.12.0] — 2026-12-29 — Chat replies, mentions and slow mode
 

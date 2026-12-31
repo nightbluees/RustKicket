@@ -157,6 +157,8 @@ impl Ayarlar {
     }
 
     fn duzelt(mut self) -> Self {
+        // Eski sürümler dil kodunu küçük harfle kaydediyordu ("en-in"): Kick bunu tanımaz
+        self.gozat_diller.iter_mut().for_each(|d| *d = crate::localization::yayin_dilleri::kick_kodu(d));
         self.ses = if self.ses.is_finite() { self.ses.clamp(0.0, 1.0) } else { 0.8 };
         self.client_id = self.client_id.trim().to_string();
         self.arayuz_boyutu = crate::app::olcek_sinirla(self.arayuz_boyutu);
