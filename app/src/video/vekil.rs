@@ -72,6 +72,16 @@ fn pdt_coz(s: &str) -> Option<f64> {
     Some(tam + ek)
 }
 
+/// Satırdaki URI="..." özniteliğini mutlak adresle yaz. Satırda böyle bir öznitelik yoksa bir şey yazmaz (false).
+fn uri_mutlak_yaz(cikti: &mut String, taban: &str, t: &str) -> bool {
+    let Some(bas) = t.find("URI=\"").map(|i| i + 5) else { return false };
+    let Some(son) = t[bas..].find('"').map(|s| bas + s) else { return false };
+    for parca in [&t[..bas], &mutlak(taban, &t[bas..son]), &t[son..], "\n"] {
+        cikti.push_str(parca);
+    }
+    true
+}
+
 /// Göreli adresi taban adrese göre mutlak yap
 pub fn mutlak(taban: &str, yol: &str) -> String {
     let yol = yol.trim();
@@ -213,12 +223,8 @@ pub fn varyant_gecir(metin: &str, taban: &str) -> (String, Option<f64>) {
             cikti.push('\n');
             continue;
         }
-        if let Some(i) = t.find("URI=\"") {
-            let bas = i + 5;
-            if let Some(son) = t[bas..].find('"') {
-                cikti.push_str(&format!("{}{}{}\n", &t[..bas], mutlak(taban, &t[bas..bas + son]), &t[bas + son..]));
-                continue;
-            }
+        if uri_mutlak_yaz(&mut cikti, taban, t) {
+            continue;
         }
         cikti.push_str(t);
         cikti.push('\n');
@@ -315,12 +321,8 @@ pub fn varyant_donustur(metin: &str, taban: &str) -> (String, ListeOzellikleri, 
             continue;
         }
         // URI="..." öznitelikleri (EXT-X-MAP, EXT-X-KEY, EXT-X-PART, EXT-X-PRELOAD-HINT) mutlak yapılır
-        if let Some(i) = t.find("URI=\"") {
-            let bas = i + 5;
-            if let Some(son) = t[bas..].find('"') {
-                cikti.push_str(&format!("{}{}{}\n", &t[..bas], mutlak(taban, &t[bas..bas + son]), &t[bas + son..]));
-                continue;
-            }
+        if uri_mutlak_yaz(&mut cikti, taban, t) {
+            continue;
         }
         if t.starts_with("#EXT-X-TARGETDURATION:") && !yerel_ll && (yeni_hedef as f64) < oz.hedef_sure {
             cikti.push_str(&format!("#EXT-X-TARGETDURATION:{yeni_hedef}\n"));

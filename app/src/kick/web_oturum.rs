@@ -107,7 +107,7 @@ fn gonderim_sonucu(kod: u16, sunucu: &str, govde: &str) -> Result<(), GonderimHa
 /// Sohbete mesaj ya da yanıt gönder
 pub async fn mesaj_gonder(http: &reqwest::Client, anahtar: &str, oda: u64, metin: &str, yanit: Option<&YanitHedefi>) -> Result<(), GonderimHatasi> {
     let u = uclar();
-    let ref_no = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0).to_string();
+    let ref_no = crate::zaman::simdi_ms().to_string();
     let govde = mesaj_govdesi(metin, yanit, &ref_no);
     let y = u
         .basliklar(http.post(u.site_adresi(&u.mesaj_gonder, "", oda)).header("Accept", "application/json").bearer_auth(anahtar).json(&govde))

@@ -166,8 +166,8 @@ impl Ayarlar {
     }
 }
 
-/// Atomik yazma: `<ad>.tmp`'ye yaz, diske işle (sync), sonra asıl adla değiştir
-fn dosyaya_yaz(yol: &Path, bayt: &[u8]) -> std::io::Result<()> {
+/// Atomik yazma: `<ad>.tmp`'ye yaz, diske işle (sync), sonra asıl adla değiştir (Windows'ta MoveFileEx, var olanın yerine geçer)
+pub fn dosyaya_yaz(yol: &Path, bayt: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     if let Some(k) = yol.parent() {
         std::fs::create_dir_all(k)?;
@@ -178,7 +178,9 @@ fn dosyaya_yaz(yol: &Path, bayt: &[u8]) -> std::io::Result<()> {
         f.write_all(bayt)?;
         f.sync_all()?;
     }
-    std::fs::rename(&gecici, yol)
+    std::fs::rename(&gecici, yol).inspect_err(|_| {
+        let _ = std::fs::remove_file(&gecici);
+    })
 }
 
 /// Bekleyen arka plan kaydı varsa şimdi yaz (uygulama kapanırken; süren yazma bitene kadar bekler)

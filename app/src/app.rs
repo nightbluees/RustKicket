@@ -14,7 +14,6 @@ use crate::kick::web_oturum::YanitHedefi;
 use crate::localization::{t, M};
 use crate::ui;
 use crate::video::acilis::{Acilis, Asama};
-use crate::video::kalite::Tercih;
 use crate::video::{Oynatici, VideoOlayi};
 use eframe::egui;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -311,7 +310,7 @@ pub struct Uygulama {
     pub oturum_kullanici: Option<String>,
     /// Çıkış istendi, işçinin `Kapandi` onayı bekleniyor: bu arada gelen (eski) oturum açılışları yok sayılır
     cikis_suruyor: bool,
-    /// Takip listesinin ait olduğu hesap ('' = oturum yok, bu bilgisayarın listesi)
+    /// Takip listesinin ait olduğu hesap ('' = oturum yok)
     pub hesap: String,
     pub giris_bekleniyor: bool,
     /// Kick hesabıyla giriş penceresi açık: uygulamada güven bilgisi kartı gösterilir
@@ -650,6 +649,15 @@ impl Uygulama {
             Hata::Sunucu(k) => format!("{} (HTTP {k})", self.m(M::HataSunucu)),
             Hata::Ag(_) => self.m(M::HataAg).into(),
             Hata::Bulunamadi => self.m(M::KanalBulunamadi).into(),
+        }
+    }
+
+    /// Kick hesabıyla (web oturumu) yapılan isteklerin hata metni
+    fn web_hata_metni(&self, h: &Hata) -> String {
+        match h {
+            Hata::Yetki(_) => self.m(M::WebOturumYetki).into(),
+            Hata::Engellendi => self.m(M::WebOturumEngel).into(),
+            h => self.hata_metni(h),
         }
     }
 
@@ -1083,8 +1091,7 @@ impl Uygulama {
     }
 
     /// "Takip Edilen Kanallar" yalnızca Kick'teki takiplerdir: Kick hesabıyla giriş yapılmış (oturum anahtarı kayıtlı)
-    /// hesabın, Kick'ten alınan listesinin yerel kopyası gösterilir. Oturum yoksa liste boştur (eski sürümlerin
-    /// elle eklenen yerel listeleri veritabanında kalır ama gösterilmez).
+    /// hesabın, Kick'ten alınan listesinin yerel kopyası gösterilir. Oturum yoksa liste boştur.
     fn favorileri_yukle(&mut self) {
         self.favoriler = if self.kick_listesi_var() { self.db.as_ref().and_then(|d| d.favoriler(&self.hesap).ok()).unwrap_or_default() } else { Vec::new() };
         self.eksik_avatarlari_iste();
@@ -1738,8 +1745,18 @@ impl Uygulama {
         tracing::info!("yayın bağlantısı elle yenilendi (F5)");
         self.oynaticiyi_birak();
         self.video_bekliyor = None;
-        self.yeniden_deneme = None;
+        self.oynatma_kaydini_sifirla();
+        self.son_yetisme = None;
+        self.video_durumu = VideoDurumu::Hazirlaniyor;
+        self.izleme_istegi = Some(Instant::now());
+        self.acilis = Some(Acilis::yeni(Instant::now()));
+        self.isci.gonder(Komut::KanalAc { slug });
+    }
+
+    /// Yayının kalite listesi, yeniden deneme sayacı ve gecikme/takılma kaydı: yeni yayın bağlantısı bunlarla başlamaz
+    fn oynatma_kaydini_sifirla(&mut self) {
         self.video_deneme = 0;
+        self.yeniden_deneme = None;
         self.kaliteler.clear();
         self.ses_varyanti = None;
         self.kalite_menusu = false;
@@ -1747,11 +1764,14 @@ impl Uygulama {
         self.dusuk_gecici_kapali = false;
         self.tampon_anlari.clear();
         self.olculen_gecikme = None;
-        self.son_yetisme = None;
-        self.video_durumu = VideoDurumu::Hazirlaniyor;
-        self.izleme_istegi = Some(Instant::now());
-        self.acilis = Some(Acilis::yeni(Instant::now()));
-        self.isci.gonder(Komut::KanalAc { slug });
+    }
+
+    /// İzlenen kanal çevrimdışı: oynatıcı gösterilmez, tiyatro modundan çıkılır
+    fn cevrimdisina_gec(&mut self) {
+        self.oynaticiyi_birak();
+        self.video_doku = None;
+        self.video_durumu = VideoDurumu::Cevrimdisi;
+        self.tiyatro = false;
     }
 
     pub fn izlemeyi_durdur(&mut self) {
@@ -1761,11 +1781,7 @@ impl Uygulama {
         self.video_doku = None;
         self.video_durumu = VideoDurumu::Yok;
         self.acilis = None;
-        self.video_deneme = 0;
-        self.yeniden_deneme = None;
-        self.kaliteler.clear();
-        self.ses_varyanti = None;
-        self.kalite_menusu = false;
+        self.oynatma_kaydini_sifirla();
         self.v2 = None;
         if self.sohbet_odasi.take().is_some() {
             self.isci.gonder(Komut::Sohbet { oda: None });
@@ -1782,10 +1798,6 @@ impl Uygulama {
             self.mesaj.clear();
         }
         self.gonderimi_unut();
-        self.canli_kademe = 0;
-        self.dusuk_gecici_kapali = false;
-        self.tampon_anlari.clear();
-        self.olculen_gecikme = None;
         // İzleyici yoklaması ve gerçek zamanlı bağlantı yalnızca izlerken (Gözat/Takip sayfasında istek yok)
         self.izleyici_zaman = None;
         if self.izleyici_canli_kanal.take().is_some() {
@@ -2079,15 +2091,7 @@ impl Uygulama {
 
     /// Kullanıcının seçtiği (yoksa en yüksek) kalite
     pub fn secili_varyant(&self) -> Option<&crate::kick::hls::Varyant> {
-        crate::video::kalite::varyant_sec(&self.kaliteler, &self.tercih())
-    }
-
-    fn tercih(&self) -> Tercih {
-        if self.ayarlar.kalite.is_empty() {
-            Tercih::EnYuksek
-        } else {
-            Tercih::Ad(self.ayarlar.kalite.clone())
-        }
+        crate::video::kalite::varyant_sec(&self.kaliteler, &self.ayarlar.kalite)
     }
 
     pub fn videoyu_baslat(&mut self, ctx: &egui::Context) {
@@ -2458,7 +2462,7 @@ impl Uygulama {
         }
     }
 
-    fn sohbet_paneli_gorunur(&self) -> bool {
+    pub fn sohbet_paneli_gorunur(&self) -> bool {
         self.sayfa == Sayfa::Izle && self.ayarlar.sohbet_paneli_acik && !self.tam_ekran
     }
 
@@ -2466,7 +2470,7 @@ impl Uygulama {
     pub fn kontroller_gorunur(&self, ctx: &egui::Context) -> bool {
         let gecen = self.son_hareket.elapsed();
         let gorunur = gecen < KONTROL_GIZLEME || self.kalite_menusu || self.video_durumu != VideoDurumu::Oynuyor;
-        if gorunur && gecen < KONTROL_GIZLEME {
+        if gecen < KONTROL_GIZLEME {
             ctx.request_repaint_after(KONTROL_GIZLEME - gecen);
         }
         gorunur
@@ -2538,7 +2542,7 @@ impl Uygulama {
             self.sohbet_gizlendi = None;
             return;
         }
-        let gorunur = self.ayarlar.sohbet_paneli_acik && !self.tam_ekran && self.sayfa == Sayfa::Izle;
+        let gorunur = self.sohbet_paneli_gorunur();
         if gorunur {
             self.sohbet_gizlendi = None;
             if self.sohbet_askida && self.sohbet_odasi.is_none() {
@@ -2718,11 +2722,7 @@ impl Uygulama {
                             self.takip_canlilari_geldi(&kanallar);
                         }
                         Err(e) => {
-                            let m = match &e {
-                                Hata::Yetki(_) => self.m(M::WebOturumYetki).to_string(),
-                                Hata::Engellendi => self.m(M::WebOturumEngel).to_string(),
-                                e => self.hata_metni(e),
-                            };
+                            let m = self.web_hata_metni(&e);
                             self.takip_yukleniyor = false;
                             if e == Hata::TooManyRequests {
                                 // Kick sınır koydu: kanal kanal sormak daha da çok istek olurdu
@@ -2844,11 +2844,7 @@ impl Uygulama {
                             }
                         }
                         OturumOlayi::WebHata(h) => {
-                            let m = match h {
-                                Hata::Yetki(_) => self.m(M::WebOturumYetki).to_string(),
-                                Hata::Engellendi => self.m(M::WebOturumEngel).to_string(),
-                                h => self.hata_metni(&h),
-                            };
+                            let m = self.web_hata_metni(&h);
                             self.bildir(m);
                         }
                         OturumOlayi::Iptal => {
@@ -3123,7 +3119,7 @@ impl Uygulama {
                 rest_sayi.is_some(),
                 d.yas,
                 z.kalan(simdi).as_secs(),
-                unix_ms()
+                crate::zaman::simdi_ms()
             );
         }
         let Some(k) = self.secili.as_mut().filter(|k| k.slug == slug) else { return };
@@ -3140,10 +3136,7 @@ impl Uygulama {
             if k.canli && !canli {
                 // Yayın bitti
                 k.canli = false;
-                self.oynaticiyi_birak();
-                self.video_doku = None;
-                self.video_durumu = VideoDurumu::Cevrimdisi;
-                self.tiyatro = false;
+                self.cevrimdisina_gec();
             } else if !k.canli && canli && self.video_durumu == VideoDurumu::Cevrimdisi {
                 // Çevrimdışı kanal yayına başladı: izlemeyi başlat (kanal bilgisi henüz yoldaysa yeniden istenmez)
                 self.isci.gonder(Komut::KanalAc { slug: slug.clone() });
@@ -3165,7 +3158,13 @@ impl Uygulama {
         }
         let slug = z.slug.clone();
         if test_kancasi::izleyici_gunlugu() {
-            tracing::info!("test-izleyici canli slug={slug} sayi={} olculen={:?} alindi_ms={} simdi_ms={}", i.sayi, i.olculen, i.alindi_ms, unix_ms());
+            tracing::info!(
+                "test-izleyici canli slug={slug} sayi={} olculen={:?} alindi_ms={} simdi_ms={}",
+                i.sayi,
+                i.olculen,
+                i.alindi_ms,
+                crate::zaman::simdi_ms()
+            );
         }
         self.izleyici_yaz(&slug, i.sayi);
     }
@@ -3250,11 +3249,7 @@ impl Uygulama {
             }
         }
         if !canli {
-            self.oynaticiyi_birak();
-            self.video_doku = None;
-            self.video_durumu = VideoDurumu::Cevrimdisi;
-            // Çevrimdışı kanalda oynatıcı gösterilmez: tiyatro modundan çıkılır
-            self.tiyatro = false;
+            self.cevrimdisina_gec();
         } else if let Some(m) = master {
             // Çevrimdışı kanal yayına başladı: kalite listesi gelince oynatıcı açılabilsin (yoksa kart açık kalırdı)
             if self.video_durumu == VideoDurumu::Cevrimdisi {
@@ -3342,8 +3337,7 @@ impl Uygulama {
         ui.ctx().request_repaint_after(SURE - zaman.elapsed());
         let metin = m.clone();
         // Bildirimler sağ altta küçük bir balon olarak gösterilir; sohbet açıkken mesaj kutusunun üstünde durur
-        let sohbet_var = self.sayfa == Sayfa::Izle && self.ayarlar.sohbet_paneli_acik && !self.tam_ekran;
-        let alttan = if sohbet_var { -124.0 } else { -20.0 };
+        let alttan = if self.sohbet_paneli_gorunur() { -124.0 } else { -20.0 };
         egui::Area::new(egui::Id::unique("bildirim"))
             .order(egui::Order::Foreground)
             .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, alttan))
@@ -3525,7 +3519,7 @@ impl eframe::App for Uygulama {
             ui::sidebar::goster(self, ui);
             test_kancasi::asama("sol panel");
         }
-        if self.sayfa == Sayfa::Izle && self.ayarlar.sohbet_paneli_acik && !self.tam_ekran {
+        if self.sohbet_paneli_gorunur() {
             ui::chat::goster(self, ui);
             test_kancasi::asama("sohbet");
         }
@@ -3561,7 +3555,7 @@ impl Uygulama {
                 self.onizleme.kart_ustunde(&slug, px);
             }
         }
-        let sessiz = self.ayarlar.sessiz || test_kancasi::perf_acik();
+        let sessiz = self.sessiz_cal();
         self.onizleme.guncelle(ctx, &self.isci, izin, self.ayarlar.ses, sessiz);
     }
 
@@ -3593,11 +3587,6 @@ impl Uygulama {
             self.tiyatro = true;
         }
     }
-}
-
-/// Duvar saati (ms) — yalnızca ölçüm günlüğü için
-fn unix_ms() -> u128 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
 }
 
 /// Yalnızca ölçüm/test için ortam değişkeni kancaları (bir kez okunur; her karede ortam sorgusu yapılmaz)

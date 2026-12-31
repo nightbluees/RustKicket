@@ -58,6 +58,16 @@ impl Dil {
     pub fn ondalik_virgul(self) -> bool {
         !matches!(self, Dil::English | Dil::Arapca)
     }
+
+    /// Bir ondalık basamaklı sayı, dilin ayracıyla ("4,9" / "4.9")
+    pub fn ondalik(self, n: f64) -> String {
+        let s = format!("{n:.1}");
+        if self.ondalik_virgul() {
+            s.replace('.', ",")
+        } else {
+            s
+        }
+    }
 }
 
 /// Etkin arayüz dili (arka plan iş parçacıklarındaki ve yardımcı fonksiyonlardaki metinler için)
@@ -305,7 +315,6 @@ metinler! {
     GirisGerekli => ("Mesaj göndermek için Kick hesabınızla giriş yapın.", "Sign in with your Kick account to send messages."),
     HesapsizIzleme => ("Hesapsız izliyorsunuz.", "Watching without an account."),
     Ayarlar => ("Ayarlar", "Settings"),
-    AyarlarBaslik => ("Ayarlar", "Settings"),
     DilEtiketi => ("Dil", "Language"),
     ResmiOlmayanBaslik => ("Resmî olmayan özellikler", "Unofficial features"),
     ResmiOlmayanAciklama => ("Bu özellikler Kick'in resmî API'sinde bulunmayan, herkese açık uç noktaları kullanır. Kick bunları haber vermeden değiştirebilir. Engellenirlerse aşılmaya çalışılmaz; özellik devre dışı kalır.", "These features use public endpoints that are not part of Kick's official API. Kick may change them without notice. If they are blocked, no attempt is made to bypass it; the feature is disabled."),
@@ -387,7 +396,6 @@ metinler! {
     OzTakip => ("Kick'te takip ettiğiniz kanallar, canlı durumları ve izleyici sayılarıyla sol panelde.", "The channels you follow on Kick, with live status and viewer counts, in the side panel."),
     OzGirisBaslik => ("Güvenli giriş", "Safe sign-in"),
     OzGiris => ("Giriş Kick'in kendi sayfasında yapılır; şifreniz uygulamaya hiç girmez. Giriş penceresi işi bitince tamamen kapanır.", "You sign in on Kick's own page; your password never enters the app. The sign-in window closes completely when it is done."),
-    OzSesBaslik => ("Ses modu", "Audio mode"),
     OzSes => ("Yalnızca sesi dinleyin: görüntü indirilmez, işlemci ve internet kotası korunur.", "Listen to audio only: no video is downloaded, saving CPU and data."),
     OzKisiselBaslik => ("Size göre", "Made for you"),
     OzKisisel => ("Üç tema, ayarlanabilir arayüz ölçeği ve altı arayüz dili.", "Three themes, adjustable interface scale and six interface languages."),

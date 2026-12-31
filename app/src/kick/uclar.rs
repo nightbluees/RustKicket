@@ -137,17 +137,7 @@ impl Uclar {
 
 /// `adres` https ile kick.com (ya da alt alan adı) mı, veya varsayılanın (test ortam değişkeni) aynısı mı?
 fn izinli_sunucu(adres: &str, varsayilan: &str) -> bool {
-    if adres.trim_end_matches('/') == varsayilan.trim_end_matches('/') {
-        return true;
-    }
-    let Some(kalan) = adres.strip_prefix("https://") else { return false };
-    let sunucu = kalan.split(['/', '?', '#']).next().unwrap_or("");
-    // Kullanıcı bilgisi (@) ya da port içeren adresler kabul edilmez
-    if sunucu.contains(['@', ':']) {
-        return false;
-    }
-    let s = sunucu.to_ascii_lowercase();
-    s == "kick.com" || s.ends_with(".kick.com")
+    adres.trim_end_matches('/') == varsayilan.trim_end_matches('/') || crate::kick::sohbet::kick_resmi_mi(adres)
 }
 
 static UCLAR: OnceLock<Uclar> = OnceLock::new();

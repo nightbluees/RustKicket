@@ -135,8 +135,6 @@ fn hata(h: &crate::kick::resmi::Hata) -> String {
         Hata::Sunucu(k) => format!("server error (HTTP {k})"),
         Hata::Ag(e) => format!("network: {e}"),
         Hata::Bulunamadi => "not found".into(),
-        #[allow(unreachable_patterns)]
-        _ => "other".into(),
     }
 }
 

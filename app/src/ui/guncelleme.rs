@@ -235,14 +235,7 @@ fn asamalar(app: &Uygulama, ui: &mut egui::Ui) {
 
 /// "%43 · 12,4 / 28,1 MB"; toplam bilinmiyorsa yalnızca inen miktar
 fn ilerleme_metni(alinan: u64, toplam: u64, dil: Dil) -> String {
-    let mb = |b: u64| {
-        let s = format!("{:.1}", b as f64 / 1_048_576.0);
-        if dil.ondalik_virgul() {
-            s.replace('.', ",")
-        } else {
-            s
-        }
-    };
+    let mb = |b: u64| dil.ondalik(b as f64 / 1_048_576.0);
     if toplam == 0 {
         return format!("{} MB", mb(alinan));
     }

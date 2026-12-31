@@ -38,6 +38,11 @@ pub fn simdi() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
+/// Duvar saati, Unix milisaniye
+pub fn simdi_ms() -> u128 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
+}
+
 /// 9015 -> "02:30:15"
 pub fn sure_bicimle(sn: i64) -> String {
     let sn = sn.max(0);

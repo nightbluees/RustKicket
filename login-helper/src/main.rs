@@ -227,8 +227,8 @@ fn oturum_anahtari(webview: &wry::WebView, adres: &str) -> Option<String> {
 }
 
 /// Kanal sayfası modu (`RUSTKICKET_SAYFA=<kanal adı>`): Kick'in kanal sayfasını açar; kullanıcı takip/abone
-/// işlemini Kick'in KENDİ düğmeleriyle yapar. Bu modda çerez okunmaz, hiçbir şeye otomatik tıklanmaz, standart
-/// çıktıya hiçbir şey yazılmaz; pencere kapatılınca program biter.
+/// işlemini Kick'in KENDİ düğmeleriyle yapar. Bu modda çerez okunmaz; `RUSTKICKET_SAYFA_EYLEM` verilmedikçe hiçbir şeye
+/// otomatik tıklanmaz ve standart çıktıya hiçbir şey yazılmaz. Pencere kapatılınca program biter.
 fn kanal_sayfasi() -> Option<String> {
     let ad = std::env::var("RUSTKICKET_SAYFA").ok()?;
     let gecerli = !ad.is_empty() && ad.len() <= 40 && ad.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
@@ -239,10 +239,6 @@ fn kanal_sayfasi() -> Option<String> {
     Some(format!("{}/{}", kok.trim_end_matches('/'), ad))
 }
 
-/// Çerez silme modu (`RUSTKICKET_CEREZ_SIL=1`, ana uygulama çıkışta çalıştırır): görünmez pencerede boş sayfa açılır,
-/// bu WebView profilindeki kick.com (ve alt alan adları) çerezleri silinir, ardından Kick için oturum çerezi kalmadığı
-/// yeniden okunarak doğrulanır. Sayfa önbelleğine ve diğer site verilerine dokunulmaz. Çıktı: "cerez-silindi" ya da
-/// "cerez-kaldi" (çerez değerleri hiçbir yere yazılmaz).
 /// Silinecek çerez mi: kick.com (ve alt alan adları) çerezleri; ancak hesaba bağlı OLMAYAN Cloudflare doğrulama
 /// çerezleri korunur (silinirse sonraki girişte Cloudflare doğrulaması baştan yapılır → yavaş açılış; ayrıca
 /// cf_clearance bölümlenmiş olduğundan WebView2'de silinemiyor, denendi).
@@ -282,6 +278,10 @@ fn cerez_sil(webview: &wry::WebView, c: &wry::cookie::Cookie<'_>) {
     let _ = webview.delete_cookie(c);
 }
 
+/// Çerez silme modu (`RUSTKICKET_CEREZ_SIL=1`, ana uygulama çıkışta çalıştırır): görünmez pencerede boş sayfa açılır,
+/// bu WebView profilindeki kick.com (ve alt alan adları) çerezleri silinir, ardından Kick için oturum çerezi kalmadığı
+/// yeniden okunarak doğrulanır. Sayfa önbelleğine ve diğer site verilerine dokunulmaz. Çıktı: "cerez-silindi" ya da
+/// "cerez-kaldi" (çerez değerleri hiçbir yere yazılmaz).
 fn cerezleri_sil(webview: &wry::WebView) -> bool {
     // Silme ağ sürecine iletilir; yeniden okuma onun ardından sıralanır → kick.com çerezi kalmadıysa silme tamamdır
     for _ in 0..10 {
@@ -296,7 +296,7 @@ fn cerezleri_sil(webview: &wry::WebView) -> bool {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    // Tanı (stderr; ana uygulama okumaz): yalnızca ad ve alan — değer ASLA yazılmaz
+    // Tanı (stderr; ana uygulama günlüğüne yazar): yalnızca ad ve alan — değer ASLA yazılmaz
     if let Ok(kalan) = webview.cookies() {
         for c in kalan.iter().filter(|c| silinecek_mi(c)) {
             eprintln!("silinemeyen çerez: {} alan={:?}", c.name(), c.domain());

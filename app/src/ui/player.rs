@@ -372,7 +372,7 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
     // yanında, dar çubukta CANLI'nın ipucunda (sağdaki düğmelerin üstüne binmesin).
     if let Some(g) = app.olculen_gecikme {
         let dil = app.ayarlar.dil;
-        let sayi = gecikme_sayisi(g, dil);
+        let sayi = dil.ondalik(g);
         let mut cevap = canli_cevap;
         if kalite_adi_goster {
             let birim = if dil == Dil::Turkce { "sn" } else { "s" };
@@ -465,16 +465,6 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
 /// Kick'in oynatıcısı canlının ~2 sn gerisindeydi)
 const ES_ZAMANLI_SN: f64 = 6.0;
 
-/// Gecikme değeri, arayüz dilinin ondalık ayracıyla ("4,9")
-fn gecikme_sayisi(g: f64, dil: Dil) -> String {
-    let s = format!("{g:.1}");
-    if dil.ondalik_virgul() {
-        s.replace('.', ",")
-    } else {
-        s
-    }
-}
-
 /// İpucunun açıklaması. `dusuk`: oynatıcı şu an gerçekten düşük gecikmede (ayar açık olsa da bağlantı yüzünden kararlı moda
 /// geçilmiş olabilir). Mod düşük olsa bile ölçüm yüksekse eş zamanlı olduğu söylenmez.
 fn gecikme_metni(dusuk: bool, g: f64) -> M {
@@ -504,7 +494,6 @@ fn gecikme_ipucu(app: &Uygulama, ui: &mut egui::Ui, g: f64, sayi: &str) {
 fn ayar_menusu(app: &mut Uygulama, ctx: &egui::Context, dugme: egui::Rect) {
     let mut secim: Option<String> = None;
     let mut ses_modu = app.ayarlar.ses_modu;
-    let mut mod_degisti = false;
     let mut ortam = app.ayarlar.ortam_modu;
     let alan = egui::Area::new(egui::Id::unique("oynatici_ayar_menusu"))
         .order(egui::Order::Foreground)
@@ -526,9 +515,7 @@ fn ayar_menusu(app: &mut Uygulama, ctx: &egui::Context, dugme: egui::Rect) {
                     ui.set_width((en_uzun + 94.0).max(220.0));
                     ui.spacing_mut().item_spacing.y = 2.0;
                     // 1) Ses modu
-                    if anahtar_satiri(ui, Ikon::Kulaklik, app.m(M::SesModuBaslik), &mut ses_modu).changed() {
-                        mod_degisti = true;
-                    }
+                    anahtar_satiri(ui, Ikon::Kulaklik, app.m(M::SesModuBaslik), &mut ses_modu);
                     // 2) Sinematik ışıklandırma (Ayarlar → Görünüm'deki anahtarla aynı ayar)
                     anahtar_satiri(ui, Ikon::Ortam, app.m(M::OrtamModu), &mut ortam);
                     // Ayırıcı (egui separator yerine elle: tam genişlik, ince)
@@ -563,9 +550,7 @@ fn ayar_menusu(app: &mut Uygulama, ctx: &egui::Context, dugme: egui::Rect) {
                     }
                 });
         });
-    if mod_degisti {
-        app.ses_modu_ayarla(ctx, ses_modu);
-    }
+    app.ses_modu_ayarla(ctx, ses_modu);
     app.ortam_modu_ayarla(ortam);
     if let Some(s) = secim {
         app.kalite_sec(ctx, s);
@@ -606,11 +591,10 @@ fn kalite_satiri(ui: &mut egui::Ui, ad: &str, secili: bool) -> egui::Response {
 
 /// Erişilebilir anahtar satırı: tüm satır tıklanır (fare, Boşluk/Enter), ekran okuyucuya "onay kutusu + seçili"
 /// olarak bildirilir; sağda kapsül anahtar.
-fn anahtar_satiri(ui: &mut egui::Ui, ikon_turu: Ikon, metin: &str, acik: &mut bool) -> egui::Response {
-    let (r, mut c) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 34.0), egui::Sense::click());
+fn anahtar_satiri(ui: &mut egui::Ui, ikon_turu: Ikon, metin: &str, acik: &mut bool) {
+    let (r, c) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 34.0), egui::Sense::click());
     if c.clicked() {
         *acik = !*acik;
-        c.mark_changed();
     }
     let durum = *acik;
     c.widget_info(|| egui::WidgetInfo::selected(egui::Role::Switch, true, durum, metin));
@@ -629,7 +613,6 @@ fn anahtar_satiri(ui: &mut egui::Ui, ikon_turu: Ikon, metin: &str, acik: &mut bo
     if c.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    c
 }
 
 /// Normal görünüm: video üstte, altında kanal başlığı ve "Hakkında" kartı; sayfa kaydırılır.
@@ -676,8 +659,8 @@ fn kaydirilabilir_sayfa(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Conte
 fn cevrimdisi_karti(app: &mut Uygulama, ui: &mut egui::Ui, w: f32) {
     let Some(k) = app.secili.clone() else { return };
     // Yükseklik içeriğe göre (dar pencerede açıklama iki-üç satıra iner, düğme kesilmesin)
-    let aciklama_h = tema::yerlestir(ui, app.m(M::CevrimdisiAciklama), egui::FontId::proportional(13.0), SOLUK(), (w - 80.0).min(520.0)).size().y;
-    let gereken = 196.0 + aciklama_h;
+    let aciklama = tema::yerlestir(ui, app.m(M::CevrimdisiAciklama), egui::FontId::proportional(13.0), SOLUK(), (w - 80.0).min(520.0));
+    let gereken = 196.0 + aciklama.size().y;
     let h = (w * 0.28).clamp(200.0, 300.0).max(gereken);
     let (r, _) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::hover());
     let p = ui.painter();
@@ -700,7 +683,6 @@ fn cevrimdisi_karti(app: &mut Uygulama, ui: &mut egui::Ui, w: f32) {
     is.halign = egui::Align::Center;
     let gal = ui.fonts_mut(|f| f.layout_job(is));
     p.galley(egui::pos2(r.center().x, baslik_y - gal.size().y / 2.0), gal, tema::METIN());
-    let aciklama = tema::yerlestir(ui, app.m(M::CevrimdisiAciklama), egui::FontId::proportional(13.0), SOLUK(), (w - 80.0).min(520.0));
     let ay = baslik_y + 18.0;
     p.galley(egui::pos2(r.center().x - aciklama.size().x / 2.0, ay), aciklama.clone(), SOLUK());
     // "Yeniden kontrol et" düğmesi
@@ -953,9 +935,8 @@ fn hakkinda(app: &mut Uygulama, ui: &mut egui::Ui) {
                         let r = egui::Rect::from_center_size(egui::pos2(kutu.left() + 7.5, kutu.center().y), egui::vec2(15.0, 15.0));
                         ikon::ciz(&p, r, Ikon::Baglanti, SOLUK());
                         p.text(egui::pos2(kutu.left() + 21.0, kutu.center().y), egui::Align2::LEFT_CENTER, ad, egui::FontId::new(13.0, tema::yari()), SOLUK());
-                        let mut is = egui::text::LayoutJob::simple_singleline(deger_metni.to_string(), egui::FontId::new(14.5, tema::kalin()), tema::METIN());
-                        is.wrap = egui::text::TextWrapping::truncate_at_width((kutu.width() - 27.0 - ad_g).max(20.0));
-                        let gal = ui.fonts_mut(|f| f.layout_job(is));
+                        let sigan = (kutu.width() - 27.0 - ad_g).max(20.0);
+                        let gal = tema::tek_satir(ui, deger_metni, egui::FontId::new(14.5, tema::kalin()), tema::METIN(), sigan, false);
                         p.galley(egui::pos2(kutu.left() + 27.0 + ad_g, kutu.center().y - gal.size().y / 2.0), gal, tema::METIN());
                     }
                     let c = ui
@@ -1072,7 +1053,7 @@ mod testler {
         // Mod düşük olsa da yayın geride kaldıysa "eş zamanlı" denmez
         assert_eq!(gecikme_metni(true, 11.0), M::GecikmeIpucuNormal);
         assert_eq!(gecikme_metni(false, 4.0), M::GecikmeIpucuNormal);
-        assert_eq!((gecikme_sayisi(4.94, Dil::Turkce).as_str(), gecikme_sayisi(24.0, Dil::English).as_str()), ("4,9", "24.0"));
+        assert_eq!((Dil::Turkce.ondalik(4.94).as_str(), Dil::English.ondalik(24.0).as_str()), ("4,9", "24.0"));
         // Ölçülen değer her dilde yerine yazılır
         for m in [M::GecikmeIpucuDusuk, M::GecikmeIpucuNormal] {
             assert!(Dil::TUMU.iter().all(|d| *d == Dil::Arapca || crate::localization::t(*d, m).matches("{}").count() == 1), "{m:?}");

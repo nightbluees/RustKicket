@@ -8,10 +8,10 @@ use std::time::{Duration, Instant};
 
 pub const HTTP_KIMLIGI: &str = concat!("RustKicket/", env!("CARGO_PKG_VERSION"), " (Windows masaustu istemcisi)");
 
-fn api_taban() -> String {
+pub(super) fn api_taban() -> String {
     std::env::var("RUSTKICKET_TEST_API").unwrap_or_else(|_| "https://api.kick.com/public".into())
 }
-fn id_taban() -> String {
+pub(super) fn id_taban() -> String {
     std::env::var("RUSTKICKET_TEST_ID").unwrap_or_else(|_| "https://id.kick.com".into())
 }
 
@@ -52,7 +52,7 @@ pub struct Yayin {
     pub kucuk_resim: Option<String>,
     pub dil: String,
     pub avatar: Option<String>,
-    /// ISO 8601 başlangıç zamanı (yayın süresi için)
+    /// Başlangıç zamanı, Unix saniye (yayın süresi için)
     pub baslangic: Option<i64>,
 }
 
@@ -65,7 +65,6 @@ pub struct KategoriOzet {
     pub slug: String,
     pub resim: Option<String>,
     pub izleyici: u64,
-    pub yayin_sayisi: u32,
     /// Kick'in etiketleri (ör. IRL, Casual)
     pub etiketler: Vec<String>,
     /// Takipçi sayısı (yalnızca kategori sayfası açılınca alınır)
@@ -121,7 +120,6 @@ pub fn kategori_ozetleri(liste: &[Yayin]) -> Vec<KategoriOzet> {
             ..Default::default()
         });
         k.izleyici += y.izleyici;
-        k.yayin_sayisi += 1;
         if k.resim.is_none() {
             k.resim = y.kategori_resmi.clone();
         }
@@ -590,8 +588,8 @@ mod testler {
         ];
         let k = kategori_ozetleri(&l);
         // "a" iki kez geldi: bir kez sayılır
-        assert_eq!((k[0].id, k[0].izleyici, k[0].yayin_sayisi), (2, 50, 1));
-        assert_eq!((k[1].id, k[1].izleyici, k[1].yayin_sayisi), (1, 40, 2));
+        assert_eq!((k[0].id, k[0].izleyici), (2, 50));
+        assert_eq!((k[1].id, k[1].izleyici), (1, 40));
         assert_eq!(k[1].resim.as_deref(), Some("https://k/1.webp"));
         sirala(&mut l, Siralama::Yeni);
         assert_eq!(l[0].slug, "b");

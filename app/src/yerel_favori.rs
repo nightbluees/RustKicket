@@ -67,10 +67,6 @@ pub struct YerelFavoriler {
     pub liste: Vec<YerelFavori>,
 }
 
-fn simdi() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
-}
-
 /// Kanal adı Kick adlarında geçen karakterlerden mi oluşuyor (dosyadan gelen değer adres yoluna yazılır)
 fn gecerli_slug(s: &str) -> bool {
     crate::kick::resmi_olmayan::guvenli_slug(s).is_ok()
@@ -131,22 +127,9 @@ impl YerelFavoriler {
         y
     }
 
-    /// Atomik yazma: geçici dosya → fsync → yeniden adlandırma (Windows'ta MoveFileEx, var olanın yerine geçer)
     pub fn kaydet(&self) -> std::io::Result<()> {
-        use std::io::Write;
-        if let Some(k) = self.yol.parent() {
-            std::fs::create_dir_all(k)?;
-        }
         let veri = serde_json::to_vec_pretty(&Dosya { surum: SURUM, kanallar: &self.liste }).map_err(std::io::Error::other)?;
-        let gecici = self.yol.with_extension("json.tmp");
-        {
-            let mut f = std::fs::File::create(&gecici)?;
-            f.write_all(&veri)?;
-            f.sync_all()?;
-        }
-        std::fs::rename(&gecici, &self.yol).inspect_err(|_| {
-            let _ = std::fs::remove_file(&gecici);
-        })
+        crate::config::dosyaya_yaz(&self.yol, &veri)
     }
 
     pub fn iceriyor(&self, kullanici_id: u64, slug: &str) -> bool {
@@ -159,7 +142,7 @@ impl YerelFavoriler {
         if !gecerli_slug(&slug) || self.iceriyor(k.kullanici_id, &slug) {
             return false;
         }
-        self.liste.push(YerelFavori { kullanici_id: k.kullanici_id, slug, ad: k.ad, avatar: k.avatar, eklendi: simdi() });
+        self.liste.push(YerelFavori { kullanici_id: k.kullanici_id, slug, ad: k.ad, avatar: k.avatar, eklendi: crate::zaman::simdi() });
         true
     }
 

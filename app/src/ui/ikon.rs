@@ -136,12 +136,10 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
             }
         }
         Ikon::TamEkran | Ikon::TamEkrandanCik => {
-            let (a, b) = if ikon == Ikon::TamEkran { (0.14, 0.36) } else { (0.36, 0.14) };
             // dört köşe
             for (cx, cy, sx, sy) in [(0.14, 0.14, 1.0, 1.0), (0.86, 0.14, -1.0, 1.0), (0.14, 0.86, 1.0, -1.0), (0.86, 0.86, -1.0, -1.0)] {
                 let k = if ikon == Ikon::TamEkran { p(r, cx, cy) } else { p(r, cx + sx * 0.22, cy + sy * 0.22) };
                 let d = r.width() * 0.22;
-                let _ = (a, b);
                 if ikon == Ikon::TamEkran {
                     yuvarlak_cizgi(painter, vec![k + vec2(0.0, sy * d), k, k + vec2(sx * d, 0.0)], st);
                 } else {
@@ -573,7 +571,7 @@ pub fn yenile_dugmesi(ui: &mut egui::Ui, boyut: f32, yukleniyor: bool, ipucu: &s
     let (rect, cevap) = ui.allocate_exact_size(vec2(boyut, boyut), if yukleniyor { egui::Sense::hover() } else { egui::Sense::click() });
     if ui.is_rect_visible(rect) {
         let ustunde = cevap.hovered() && !yukleniyor;
-        let renk = simge_dugmesi_zemini(ui, rect, &cevap, !yukleniyor);
+        let renk = simge_zemini(ui, rect, &cevap, !yukleniyor, cevap.id);
         let aci = if yukleniyor {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
             ui.input(|i| i.time) as f32 * 5.0
@@ -588,19 +586,11 @@ pub fn yenile_dugmesi(ui: &mut egui::Ui, boyut: f32, yukleniyor: bool, ipucu: &s
     if cevap.hovered() {
         ui.ctx().set_cursor_icon(if yukleniyor { egui::CursorIcon::Progress } else { egui::CursorIcon::PointingHand });
     }
-    if ipucu.is_empty() {
-        cevap
-    } else {
-        cevap.on_hover_text(ipucu)
-    }
+    cevap.on_hover_text(ipucu)
 }
 
 /// Simge düğmesinin zemini (beklerken saydam; üzerine gelince yumuşakça belirir, basılıyken koyulaşır, klavye
-/// odağında halka). Dönüş: simgenin rengi.
-fn simge_dugmesi_zemini(ui: &egui::Ui, rect: Rect, cevap: &egui::Response, tiklanir: bool) -> Color32 {
-    simge_zemini(ui, rect, cevap, tiklanir, cevap.id)
-}
-
+/// odağında halka). `gecis`: üzerine gelme geçişinin kimliği. Dönüş: simgenin rengi.
 fn simge_zemini(ui: &egui::Ui, rect: Rect, cevap: &egui::Response, tiklanir: bool, gecis: egui::Id) -> Color32 {
     use crate::ui::tema::{odak_halkasi, ETIKET_METIN, KONTROL_BASILI, KONTROL_UST, METIN};
     let t = ui.ctx().animate_bool(gecis.with("ust"), tiklanir && cevap.hovered());

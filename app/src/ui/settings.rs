@@ -107,9 +107,7 @@ fn tema_karosu(ui: &mut egui::Ui, w: f32, tema: tema::TemaTuru, ad: &str, secili
     }
     let alt = o.bottom() + 20.0;
     parca::secim_noktasi(ui, &c, pos2(r.left() + 10.0, alt), secili);
-    let mut is = egui::text::LayoutJob::simple_singleline(ad.to_owned(), egui::FontId::new(13.0, yari()), METIN());
-    is.wrap = egui::text::TextWrapping::truncate_at_width(w - 28.0);
-    let gal = ui.fonts_mut(|f| f.layout_job(is));
+    let gal = crate::ui::tema::tek_satir(ui, ad, egui::FontId::new(13.0, yari()), METIN(), w - 28.0, false);
     ui.painter().galley_with_override_text_color(pos2(r.left() + 26.0, alt - gal.size().y / 2.0), gal, ikincil_renk().lerp_to_gamma(METIN(), t.max(s)));
     if c.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -452,7 +450,7 @@ fn ozellikler(ui: &mut egui::Ui, app: &Uygulama) {
         (Ikon::Sohbet, M::OzSohbetBaslik, M::OzSohbet),
         (Ikon::Kalp, M::OzTakipBaslik, M::OzTakip),
         (Ikon::Anahtar, M::OzGirisBaslik, M::OzGiris),
-        (Ikon::Kulaklik, M::OzSesBaslik, M::OzSes),
+        (Ikon::Kulaklik, M::SesModuBaslik, M::OzSes),
         (Ikon::Palet, M::OzKisiselBaslik, M::OzKisisel),
         (Ikon::Pip, M::MiniOynatici, M::OzMini),
     ];
@@ -531,7 +529,7 @@ fn sekmeler(ui: &mut egui::Ui, app: &mut Uygulama, r: egui::Rect) {
         ui.horizontal(|ui| {
             ui.set_min_height(30.0);
             ui.add_space(10.0);
-            ui.label(k(app.m(M::AyarlarBaslik), 18.0));
+            ui.label(k(app.m(M::Ayarlar), 18.0));
         });
         ui.add_space(12.0);
         for (s, simge, ad) in SEKMELER {

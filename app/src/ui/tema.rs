@@ -569,13 +569,8 @@ pub fn menu_satiri(ui: &mut egui::Ui, metin: &str, secili: bool, kutulu: bool) -
             p.rect_filled(r, KOSE_KUCUK, if ustunde { KONTROL_UST() } else { KONTROL() });
         }
         odak_halkasi(p, r, KOSE_KUCUK, &c);
-        let mut is = egui::text::LayoutJob::simple_singleline(
-            metin.to_owned(),
-            FontId::new(13.5, if secili { yari() } else { FontFamily::Proportional }),
-            if secili || ustunde { METIN() } else { ETIKET_METIN() },
-        );
-        is.wrap = egui::text::TextWrapping::truncate_at_width(r.width() - 48.0);
-        let gal = ui.fonts_mut(|f| f.layout_job(is));
+        let yazi = FontId::new(13.5, if secili { yari() } else { FontFamily::Proportional });
+        let gal = tek_satir(ui, metin, yazi, if secili || ustunde { METIN() } else { ETIKET_METIN() }, r.width() - 48.0, false);
         let p = ui.painter();
         p.galley(egui::pos2(r.left() + 12.0, r.center().y - gal.size().y / 2.0), gal, METIN());
         let k = egui::Rect::from_center_size(egui::pos2(r.right() - 20.0, r.center().y), egui::vec2(18.0, 18.0));
@@ -654,9 +649,7 @@ pub fn arama_alani(ui: &mut egui::Ui, metin: &mut String, ipucu: &str, genislik:
 
 /// Küçük etiket hapı (kategori, dil). `tiklanir`: üzerine gelince belirginleşir. Yazı `en_cok` genişliğinde "…" ile kısalır.
 pub fn etiket_hapi(ui: &mut egui::Ui, metin: &str, en_cok: f32, tiklanir: bool) -> egui::Response {
-    let mut is = egui::text::LayoutJob::simple_singleline(metin.to_owned(), FontId::new(12.0, yari()), ETIKET_METIN());
-    is.wrap = egui::text::TextWrapping::truncate_at_width((en_cok - 18.0).max(24.0));
-    let gal = ui.fonts_mut(|f| f.layout_job(is));
+    let gal = tek_satir(ui, metin, FontId::new(12.0, yari()), ETIKET_METIN(), (en_cok - 18.0).max(24.0), false);
     let (r, c) = ui.allocate_exact_size(egui::vec2(gal.size().x + 18.0, 24.0), if tiklanir { egui::Sense::click() } else { egui::Sense::hover() });
     let ustunde = tiklanir && c.hovered();
     let zemin = if tiklanir { kontrol_zemini(ui, &c, false) } else { KONTROL() };

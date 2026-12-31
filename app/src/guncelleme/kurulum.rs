@@ -361,9 +361,8 @@ pub fn artiklari_temizle() {
         let Ok(_kilit) = kilitle(Duration::ZERO) else { return };
         let k = calisma_klasoru();
         if k.exists() {
-            if let Err(e) = std::fs::remove_dir_all(&k) {
-                tracing::debug!("güncelleme klasörü silinemedi (sonraki açılışta denenecek): {e}");
-            }
+            // Silinemezse sonraki açılışta yeniden denenir
+            let _ = std::fs::remove_dir_all(&k);
         }
         // Yalnızca paketten kurulmuş klasör
         let Kurulum::Hazir(kurulu) = kurulum_turu() else { return };

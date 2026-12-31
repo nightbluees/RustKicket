@@ -150,7 +150,7 @@ fn kaynakta_izleme_sunucusu_yok() {
     let mut bulunan = Vec::new();
     for (yol, metin) in kaynaklar() {
         for (i, satir) in metin.lines().enumerate() {
-            if satir.contains("~NOTFOUND") || satir.contains("YASAKLI_SUNUCULAR") {
+            if satir.contains("~NOTFOUND") {
                 continue;
             }
             let k = satir.to_ascii_lowercase();
@@ -185,9 +185,6 @@ fn sunucular(metin: &str) -> Vec<String> {
 fn sabit_adresler_yalnizca_izinli_sunuculara() {
     let mut bulunan = Vec::new();
     for (yol, metin) in kaynaklar() {
-        if yol.ends_with("gizlilik.rs") {
-            continue;
-        }
         for s in sunucular(&metin) {
             // Testlerdeki tek parçalı yer tutucular ("https://x/a.png") ağ adresi değildir
             if !s.contains('.') {

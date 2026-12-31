@@ -57,20 +57,12 @@ impl Veritabani {
         if !sabit_var {
             baglanti.execute_batch("ALTER TABLE takip ADD COLUMN sabit INTEGER NOT NULL DEFAULT 0;")?;
         }
-        // Eski sürümlerin hesapsız "favoriler" tablosunu bu bilgisayarın listesine ('' hesabı) taşı
-        let eski_var: bool =
-            baglanti.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='favoriler'", [], |r| r.get::<_, i64>(0)).map(|n| n > 0)?;
-        if eski_var {
-            baglanti.execute_batch(
-                "INSERT OR IGNORE INTO takip (hesap, slug, yayinci_id, avatar, eklendi)
-                     SELECT '', slug, yayinci_id, avatar, eklendi FROM favoriler;
-                 DROP TABLE favoriler;",
-            )?;
-        }
+        // Eski sürümlerin hesapsız "favoriler" tablosu kullanılmıyor (hesapsız satırlar zaten her açılışta siliniyordu)
+        baglanti.execute_batch("DROP TABLE IF EXISTS favoriler;")?;
         Ok(Veritabani { baglanti })
     }
 
-    /// Bir hesabın takip listesi (hesap: Kick kullanıcı kimliği; '' = oturum açılmamışken bu bilgisayarın listesi)
+    /// Bir hesabın takip listesi (hesap: Kick kullanıcı kimliği)
     pub fn favoriler(&self, hesap: &str) -> rusqlite::Result<Vec<Favori>> {
         let mut s = self.baglanti.prepare("SELECT slug, yayinci_id, avatar, sabit FROM takip WHERE hesap = ?1 ORDER BY eklendi, slug")?;
         let satirlar = s.query_map(params![hesap], |r| {
@@ -223,10 +215,11 @@ mod testler {
     }
 
     #[test]
-    fn eski_tablodan_tasima() {
+    fn eski_tablo_silinir() {
         let c = Connection::open_in_memory().unwrap();
         c.execute_batch("CREATE TABLE favoriler (slug TEXT PRIMARY KEY, yayinci_id INTEGER NOT NULL DEFAULT 0, avatar TEXT, eklendi INTEGER NOT NULL DEFAULT 0); INSERT INTO favoriler (slug, yayinci_id) VALUES ('xqc', 9);").unwrap();
         let db = Veritabani::hazirla(c).unwrap();
-        assert_eq!(db.favoriler("").unwrap()[0].slug, "xqc");
+        assert!(db.baglanti.prepare("SELECT 1 FROM favoriler").is_err());
+        assert!(db.favoriler("").unwrap().is_empty());
     }
 }

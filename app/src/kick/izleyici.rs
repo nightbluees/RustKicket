@@ -64,7 +64,7 @@ pub fn itme_ayristir(v: &Value) -> Option<Itme> {
         sayi: ic.get("viewer_count").and_then(|x| x.as_u64())?,
         seq: ic.get("seq").and_then(|x| x.as_u64()).unwrap_or(0),
         olculen: ic.get("measured_at").and_then(|x| x.as_i64()),
-        alindi_ms: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0),
+        alindi_ms: crate::zaman::simdi_ms(),
     })
 }
 

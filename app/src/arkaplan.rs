@@ -467,11 +467,10 @@ impl Isci {
                                 tokio::spawn(async move {
                                     // Aynı anda en fazla 3 istek; uzun listede Kick'i yormamak için aralıklı
                                     let sinir = std::sync::Arc::new(tokio::sync::Semaphore::new(3));
-                                    let mut gorevler = Vec::new();
                                     for slug in sluglar {
                                         let izin = sinir.clone().acquire_owned().await;
                                         let (web, og, c) = (web.clone(), og.clone(), c.clone());
-                                        gorevler.push(tokio::spawn(async move {
+                                        tokio::spawn(async move {
                                             let _izin = izin;
                                             if let Ok(v2) = resmi_olmayan::kanal(&web, &slug).await {
                                                 if let Some(url) = v2.avatar.and_then(|a| resim_adresi(&a)) {
@@ -479,11 +478,8 @@ impl Isci {
                                                     uyandir(&c);
                                                 }
                                             }
-                                        }));
+                                        });
                                         tokio::time::sleep(std::time::Duration::from_millis(120)).await;
-                                    }
-                                    for g in gorevler {
-                                        let _ = g.await;
                                     }
                                 });
                             }
@@ -952,7 +948,7 @@ pub fn kucuk_resim_adaylari(url: &str) -> Vec<String> {
     v
 }
 
-/// Tek adresi indirir. Ok(bayt, içerik türü) ya da Err((kalıcı_mı/yeniden denenebilir, neden)).
+/// Tek adresi indirir. Ok(bayt, içerik türü) ya da Err((HTTP kodu; ağ hatasında 0, neden)).
 async fn bayt_indir(http: &reqwest::Client, url: &str) -> Result<(Vec<u8>, String), (u16, String)> {
     const EN_COK: usize = 8 * 1024 * 1024;
     let mut y = http
@@ -1008,12 +1004,9 @@ async fn resim_indir(http: &reqwest::Client, url: &str, boyut: ResimTuru) -> Opt
     let adaylar = if matches!(boyut, ResimTuru::Kart) { kucuk_resim_adaylari(url) } else { vec![url.to_string()] };
     let mut sonuc = None;
     let mut ilk_hata = None;
-    for (i, aday) in adaylar.iter().enumerate() {
+    for aday in &adaylar {
         match bayt_indir(http, aday).await {
             Ok(b) => {
-                if i > 0 {
-                    tracing::debug!("küçük resim yedek boyutla yüklendi: {}", aday.split('?').next().unwrap_or(""));
-                }
                 sonuc = Some(b);
                 break;
             }

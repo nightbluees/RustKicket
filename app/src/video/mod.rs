@@ -145,15 +145,18 @@ mod gst_oynatici {
     /// Önizleme hattı: kalite tavanı (sınırın altındaki en yüksek varyant) ve SABİT bağlantı tahmini (ölçüme göre
     /// kalite inip çıkmaz → varyant değişimi yüzünden takılma/fazladan indirme yok)
     fn onizleme_siniri_uygula(e: &gst::Element) {
-        for (ad, deger) in
-            [("min-bitrate", 0u32), ("max-bitrate", ONIZLEME_BIT_HIZI), ("connection-bitrate", ONIZLEME_BIT_HIZI), ("start-bitrate", ONIZLEME_BIT_HIZI)]
-        {
+        bit_hizi_siniri(e, 0, ONIZLEME_BIT_HIZI, 1.0);
+    }
+
+    /// Ayrıştırıcının varyant seçimini sınırla (bit/sn; 0 = sınır yok). `oran`: ölçülen bant genişliğinin kullanılacak payı
+    fn bit_hizi_siniri(e: &gst::Element, alt: u32, ust: u32, oran: f32) {
+        for (ad, sinir) in [("min-bitrate", alt), ("max-bitrate", ust), ("connection-bitrate", ust), ("start-bitrate", ust)] {
             if e.find_property(ad).is_some() {
-                e.set_property(ad, deger);
+                e.set_property(ad, sinir);
             }
         }
         if e.find_property("bandwidth-target-ratio").is_some() {
-            e.set_property("bandwidth-target-ratio", 1.0f32);
+            e.set_property("bandwidth-target-ratio", oran);
         }
     }
 
@@ -345,8 +348,6 @@ mod gst_oynatici {
         let toplam = bas.elapsed().as_millis();
         if toplam > 1500 {
             tracing::info!("{ad} kapandı: {toplam} ms (hazırlık beklemesi {hazirlik_ms} ms)");
-        } else {
-            tracing::debug!("{ad} kapandı: {toplam} ms (hazırlık beklemesi {hazirlik_ms} ms)");
         }
     }
 
@@ -361,14 +362,7 @@ mod gst_oynatici {
             Some(b) => (sinirla(b / 100 * 95), sinirla(b / 100 * 105), 1.0f32),
             None => (0, 0, 0.8),
         };
-        for (ad, sinir) in [("min-bitrate", alt), ("max-bitrate", ust), ("connection-bitrate", ust), ("start-bitrate", ust)] {
-            if e.find_property(ad).is_some() {
-                e.set_property(ad, sinir);
-            }
-        }
-        if e.find_property("bandwidth-target-ratio").is_some() {
-            e.set_property("bandwidth-target-ratio", oran);
-        }
+        bit_hizi_siniri(e, alt, ust, oran);
     }
 
     /// GPU'da renk dönüştürme + ölçekleme için D3D12 bileşenleri var mı (Windows; RUSTKICKET_TEST_CPU_DONUSTUR ile kapatılır)
@@ -567,7 +561,7 @@ mod gst_oynatici {
                 None => (None, false),
             };
             // HLS ayrıştırıcının bellek tamponunu küçült (varsayılan 30 sn). Özellik yoksa (eski
-            // GStreamer) dokunulmaz. Geri sarma listesi yerel sunucudan geldiğinde tampon daha küçük tutulur.
+            // GStreamer) dokunulmaz.
             let (tampon_ms, esik_ms) = if onizleme { (5_000, 1_500) } else { tampon_suresi_ms(dusuk, gmod.kademe) };
             let demux: Arc<Mutex<Option<gst::glib::WeakRef<gst::Element>>>> = Arc::new(Mutex::new(None));
             let kilit = Arc::new(Mutex::new(bant));
@@ -663,7 +657,6 @@ mod gst_oynatici {
                             }
                             ilk_dolum_bitti = true;
                             if let (Some(pb), false) = (pb2.upgrade(), kd2.load(Ordering::Relaxed)) {
-                                tracing::debug!("tampon beklemesi zaman aşımı; oynatma sürdürülüyor");
                                 let _ = pb.set_state(gst::State::Playing);
                             }
                         }
@@ -735,7 +728,6 @@ mod gst_oynatici {
                                     yt2.fetch_add(1, Ordering::Relaxed);
                                 }
                                 let _ = pb.set_state(gst::State::Paused);
-                                tracing::debug!("tampon boşaldı, bekleniyor");
                             } else if yuzde >= devam && tampon_duraklatti {
                                 tampon_duraklatti = false;
                                 if ilk_dolum_bitti {
@@ -918,8 +910,8 @@ mod gst_oynatici {
             }
         }
 
-        /// Oynatıcıyı yeniden kurmadan canlı uca yaklaş: ayrıştırıcının canlı penceresinde, uçtan `kenar` parça
-        /// gerisine atlanır (anahtar kareye). Başarısızsa false (çağıran oynatıcıyı yeniden açabilir).
+        /// Oynatıcıyı yeniden kurmadan canlı uca yaklaş: ayrıştırıcının canlı penceresinde, uçtan tampon payı
+        /// kadar gerisine atlanır (anahtar kareye). Başarısızsa false (çağıran oynatıcıyı yeniden açabilir).
         pub fn canliya_atla(&self, fazla_sn: Option<f64>) -> bool {
             let Some(v) = self.vekil.as_ref().filter(|_| self.dusuk) else { return false };
             let ort = (*v.durum.ort_parca.lock().unwrap_or_else(|e| e.into_inner())).unwrap_or(2.0).max(0.5);

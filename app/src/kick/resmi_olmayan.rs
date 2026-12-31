@@ -319,7 +319,7 @@ pub async fn kaliteler(http: &reqwest::Client, master: &str) -> Vec<crate::kick:
             let m = y.text().await.unwrap_or_default();
             // Oynatıcı birazdan aynı listeyi isteyecek: aracı bunu kullanır (ikinci indirme olmaz)
             crate::video::vekil::ana_liste_sakla(master, &m);
-            crate::kick::hls::ayristir(master, &m)
+            crate::kick::hls::ayristir(&m)
         }
         _ => Vec::new(),
     }

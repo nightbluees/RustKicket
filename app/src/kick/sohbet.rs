@@ -138,7 +138,8 @@ pub fn ozetle(parcalar: &[Parca]) -> String {
 /// Bir mesajda en çok bu kadar rozet gösterilir (Kick'in sohbeti de 4 ile sınırlar)
 const EN_COK_ROZET: usize = 4;
 
-/// Rozet resmi yalnızca Kick'in kendi sunucularından alınır: sohbet verisindeki başka bir adrese istek gitmez
+/// `url` https ile kick.com (ya da alt alan adı) mı? Kullanıcı bilgisi (@) ya da port içeren adresler kabul edilmez.
+/// Rozet resimleri yalnızca buradan alınır (sohbet verisindeki başka bir adrese istek gitmez); `uclar.json` da bununla denetlenir.
 pub fn kick_resmi_mi(url: &str) -> bool {
     let Some(kalan) = url.strip_prefix("https://") else { return false };
     let sunucu = kalan.split(['/', '?', '#']).next().unwrap_or("").to_ascii_lowercase();
@@ -327,7 +328,7 @@ enum Bitis {
 async fn post(http: &reqwest::Client, url: &str, govde: Value) -> Result<Value, Bitis> {
     let y = http.post(url).json(&govde).send().await.map_err(|e| Bitis::Koptu(e.without_url().to_string()))?;
     let kod = y.status().as_u16();
-    let sunucu = y.headers().get("server").and_then(|s| s.to_str().ok()).unwrap_or("").to_ascii_lowercase();
+    let sunucu = crate::kick::resmi_olmayan::sunucu_adi(&y);
     let metin = y.text().await.unwrap_or_default();
     if crate::kick::resmi_olmayan::engel_mi(kod, &sunucu, &metin) || kod == 401 || kod == 403 {
         return Err(Bitis::Engellendi);
@@ -393,7 +394,7 @@ async fn bir_oturum(http: &reqwest::Client, kanallar: &[String], abone: &impl Fn
             Ok(Some(Ok(k))) => k,
         };
         let metin = match kare {
-            Message::Text(t) => t.to_string(),
+            Message::Text(t) => t,
             Message::Ping(p) => {
                 let _ = ws.send(Message::Pong(p)).await;
                 continue;

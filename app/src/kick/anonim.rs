@@ -124,7 +124,7 @@ fn web_sayfasi(v: &Value) -> (Vec<Yayin>, Option<String>) {
     (liste, imlec)
 }
 
-/// Gözat listesi (izleyiciye göre; en fazla `sayfa` × 100 yayın). Sıralama yerelde de uygulanır.
+/// Gözat listesi (izleyiciye göre; en fazla 300 yayın). Sıralama yerelde de uygulanır.
 pub async fn canli_yayinlar(http: &reqwest::Client, s: &YayinSorgusu) -> Result<Vec<Yayin>, Hata> {
     let mut liste = yayin_listesi(http, &s.diller, s.kategori).await?;
     sirala(&mut liste, s.siralama);
@@ -340,7 +340,6 @@ fn kick_kategorisi(k: &Value) -> Option<KategoriOzet> {
         slug: k.get("slug").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
         resim: crate::arkaplan::resim_adresi(adres).filter(|u| u.starts_with("http")),
         izleyici: k.get("viewers").and_then(|x| x.as_u64()).unwrap_or(0),
-        yayin_sayisi: 0,
         etiketler,
         takipci: k.get("followers_count").and_then(crate::kick::resmi_olmayan::sayi_ya_da_metin),
     })

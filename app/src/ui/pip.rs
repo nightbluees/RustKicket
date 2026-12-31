@@ -384,9 +384,7 @@ fn kontrolleri_ciz(ui: &mut egui::Ui, p: &egui::Painter, tam: Rect, b: &Bilgi, e
     // Kanal adı: düğmelere kalan yere sığdığı kadar
     let yer = tam.width() - 2.0 * D - K - 20.0;
     if yer > 40.0 {
-        let mut is = egui::text::LayoutJob::simple_singleline(b.kanal.clone(), egui::FontId::new(13.0, tema::yari()), Color32::WHITE);
-        is.wrap = egui::text::TextWrapping::truncate_at_width(yer);
-        let g = ui.fonts_mut(|f| f.layout_job(is));
+        let g = tema::tek_satir(ui, &b.kanal, egui::FontId::new(13.0, tema::yari()), Color32::WHITE, yer, false);
         p.galley(pos2(tam.left() + 12.0, ust + (D - g.size().y) / 2.0), g, Color32::WHITE);
     }
 }

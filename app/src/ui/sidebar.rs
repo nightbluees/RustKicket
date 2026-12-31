@@ -4,7 +4,7 @@
 //! gerektirmez, bu bilgisayarda). Girişliyken yerel favoriler ayrı "Yerel Favoriler" başlığıyla altta durur.
 //! Daraltılmış hâlde yalnızca avatarlar ve canlı göstergesi.
 
-use crate::app::{Liste, Sayfa, SeciliKanal, Uygulama};
+use crate::app::{Liste, SeciliKanal, Uygulama};
 use crate::arkaplan::ResimTuru;
 use crate::kick::resmi::Yayin;
 use crate::localization::M;
@@ -25,8 +25,7 @@ fn yayindan(y: &Yayin) -> Satir {
 pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
     // Pencere (mantıksal genişlik; büyük ölçekte daha küçük) sohbetle birlikte izleme sayfasına dar
     // geliyorsa sol panel kendiliğinden simge görünümüne geçer (kayıtlı tercih değişmez)
-    let sohbet_acik = app.sayfa == Sayfa::Izle && app.ayarlar.sohbet_paneli_acik && !app.tam_ekran;
-    let otomatik_dar = sohbet_acik && ui.available_width() < 1100.0;
+    let otomatik_dar = app.sohbet_paneli_gorunur() && ui.available_width() < 1100.0;
     let dar = !app.ayarlar.sol_panel_acik || otomatik_dar;
     let genislik = if dar { 68.0 } else { 256.0 };
     // Çerçeve çizgisi yok: paneli içerikten egui'nin tek ayırıcı çizgisi ayırır
@@ -100,8 +99,9 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
             .find(|y| y.slug == slug)
     };
     let gecmis = &app.ayarlar.gecmis;
-    let son_izlenen: Vec<Satir> = gecmis
-        .kanallar()
+    // Dar görünümde ve bölüm kapalıyken çizilmeyen listeler her karede boşuna kurulmaz
+    let son_kanallar: &[String] = if dar { &[] } else { gecmis.kanallar() };
+    let son_izlenen: Vec<Satir> = son_kanallar
         .iter()
         .filter(|s| !app.favoriler.iter().any(|f| &f.slug == *s) && !app.yerel.iceriyor(0, s))
         .map(|s| {
@@ -116,8 +116,8 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
             satir
         })
         .collect();
-    let onerilen: Vec<Satir> = app
-        .onerilen
+    let oneriler: &[Yayin] = if app.ayarlar.onerilen_gizli && !dar { &[] } else { &app.onerilen };
+    let onerilen: Vec<Satir> = oneriler
         .iter()
         .filter(|y| !app.favoriler.iter().any(|f| f.slug == y.slug) && !app.yerel.iceriyor(y.yayinci_id, &y.slug) && !gecmis.kanallar().contains(&y.slug))
         .take(10)
@@ -364,9 +364,7 @@ fn katlanir_baslik(ui: &mut egui::Ui, baslik: &str, eylem: &str, acik: bool) -> 
     let (r, c) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::click());
     c.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, acik, baslik));
     let t = ui.ctx().animate_bool(c.id.with("ust"), c.hovered());
-    let mut is = egui::text::LayoutJob::simple_singleline(baslik.to_string(), egui::FontId::new(14.5, tema::kalin()), tema::METIN());
-    is.wrap = egui::text::TextWrapping::truncate_at_width(r.width() - BASLIK_PAYI - 34.0);
-    let gal = ui.fonts_mut(|f| f.layout_job(is));
+    let gal = tema::tek_satir(ui, baslik, egui::FontId::new(14.5, tema::kalin()), tema::METIN(), r.width() - BASLIK_PAYI - 34.0, false);
     let p = ui.painter();
     p.rect_filled(r, tema::KOSE_KUCUK, tema::KONTROL().gamma_multiply(t));
     tema::odak_halkasi(p, r, tema::KOSE_KUCUK, &c);
@@ -431,7 +429,7 @@ fn satir(app: &mut Uygulama, ui: &mut egui::Ui, s: &Satir, dar: bool) -> egui::R
     if cevap.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    let doku = s.kanal.avatar.clone().and_then(|u| app.resim(&u, ResimTuru::Avatar));
+    let doku = s.kanal.avatar.as_deref().and_then(|u| app.resim(u, ResimTuru::Avatar));
     let merkez = if dar { rect.center() } else { egui::pos2(rect.left() + 26.0, rect.center().y) };
     let soluk = !s.canli;
     tema::avatar_ciz(ui, merkez, 16.0, doku.as_ref(), &s.kanal.slug);
@@ -465,13 +463,9 @@ fn satir(app: &mut Uygulama, ui: &mut egui::Ui, s: &Satir, dar: bool) -> egui::R
         metin_sag = metin_sag.min(sag - w - 8.0);
     }
     // Uzun adlar sağdaki izleyici sayısına değmeden "…" ile kısaltılır
-    let kisalt = |metin: String, font: egui::FontId, renk: egui::Color32, genislik: f32| {
-        let mut is = egui::text::LayoutJob::simple_singleline(metin, font, renk);
-        is.wrap = egui::text::TextWrapping::truncate_at_width(genislik.max(10.0));
-        p.layout_job(is)
-    };
+    let kisalt = |metin: &str, font: egui::FontId, renk: egui::Color32, genislik: f32| tema::tek_satir(ui, metin, font, renk, genislik.max(10.0), false);
     let ad = kisalt(
-        if s.kanal.ad.is_empty() { s.kanal.slug.clone() } else { s.kanal.ad.clone() },
+        if s.kanal.ad.is_empty() { &s.kanal.slug } else { &s.kanal.ad },
         egui::FontId::new(13.5, tema::yari()),
         if soluk { SOLUK() } else { tema::METIN() },
         metin_sag - x - 4.0,
@@ -480,7 +474,7 @@ fn satir(app: &mut Uygulama, ui: &mut egui::Ui, s: &Satir, dar: bool) -> egui::R
     let ad_y = if s.canli && !s.kanal.kategori.is_empty() { rect.top() + 7.0 } else { rect.center().y - ad.size().y / 2.0 };
     p.galley(egui::pos2(x, ad_y), ad, tema::METIN());
     if s.canli && !s.kanal.kategori.is_empty() {
-        let kat = kisalt(s.kanal.kategori.clone(), egui::FontId::proportional(12.0), SOLUK(), sag - x);
+        let kat = kisalt(&s.kanal.kategori, egui::FontId::proportional(12.0), SOLUK(), sag - x);
         p.galley(egui::pos2(x, rect.top() + 26.0), kat, SOLUK());
     }
     // Sabitlenmiş: avatarın sağ altında küçük yıldız

@@ -239,15 +239,13 @@ fn mesaj_listesi(app: &mut Uygulama, ui: &mut egui::Ui) {
             ui.scroll_to_cursor_animation(Some(egui::Align::BOTTOM), egui::style::ScrollAnimation::none());
         }
     });
-    let Cizim { istenen, mut rozet_resimleri, eylem, seritte, tik, .. } = c;
+    let Cizim { istenen, rozet_resimleri, eylem, seritte, tik, .. } = c;
     if ui.input(|i| i.pointer.primary_clicked()) {
         app.sohbet_gorunum.son_tik = tik.filter(|_| eylem.is_none());
     }
     for id in istenen {
         let _ = app.emote(id);
     }
-    rozet_resimleri.sort_unstable();
-    rozet_resimleri.dedup();
     for url in rozet_resimleri {
         let _ = app.resim(&url, crate::arkaplan::ResimTuru::Rozet);
     }
@@ -416,6 +414,13 @@ impl Cizim<'_> {
         });
     }
 
+    /// Aynı rozet ekrandaki pek çok mesajda geçer: adresi bir kez kopyalanır
+    fn rozet_resmi_iste(&mut self, url: &str) {
+        if !self.rozet_resimleri.iter().any(|u| u == url) {
+            self.rozet_resimleri.push(url.to_owned());
+        }
+    }
+
     fn icerik(&mut self, ui: &mut egui::Ui, m: &Mesaj) {
         let a = self.a;
         for r in &m.rozetler {
@@ -432,7 +437,7 @@ impl Cizim<'_> {
                     let url = self.kanal.and_then(|k| k.abone_rozeti(*ay));
                     let cizildi = url.is_some_and(|u| resim_rozeti(ui, a, u, &ipucu));
                     if let Some(u) = url {
-                        self.rozet_resimleri.push(u.to_string());
+                        self.rozet_resmi_iste(u);
                     }
                     if !cizildi {
                         if let Some((ad, renk)) = rozet(a, "subscriber") {
@@ -442,7 +447,7 @@ impl Cizim<'_> {
                 }
                 Rozet::Resim { url, ad } => {
                     resim_rozeti(ui, a, url, ad);
-                    self.rozet_resimleri.push(url.clone());
+                    self.rozet_resmi_iste(url);
                 }
             }
         }

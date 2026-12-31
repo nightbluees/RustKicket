@@ -35,9 +35,7 @@ impl Kisayol {
 /// Tuşa bu karede yeni ve tek başına basıldı mı
 pub fn yeni_basildi(ctx: &egui::Context, tus: Key) -> bool {
     ctx.input(|i| {
-        i.events
-            .iter()
-            .any(|e| matches!(e, egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } if *key == tus && !modifiers.any()))
+        i.events.iter().any(|e| matches!(e, egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } if *key == tus && !modifiers.any()))
     })
 }
 

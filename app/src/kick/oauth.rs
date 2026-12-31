@@ -5,6 +5,7 @@
 //! - Erişim token'ı yalnızca bellekte; yenileme token'ı Windows Kimlik Bilgisi Yöneticisi'nde.
 //! - Token'lar günlüğe yazılmaz.
 
+use crate::kick::resmi::{api_taban, id_taban};
 use crate::kick::sohbet_kurali::{red_sebebi, GonderimHatasi};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
@@ -16,13 +17,6 @@ use tokio::net::TcpListener;
 
 pub const GERI_DONUS_PORTU: u16 = 53682;
 const KAPSAMLAR: &str = "user:read chat:write";
-
-fn id_taban() -> String {
-    std::env::var("RUSTKICKET_TEST_ID").unwrap_or_else(|_| "https://id.kick.com".into())
-}
-fn api_taban() -> String {
-    std::env::var("RUSTKICKET_TEST_API").unwrap_or_else(|_| "https://api.kick.com/public".into())
-}
 
 pub fn geri_donus_adresi() -> String {
     format!("http://localhost:{GERI_DONUS_PORTU}/callback")
