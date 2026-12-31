@@ -26,11 +26,16 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 - Pointing at LIVE or the delay in the player now explains in plain words how far behind the live stream you are, using the
   measured delay.
 - Player button tooltips show their shortcut key.
+- Settings > About shows the current app logo, with the version neatly aligned next to the name.
 
 ### Fixed
 
 - Ctrl+Alt+Q no longer closes the app.
 - Filtering by English (India) showed no streams.
+
+### Removed
+
+- The version number at the bottom of the Settings sidebar. It is still shown in Settings > About.
 
 ## [0.12.0] — 2026-12-29 — Chat replies, mentions and slow mode
 

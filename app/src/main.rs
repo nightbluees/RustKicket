@@ -26,7 +26,7 @@ mod zaman;
 
 use eframe::egui;
 
-/// Pencere/görev çubuğu simgesi (gömülü PNG)
+/// Uygulamanın logosu: pencere/görev çubuğu simgesi ve Ayarlar → Hakkında (gömülü PNG)
 fn simge() -> egui::IconData {
     match image::load_from_memory(include_bytes!("../assets/icon.png")) {
         Ok(img) => {

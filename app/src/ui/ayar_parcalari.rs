@@ -255,18 +255,14 @@ pub fn acilir(ui: &mut egui::Ui, id: &str, bas_acik: bool, simge: Ikon, ad: &str
     acik
 }
 
-/// Küçük etiket hapı (durum/özellik rozeti)
-pub fn cip(ui: &mut egui::Ui, simge: Option<Ikon>, metin: &str, vurgulu: bool) {
-    let (zemin, renk) = if vurgulu { (VURGU().gamma_multiply(0.16), VURGU()) } else { (YUZEY_UST(), ETIKET_METIN()) };
-    let gal = ui.painter().layout_no_wrap(metin.to_owned(), FontId::new(11.5, yari()), renk);
-    let bas = if simge.is_some() { 18.0 } else { 0.0 };
-    let (r, _) = ui.allocate_exact_size(vec2(gal.size().x + 20.0 + bas, 24.0), Sense::hover());
+/// Küçük etiket hapı (özellik rozeti)
+pub fn cip(ui: &mut egui::Ui, simge: Ikon, metin: &str) {
+    let gal = ui.painter().layout_no_wrap(metin.to_owned(), FontId::new(11.5, yari()), ETIKET_METIN());
+    let (r, _) = ui.allocate_exact_size(vec2(gal.size().x + 38.0, 24.0), Sense::hover());
     let p = ui.painter();
-    p.rect_filled(r, 12.0, zemin);
-    if let Some(s) = simge {
-        ikon::ciz(p, Rect::from_center_size(pos2(r.left() + 16.0, r.center().y), vec2(13.0, 13.0)), s, VURGU());
-    }
-    p.galley(pos2(r.left() + 10.0 + bas, r.center().y - gal.size().y / 2.0), gal, renk);
+    p.rect_filled(r, 12.0, YUZEY_UST());
+    ikon::ciz(p, Rect::from_center_size(pos2(r.left() + 16.0, r.center().y), vec2(13.0, 13.0)), simge, VURGU());
+    p.galley(pos2(r.left() + 28.0, r.center().y - gal.size().y / 2.0), gal, ETIKET_METIN());
 }
 
 /// Adımlayıcının genişliği

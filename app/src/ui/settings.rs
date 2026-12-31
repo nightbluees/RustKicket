@@ -8,7 +8,7 @@ use crate::ui::kisayol::Kisayol;
 use crate::ui::tema::{
     self, ipucu_metni, k, kalin, odak_halkasi, uzun, y, yari, CIZGI, KONTROL, KONTROL_BASILI, KOSE_KART, KOSE_KUCUK, METIN, PANEL, SOLUK, UYARI, VURGU, YUZEY,
 };
-use eframe::egui;
+use eframe::egui::{self, emath::GuiRounding as _};
 
 /// Panelin boyutu: her sekmede aynı (sekme değişince pencere zıplamaz), küçük ekranda daralır
 const GENISLIK: f32 = 780.0;
@@ -371,24 +371,11 @@ fn hesap(ui: &mut egui::Ui, app: &mut Uygulama) {
 /// Kimlik ve güncelleme, destek, ilkeler, bağlantılar, özellikler ve yasal not
 fn hakkinda(ui: &mut egui::Ui, app: &mut Uygulama) {
     parca::grup(ui, |ui| {
-        let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 84.0), egui::Sense::hover());
-        let isaret = egui::Rect::from_center_size(egui::pos2(r.left() + 42.0, r.center().y), egui::vec2(52.0, 52.0));
-        ui.painter().rect_filled(isaret, KOSE_KART, VURGU());
-        ui.painter().text(isaret.center(), egui::Align2::CENTER_CENTER, "RK", egui::FontId::new(20.0, kalin()), egui::Color32::BLACK);
-        let yazi = egui::Rect::from_min_max(egui::pos2(isaret.right() + 16.0, r.top() + 19.0), egui::pos2(r.right() - 16.0, r.bottom()));
-        // Satırın içine çizilir; yerleşimi ilerletmez (satırın boyu yukarıda ayrıldı)
-        let mut ic = ui.new_child(egui::UiBuilder::new().max_rect(yazi).layout(egui::Layout::top_down(egui::Align::Min)));
-        ic.spacing_mut().item_spacing.y = 4.0;
-        ic.spacing_mut().interact_size.y = 24.0;
-        ic.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            ui.label(k("Rust", 20.0));
-            ui.label(k("Kicket", 20.0).color(VURGU()));
-            ui.add_space(10.0);
-            parca::cip(ui, None, concat!("v", env!("CARGO_PKG_VERSION")), true);
-        });
-        uzun(&mut ic, egui::RichText::new(app.m(M::HakkindaSlogan)).color(ikincil_renk()).size(12.5));
-        guncelleme_satiri(ui, app);
+        kimlik(ui, app.m(M::HakkindaSlogan));
+        // Ayırıcı burada logonun sol kenarından başlar; satır kendi alanının ilk satırı olduğu için ikinci çizgi çizmez
+        let (x, y) = (ui.max_rect().x_range().shrink(16.0), ui.cursor().min.y);
+        ui.painter().hline(x, y, egui::Stroke::new(1.0, CIZGI()));
+        ui.scope(|ui| guncelleme_satiri(ui, app));
     });
     parca::dipnot(ui, app.m(M::GuncellemeGizlilik));
 
@@ -403,7 +390,7 @@ fn hakkinda(ui: &mut egui::Ui, app: &mut Uygulama) {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
         for (simge, metin) in [(Ikon::Kilit, M::CipTelemetriYok), (Ikon::Onay, M::CipReklamYok), (Ikon::Ekran, M::CipYerel)] {
-            parca::cip(ui, Some(simge), app.m(metin), false);
+            parca::cip(ui, simge, app.m(metin));
         }
     });
     ui.add_space(16.0);
@@ -438,6 +425,49 @@ fn hakkinda(ui: &mut egui::Ui, app: &mut Uygulama) {
     ui.add_space(8.0);
     parca::dipnot(ui, app.m(M::HakkindaBagimsiz));
     parca::dipnot(ui, "© 2026 RustKicket");
+}
+
+/// Uygulamanın kimliği: logo, yanında ad + sürüm ve altında slogan. Yazılar ölçülüp logoya göre dikeyde ortalanır.
+fn kimlik(ui: &mut egui::Ui, slogan: &str) {
+    const LOGO: f32 = 52.0;
+    let (r, cevap) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 84.0), egui::Sense::hover());
+    let surum = concat!("v", env!("CARGO_PKG_VERSION"));
+    cevap.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("RustKicket {surum}, {slogan}")));
+    let bosluk = (r.height() - LOGO) / 2.0;
+    let logo = egui::Rect::from_min_size(r.min + egui::vec2(bosluk, bosluk), egui::Vec2::splat(LOGO)).round_to_pixels(ui.pixels_per_point());
+    let p = ui.painter();
+    p.image(logo_dokusu(ui, logo.width()).id(), logo, egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+    // Simgenin siyah zemini koyu temalarda karta karışmasın: kenarına ince bir çizgi (dosyada 256'da 4 boşluk var)
+    p.rect_stroke(logo.shrink(LOGO / 64.0), LOGO * 0.22, egui::Stroke::new(1.0, egui::Color32::from_white_alpha(30)), egui::StrokeKind::Inside);
+
+    let x = logo.right() + bosluk;
+    let ad = egui::FontId::new(20.0, kalin());
+    let (rust, kicket) = (p.layout_no_wrap("Rust".into(), ad.clone(), METIN()), p.layout_no_wrap("Kicket".into(), ad, VURGU()));
+    let surum = p.layout_no_wrap(surum.into(), egui::FontId::new(11.0, yari()), VURGU());
+    let slogan = tema::yerlestir(ui, slogan, egui::FontId::proportional(12.5), ikincil_renk(), r.right() - bosluk - x);
+    let ust = r.center().y - (rust.size().y + 3.0 + slogan.size().y) / 2.0;
+    let (ad_y, kicket_x) = (ust + rust.size().y / 2.0, x + rust.size().x);
+    let hap = egui::Rect::from_min_size(egui::pos2(kicket_x + kicket.size().x + 10.0, ad_y - 10.0), surum.size() * egui::Vec2::X + egui::vec2(16.0, 20.0));
+    p.rect_filled(hap, 10.0, VURGU().gamma_multiply(0.16));
+    p.galley(hap.center() - surum.size() / 2.0, surum, VURGU());
+    p.galley(egui::pos2(x, ust + rust.size().y + 3.0), slogan, ikincil_renk());
+    p.galley(egui::pos2(x, ust), rust, METIN());
+    p.galley(egui::pos2(kicket_x, ust), kicket, VURGU());
+}
+
+/// Uygulama simgesi (pencere ve kısayoldakiyle aynı dosya), çizileceği piksel boyutuna bir kez küçültülmüş
+fn logo_dokusu(ui: &egui::Ui, boyut: f32) -> egui::TextureHandle {
+    let px = (boyut * ui.pixels_per_point()).round() as usize;
+    let kimlik = egui::Id::unique(("uygulama_logosu", px));
+    if let Some(d) = ui.data(|d| d.get_temp::<egui::TextureHandle>(kimlik)) {
+        return d;
+    }
+    let simge = crate::simge();
+    let resim = image::RgbaImage::from_raw(simge.width, simge.height, simge.rgba).unwrap_or_default();
+    let kucuk = image::imageops::resize(&resim, px as u32, px as u32, image::imageops::FilterType::Lanczos3);
+    let doku = ui.ctx().load_texture("uygulama_logosu", egui::ColorImage::from_rgba_unmultiplied([px, px], &kucuk), egui::TextureOptions::LINEAR);
+    ui.data_mut(|d| d.insert_temp(kimlik, doku.clone()));
+    doku
 }
 
 /// Öne çıkan özellikler: iki sütunlu, kutusuz liste
@@ -519,7 +549,7 @@ fn guncelleme_satiri(ui: &mut egui::Ui, app: &mut Uygulama) {
     }
 }
 
-/// Sekme sütunu: başlık, sekmeler, altta sürüm. Pencerenin sol köşelerine uyan kendi zemini var.
+/// Sekme sütunu: başlık ve sekmeler. Pencerenin sol köşelerine uyan kendi zemini var.
 fn sekmeler(ui: &mut egui::Ui, app: &mut Uygulama, r: egui::Rect) {
     let kose = egui::CornerRadius { nw: PENCERE_KOSE, sw: PENCERE_KOSE, ne: 0, se: 0 };
     ui.painter().rect_filled(r, kose, PANEL().lerp_to_gamma(YUZEY(), 0.6));
@@ -538,8 +568,6 @@ fn sekmeler(ui: &mut egui::Ui, app: &mut Uygulama, r: egui::Rect) {
             }
         }
     });
-    let surum = concat!("RustKicket v", env!("CARGO_PKG_VERSION"));
-    ui.painter().text(r.left_bottom() + egui::vec2(22.0, -18.0), egui::Align2::LEFT_BOTTOM, surum, egui::FontId::proportional(11.5), SOLUK());
 }
 
 /// Seçili sekmenin başlığı ve kaydırılan içeriği. Dönüş: kapatma düğmesine basıldı mı.
