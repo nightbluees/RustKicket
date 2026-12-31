@@ -4,6 +4,7 @@ use crate::app::Uygulama;
 use crate::localization::{Dil, M};
 use crate::ui::ayar_parcalari::{self as parca, ikincil_renk, Bas};
 use crate::ui::ikon::{self, Ikon};
+use crate::ui::kisayol::Kisayol;
 use crate::ui::tema::{
     self, ipucu_metni, k, kalin, odak_halkasi, uzun, y, yari, CIZGI, KONTROL, KONTROL_BASILI, KOSE_KART, KOSE_KUCUK, METIN, PANEL, SOLUK, UYARI, VURGU, YUZEY,
 };
@@ -26,14 +27,19 @@ pub enum AyarSekmesi {
     Genel,
     Gorunum,
     Video,
+    Kisayollar,
     Hesap,
     Hakkinda,
 }
 
-const SEKMELER: [(AyarSekmesi, Ikon, M); 5] = [
+/// Geliştiriciye destek sayfası; yalnızca kullanıcı düğmeye basınca kendi tarayıcısında açılır
+const DESTEK_SAYFASI: &str = "https://buymeacoffee.com/yusufbeyjz";
+
+pub const SEKMELER: [(AyarSekmesi, Ikon, M); 6] = [
     (AyarSekmesi::Genel, Ikon::Ayar, M::AyarGenel),
     (AyarSekmesi::Gorunum, Ikon::Palet, M::AyarGorunum),
     (AyarSekmesi::Video, Ikon::Video, M::AyarVideo),
+    (AyarSekmesi::Kisayollar, Ikon::Klavye, M::AyarKisayollar),
     (AyarSekmesi::Hesap, Ikon::Kisi, M::AyarHesap),
     (AyarSekmesi::Hakkinda, Ikon::Bilgi, M::AyarHakkinda),
 ];
@@ -227,6 +233,78 @@ fn video(ui: &mut egui::Ui, app: &mut Uygulama) {
     parca::dipnot(ui, app.m(M::GecikmeAciklama));
 }
 
+/// Klavye kısayolları: her satırda işi ve tuşu. Tuşlar `ui/kisayol.rs`'teki listeden gelir.
+fn kisayollar(ui: &mut egui::Ui, app: &Uygulama) {
+    let tus = |k: Kisayol| match k.tus() {
+        egui::Key::Space => app.m(M::TusBosluk),
+        t => t.name(),
+    };
+    parca::grup(ui, |ui| {
+        for k in Kisayol::TUMU {
+            let (simge, ad, metin) = match k {
+                Kisayol::OynatDuraklat => (Ikon::Duraklat, M::KisayolDuraklat, M::KisayolDuraklatAciklama),
+                Kisayol::Ses => (Ikon::Ses, M::KisayolSes, M::KisayolSesAciklama),
+                Kisayol::TamEkran => (Ikon::TamEkran, M::KisayolTamEkran, M::KisayolTamEkranAciklama),
+                Kisayol::Tiyatro => (Ikon::Tiyatro, M::KisayolTiyatro, M::KisayolTiyatroAciklama),
+                Kisayol::YayiniYenile => (Ikon::Yenile, M::YayiniYenile, M::KisayolYenileAciklama),
+            };
+            // F11 her yerde tam ekrandır
+            let tuslar = [tus(k), egui::Key::F11.name()];
+            parca::kisayol(ui, simge, app.m(ad), app.m(metin), &tuslar[..if k == Kisayol::TamEkran { 2 } else { 1 }]);
+        }
+        parca::kisayol(ui, Ikon::Kapat, app.m(M::KisayolGeri), app.m(M::KisayolGeriAciklama), &["Esc"]);
+    });
+    parca::dipnot(ui, app.m(M::KisayolNot));
+}
+
+/// Geliştiriciye destek kartı: ödeme uygulamada yapılmaz, düğme Buy Me a Coffee sayfasını tarayıcıda açar
+fn destek(ui: &mut egui::Ui, app: &Uygulama) {
+    parca::grup(ui, |ui| {
+        egui::Frame::new().inner_margin(egui::Margin::same(16)).show(ui, |ui| {
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 16.0;
+                let (r, _) = ui.allocate_exact_size(egui::vec2(52.0, 52.0), egui::Sense::hover());
+                ui.painter().rect_filled(r, KOSE_KART, ikon::KAHVE_SARI);
+                ikon::kahve_bardagi(ui.painter(), r.shrink(9.0));
+                ui.vertical(|ui| {
+                    ui.set_width(ui.available_width());
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    uzun(ui, k(app.m(M::DestekBaslik), 15.0).color(METIN()));
+                    ui.add_space(4.0);
+                    uzun(ui, egui::RichText::new(app.m(M::DestekMetin)).color(ikincil_renk()).size(12.5));
+                    ui.add_space(12.0);
+                    if destek_dugmesi(ui).on_hover_text(DESTEK_SAYFASI).clicked() {
+                        crate::kick::oauth::tarayicida_ac(DESTEK_SAYFASI);
+                    }
+                    ui.add_space(10.0);
+                    uzun(ui, egui::RichText::new(app.m(M::DestekNot)).color(SOLUK()).size(12.0));
+                });
+            });
+        });
+    });
+}
+
+/// "Buy Me a Coffee" düğmesi: markanın sarısı üstünde siyah yazı (her temada aynı), tarayıcıda açıldığını gösteren ok
+fn destek_dugmesi(ui: &mut egui::Ui) -> egui::Response {
+    const AD: &str = "Buy Me a Coffee";
+    let gal = ui.painter().layout_no_wrap(AD.to_owned(), egui::FontId::new(14.0, kalin()), egui::Color32::BLACK);
+    let (r, c) = ui.allocate_exact_size(egui::vec2(gal.size().x + 52.0, 38.0), egui::Sense::click());
+    c.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, AD));
+    let t = ui.ctx().animate_bool(c.id.with("ust"), c.hovered());
+    let koyu = if c.is_pointer_button_down_on() { 0.2 } else { 0.09 * t };
+    let p = ui.painter();
+    p.rect_filled(r, tema::KOSE, ikon::KAHVE_SARI.lerp_to_gamma(egui::Color32::BLACK, koyu));
+    if c.has_focus() {
+        p.rect_stroke(r.shrink(2.0), tema::KOSE - 2.0, egui::Stroke::new(1.5, egui::Color32::BLACK), egui::StrokeKind::Inside);
+    }
+    parca::dis_ok(p, r.right_center() - egui::vec2(20.0, 0.0), egui::Color32::BLACK);
+    p.galley(egui::pos2(r.left() + 16.0, r.center().y - gal.size().y / 2.0), gal, egui::Color32::BLACK);
+    if c.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    c
+}
+
 fn hesap(ui: &mut egui::Ui, app: &mut Uygulama) {
     // 1) Kick hesabı: standart giriş (geliştirici uygulaması gerekmez)
     parca::grup(ui, |ui| match (app.oturum_kullanici.clone(), app.giris_bekleniyor) {
@@ -292,7 +370,7 @@ fn hesap(ui: &mut egui::Ui, app: &mut Uygulama) {
     });
 }
 
-/// Kimlik ve güncelleme, ilkeler, bağlantılar, özellikler ve yasal not
+/// Kimlik ve güncelleme, destek, ilkeler, bağlantılar, özellikler ve yasal not
 fn hakkinda(ui: &mut egui::Ui, app: &mut Uygulama) {
     parca::grup(ui, |ui| {
         let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 84.0), egui::Sense::hover());
@@ -315,6 +393,9 @@ fn hakkinda(ui: &mut egui::Ui, app: &mut Uygulama) {
         guncelleme_satiri(ui, app);
     });
     parca::dipnot(ui, app.m(M::GuncellemeGizlilik));
+
+    ui.add_space(16.0);
+    destek(ui, app);
 
     parca::bolum(ui, app.m(M::HakkindaGenelBakis));
     egui::Frame::new().inner_margin(egui::Margin::symmetric(4, 0)).show(ui, |ui| {
@@ -488,6 +569,7 @@ fn icerik(ui: &mut egui::Ui, app: &mut Uygulama, r: egui::Rect) -> bool {
                     AyarSekmesi::Genel => genel(ui, app),
                     AyarSekmesi::Gorunum => gorunum(ui, app),
                     AyarSekmesi::Video => video(ui, app),
+                    AyarSekmesi::Kisayollar => kisayollar(ui, app),
                     AyarSekmesi::Hesap => hesap(ui, app),
                     AyarSekmesi::Hakkinda => hakkinda(ui, app),
                 }

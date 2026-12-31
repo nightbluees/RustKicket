@@ -13,6 +13,7 @@
 use crate::app::{test_kancasi, Sayfa, Uygulama, VideoDurumu, Yukleme, KONTROL_GIZLEME};
 use crate::localization::{self, M};
 use crate::ui::ikon::{self, Ikon};
+use crate::ui::kisayol::{self, Kisayol};
 use crate::ui::{baslik_cubugu, cift_tik, tema};
 use eframe::egui::{self, pos2, vec2, Color32, Rect, Sense, ViewportCommand, ViewportId};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -56,6 +57,8 @@ impl From<&VideoDurumu> for Gorunum {
 enum Eylem {
     OynatDuraklat,
     SesAcKapat,
+    /// Yayın bağlantısını yenile (F5)
+    Yenile,
     /// Ana pencereye dön ve onu öne getir
     Don,
     /// Mini pencereyi kapat: yayın ana oynatıcıda sürer, ana pencere öne getirilmez
@@ -190,6 +193,7 @@ impl Uygulama {
             match e {
                 Eylem::OynatDuraklat => self.oynat_duraklat(ctx),
                 Eylem::SesAcKapat => self.sesi_ac_kapat(),
+                Eylem::Yenile => self.yayin_baglantisini_yenile(),
                 Eylem::Don | Eylem::Kapat => {
                     self.pip_kapat(ctx, e == Eylem::Don);
                     return;
@@ -285,6 +289,13 @@ fn ciz(ui: &mut egui::Ui, o: &mut Ortak) {
     if esc || kapan {
         o.eylemler.push(Eylem::Kapat);
     }
+    // Tam ekran ve tiyatro ana penceredeki oynatıcınındır: burada tuşları yok
+    o.eylemler.extend(match kisayol::basilan(&ctx) {
+        Some(Kisayol::OynatDuraklat) => Some(Eylem::OynatDuraklat),
+        Some(Kisayol::Ses) => Some(Eylem::SesAcKapat),
+        Some(Kisayol::YayiniYenile) => Some(Eylem::Yenile),
+        Some(Kisayol::TamEkran | Kisayol::Tiyatro) | None => None,
+    });
 
     // Kontroller fare durunca (ya da pencereden çıkınca) gizlenir; duraklatılmışken fare üstündeyken hep görünür
     let gecen = o.son_hareket.elapsed();
@@ -610,7 +621,7 @@ mod testler {
 
     /// Mini pencerenin tamamı, gerçek fare ve tuş olaylarıyla: uygulamadan istenen işler
     #[test]
-    fn tiklama_ve_bosluk_yayini_durdurmaz() {
+    fn tiklama_yayini_durdurmaz_kisayollar_calisir() {
         use crate::ui::cift_tik::testler::Deneme;
         let eski = || Instant::now().checked_sub(KONTROL_GIZLEME * 2).unwrap();
         let mut o = Ortak {
@@ -630,20 +641,21 @@ mod testler {
         d.fare(orta, &mut |ui| ciz(ui, &mut o));
         o.son_hareket = eski();
         d.bekle(&mut |ui| ciz(ui, &mut o));
-        d.tus(egui::Key::Space, &mut |ui| ciz(ui, &mut o));
+        for (tus, eylem) in [(egui::Key::Space, Eylem::OynatDuraklat), (egui::Key::M, Eylem::SesAcKapat), (egui::Key::F5, Eylem::Yenile)] {
+            d.tus(tus, &mut |ui| ciz(ui, &mut o));
+            assert_eq!(std::mem::take(&mut o.eylemler), [eylem]);
+        }
         // Çift tıklama: ilki duraklat düğmesini ortaya çıkarır, ikincisi ona basmaz
         d.tikla(orta, &mut |ui| ciz(ui, &mut o));
         assert_eq!(o.eylemler, []);
         d.tikla(orta, &mut |ui| ciz(ui, &mut o));
         assert_eq!(std::mem::take(&mut o.eylemler), [Eylem::Don]);
-        // Duraklatma yalnızca düğmeden; sonra basılan Boşluk yeniden başlatmaz
+        // Fareyle basılan düğmede odak kalmaz: sonra basılan Boşluk bir kez sayılır (hem düğme hem kısayol değil)
         d.bekle(&mut |ui| ciz(ui, &mut o));
-        d.tus(egui::Key::Space, &mut |ui| ciz(ui, &mut o));
-        assert_eq!(o.eylemler, []);
         d.tikla(orta, &mut |ui| ciz(ui, &mut o));
         assert_eq!(std::mem::take(&mut o.eylemler), [Eylem::OynatDuraklat]);
         d.tus(egui::Key::Space, &mut |ui| ciz(ui, &mut o));
-        assert_eq!(o.eylemler, []);
+        assert_eq!(std::mem::take(&mut o.eylemler), [Eylem::OynatDuraklat]);
         // Düğmeye çift tıklama ana pencereye döndürmez
         d.bekle(&mut |ui| ciz(ui, &mut o));
         d.tikla(orta, &mut |ui| ciz(ui, &mut o));

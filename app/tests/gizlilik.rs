@@ -95,6 +95,8 @@ const IZINLI_SUNUCULAR: &[&str] = &[
     "discord.gg",
     "tiktok.com",
     "facebook.com",
+    // Hakkında → Geliştiriciyi Destekle: yalnızca kullanıcı düğmeye TIKLARSA kendi tarayıcısında açılır; uygulama istek atmaz
+    "buymeacoffee.com",
     "test", // test adresleri (*.test)
 ];
 

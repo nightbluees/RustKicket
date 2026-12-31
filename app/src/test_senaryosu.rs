@@ -3,7 +3,7 @@
 //!
 //! `RUSTKICKET_TEST_SENARYO="2:pencere 1280 760;5:fare 1200 300;6:tikla 1200 300;7:yaz selam;8:tus Enter;9:resim C:/a.png;10:bitir"`
 //! - Adımlar `;` ile ayrılır, baştaki sayı uygulama açıldıktan sonraki saniyedir; konumlar arayüz noktasıdır (piksel / yakınlaştırma).
-//! - `cifttikla`, `kaydir <x> <y> <miktar>` (eksi: aşağı), `tema amoled|siyah|beyaz`, `dil <sıra>`, `kanal <ad>`, `pencere <g> <y> [x y]`.
+//! - `cifttikla`, `kaydir <x> <y> <miktar>` (eksi: aşağı), `tema amoled|siyah|beyaz`, `dil <sıra>`, `ayarlar <sekme sırası>`, `kanal <ad>`, `pencere <g> <y> [x y]`.
 //!
 //! `RUSTKICKET_TEST_OTURUM=<kullanıcı adı>`: oturum açılmış gibi davranır (kayıtlı kimliklere dokunmaz). Yalnızca Kick adresi
 //! bu bilgisayardaki sahte sunucuyu gösteriyorsa geçerlidir: gerçek Kick'e sahte anahtarla istek gitmez.
@@ -78,15 +78,23 @@ pub fn kare(app: &mut Uygulama, ctx: &egui::Context, girdi: &mut egui::RawInput)
         }
         "yaz" => girdi.events.push(Event::Text(kalan.to_string())),
         "tus" => {
-            let Some(key) = Key::from_name(kalan) else { return };
+            // "Ctrl+Alt+Q" gibi değiştiricili de olur
+            let (degistiriciler, tus) = kalan.rsplit_once('+').unwrap_or(("", kalan));
+            let ctrl = degistiriciler.contains("Ctrl");
+            let modifiers = egui::Modifiers { ctrl, command: ctrl, alt: degistiriciler.contains("Alt"), ..Default::default() };
+            let Some(key) = Key::from_name(tus) else { return };
             for pressed in [true, false] {
-                girdi.events.push(Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Default::default() });
+                girdi.events.push(Event::Key { key, physical_key: None, pressed, repeat: false, modifiers });
             }
         }
         "tema" => {
             app.tema_sec(ctx, [TemaTuru::Amoled, TemaTuru::Siyah, TemaTuru::Beyaz][["amoled", "siyah", "beyaz"].iter().position(|t| *t == kalan).unwrap_or(0)])
         }
         "dil" => app.dil_sec(crate::localization::Dil::TUMU[n.first().map_or(0, |i| *i as usize).min(crate::localization::Dil::TUMU.len() - 1)]),
+        "ayarlar" => {
+            app.ayarlar_acik = true;
+            app.ayar_sekmesi = crate::ui::settings::SEKMELER[n.first().map_or(0, |i| *i as usize).min(crate::ui::settings::SEKMELER.len() - 1)].0;
+        }
         "kanal" => app.yayini_ac(SeciliKanal { slug: kalan.to_string(), ..Default::default() }),
         "pencere" => {
             ctx.send_viewport_cmd(ViewportCommand::Maximized(false));

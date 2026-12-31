@@ -89,6 +89,8 @@ pub enum Ikon {
     Bahset,
     /// Saat (yavaş mod)
     Saat,
+    /// Klavye (kısayollar)
+    Klavye,
 }
 
 fn p(r: Rect, x: f32, y: f32) -> Pos2 {
@@ -390,6 +392,15 @@ pub fn ciz(painter: &egui::Painter, r: Rect, ikon: Ikon, renk: Color32) {
                 yuvarlak_cizgi(painter, vec![p(r, 0.34, y), p(r, 0.66, y)], st);
             }
         }
+        Ikon::Klavye => {
+            painter.rect_stroke(Rect::from_min_max(p(r, 0.06, 0.22), p(r, 0.94, 0.78)), 2.5, st, egui::StrokeKind::Middle);
+            for (y, xler) in [(0.4, &[0.24, 0.41, 0.59, 0.76][..]), (0.6, &[0.24, 0.76][..])] {
+                for x in xler {
+                    painter.circle_filled(p(r, *x, y), w * 0.62, renk);
+                }
+            }
+            yuvarlak_cizgi(painter, vec![p(r, 0.4, 0.6), p(r, 0.6, 0.6)], st);
+        }
         Ikon::Kod => {
             yuvarlak_cizgi(painter, vec![p(r, 0.32, 0.28), p(r, 0.1, 0.5), p(r, 0.32, 0.72)], st);
             yuvarlak_cizgi(painter, vec![p(r, 0.68, 0.28), p(r, 0.9, 0.5), p(r, 0.68, 0.72)], st);
@@ -626,6 +637,27 @@ pub fn dugme_gecisli(ui: &mut egui::Ui, ikon: Ikon, boyut: f32, ipucu: &str, gec
     } else {
         cevap.on_hover_text(ipucu)
     }
+}
+
+/// Buy Me a Coffee'nin marka sarısı
+pub const KAHVE_SARI: Color32 = Color32::from_rgb(0xFF, 0xDD, 0x00);
+
+/// Buy Me a Coffee'nin bardak işareti: siyah çizgili kapak ve bardak, içinde marka sarısı. Marka renkleri temayla değişmez;
+/// sarı zemine çizilir.
+pub fn kahve_bardagi(painter: &egui::Painter, r: Rect) {
+    let siyah = Color32::from_rgb(0x0D, 0x0C, 0x22);
+    let st = Stroke::new((r.width() / 15.0).max(1.4), siyah);
+    let dortgen = |a: [(f32, f32); 4], dolgu: Color32, st: Stroke| {
+        painter.add(Shape::convex_polygon(a.iter().map(|(x, y)| p(r, *x, *y)).collect(), dolgu, st));
+    };
+    // Bardak ve içindeki kahve
+    let govde = [(0.24, 0.3), (0.76, 0.3), (0.67, 0.95), (0.33, 0.95)];
+    dortgen(govde, Color32::WHITE, Stroke::NONE);
+    dortgen([(0.268, 0.5), (0.732, 0.5), (0.688, 0.82), (0.312, 0.82)], KAHVE_SARI, Stroke::NONE);
+    dortgen(govde, Color32::TRANSPARENT, st);
+    // Kapak: üstte dar parça, altta geniş kenar
+    dortgen([(0.3, 0.06), (0.7, 0.06), (0.76, 0.18), (0.24, 0.18)], Color32::WHITE, st);
+    painter.rect(Rect::from_min_max(p(r, 0.17, 0.18), p(r, 0.83, 0.31)), r.width() * 0.03, Color32::WHITE, st, egui::StrokeKind::Middle);
 }
 
 /// Video kontrol çubuğundaki her düğmenin boyutu (tıklama alanı)

@@ -2,7 +2,7 @@
 
 use crate::app::{SeciliKanal, Uygulama, VideoDurumu};
 use crate::arkaplan::ResimTuru;
-use crate::localization::M;
+use crate::localization::{sistem_metni, Dil, M};
 use crate::ui::cift_tik::cift_tiklandi;
 use crate::ui::ikon::{self, Ikon};
 use crate::ui::tema::{self, ARKA_PLAN, SOLUK, VURGU, YUZEY};
@@ -47,7 +47,7 @@ pub fn goster(app: &mut Uygulama, ui: &mut egui::Ui) {
 fn video_alani(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, video: egui::Rect) {
     let koseler = if app.tam_ekran || app.tiyatro { 0.0 } else { tema::KOSE_KART };
     // Önce tüm alanı tıklanabilir yap; kontroller üstte çizildiği için öncelikli. Tek tıklama yalnızca kontrolleri gösterir;
-    // duraklatma ve devam ettirme kontrol çubuğundaki düğmeden yapılır
+    // duraklatma ve devam ettirme kontrol çubuğundaki düğmeden ya da Boşluk tuşundan yapılır
     let cevap = ui.interact(video, ui.scope_id().with("video"), egui::Sense::click());
     // Kontrol düğmeleri video alanını örttüğünde de "üzerinde" sayılmalı: dikdörtgen kontrolü kullanılır
     let ustunde = ui.rect_contains_pointer(video);
@@ -56,6 +56,10 @@ fn video_alani(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, video
         cevap.surrender_focus();
     }
     let odakta = cevap.has_focus();
+    // Sekme ile görüntüye gelinmişse Boşluk/Enter buradan oynatır ya da duraklatır (fare tıklaması bir şey yapmaz)
+    if cevap.clicked() && !cevap.clicked_by(egui::PointerButton::Primary) && !app.pip_acik() {
+        app.oynat_duraklat(ctx);
+    }
     if odakta || (ustunde && ctx.input(|i| i.pointer.delta() != egui::Vec2::ZERO || i.pointer.any_pressed())) {
         app.son_hareket = std::time::Instant::now();
     }
@@ -125,7 +129,7 @@ fn video_alani(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, video
 
     if app.secili.is_some()
         && app.kontroller_gorunur(ctx)
-        && (ustunde || odakta || app.kalite_menusu || cubuk_odakta(ctx) || app.video_durumu != VideoDurumu::Oynuyor)
+        && (ustunde || odakta || app.kalite_menusu || app.kisayol_yeni() || cubuk_odakta(ctx) || app.video_durumu != VideoDurumu::Oynuyor)
     {
         kontrol_cubugu(app, ui, ctx, video);
     } else if ustunde && app.tam_ekran {
@@ -368,13 +372,13 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
     // yanında, dar çubukta CANLI'nın ipucunda (sağdaki düğmelerin üstüne binmesin).
     if let Some(g) = app.olculen_gecikme {
         let dil = app.ayarlar.dil;
-        let sayi = if dil.ondalik_virgul() { format!("{g:.1}").replace('.', ",") } else { format!("{g:.1}") };
-        let metin = format!("{sayi} {}", if dil == crate::localization::Dil::Turkce { "sn" } else { "s" });
+        let sayi = gecikme_sayisi(g, dil);
+        let mut cevap = canli_cevap;
         if kalite_adi_goster {
-            cui.label(tema::y(&metin, 13.0).color(ikon::VIDEO_METIN)).on_hover_text(tema::ipucu_metni(cui, app.m(M::GecikmeIpucu)));
-        } else {
-            canli_cevap.on_hover_text(format!("{metin} — {}", app.m(M::GecikmeIpucu)));
+            let birim = if dil == Dil::Turkce { "sn" } else { "s" };
+            cevap |= cui.label(tema::y(format!("{sayi} {birim}"), 13.0).color(ikon::VIDEO_METIN));
         }
+        cevap.on_hover_ui(|ui| gecikme_ipucu(app, ui, g, &sayi));
     }
 
     // Sağ taraf
@@ -454,6 +458,44 @@ fn kontrol_cubugu(app: &mut Uygulama, ui: &mut egui::Ui, ctx: &egui::Context, vi
     ctx.data_mut(|d| d.insert_temp(cubuk_odak_id(), odak));
     if let (true, Some(r)) = (app.kalite_menusu, ayar_dugmesi) {
         ayar_menusu(app, ctx, r);
+    }
+}
+
+/// Ölçülen gecikme bu sürenin altındaysa görüntü Kick'in kendi oynatıcısıyla "neredeyse eş zamanlı" sayılır (yan yana ölçümde
+/// Kick'in oynatıcısı canlının ~2 sn gerisindeydi)
+const ES_ZAMANLI_SN: f64 = 6.0;
+
+/// Gecikme değeri, arayüz dilinin ondalık ayracıyla ("4,9")
+fn gecikme_sayisi(g: f64, dil: Dil) -> String {
+    let s = format!("{g:.1}");
+    if dil.ondalik_virgul() {
+        s.replace('.', ",")
+    } else {
+        s
+    }
+}
+
+/// İpucunun açıklaması. `dusuk`: oynatıcı şu an gerçekten düşük gecikmede (ayar açık olsa da bağlantı yüzünden kararlı moda
+/// geçilmiş olabilir). Mod düşük olsa bile ölçüm yüksekse eş zamanlı olduğu söylenmez.
+fn gecikme_metni(dusuk: bool, g: f64) -> M {
+    if dusuk && g < ES_ZAMANLI_SN {
+        M::GecikmeIpucuDusuk
+    } else {
+        M::GecikmeIpucuNormal
+    }
+}
+
+/// Canlı gecikmenin ipucu: çalışan mod, ölçülen gecikme ve (kararlı mod kullanıcının seçimiyse) canlıya nasıl yaklaşılacağı
+fn gecikme_ipucu(app: &Uygulama, ui: &mut egui::Ui, g: f64, sayi: &str) {
+    let dusuk = app.dusuk_gecikmede();
+    ui.set_max_width(300.0);
+    ui.spacing_mut().item_spacing.y = 4.0;
+    ui.label(tema::y(app.m(if dusuk { M::GecikmeDusuk } else { M::GecikmeKararli }), 13.5).color(tema::METIN()));
+    // Değer metne yerleştirildiği için Arapça burada mantıksal sırada verilir
+    let metin = sistem_metni(gecikme_metni(dusuk, g)).replace("{}", sayi);
+    tema::uzun_ham(ui, egui::RichText::new(metin).size(13.0).color(tema::METIN()));
+    if !app.ayarlar.dusuk_gecikme {
+        tema::uzun(ui, egui::RichText::new(app.m(M::GecikmeIpucuOneri)).size(12.0).color(SOLUK()));
     }
 }
 
@@ -1034,5 +1076,23 @@ fn takip_dugmesi(app: &mut Uygulama, ui: &mut egui::Ui, k: &SeciliKanal) {
     let cevap = if isleniyor { cevap.on_hover_text(tema::ipucu_metni(ui, app.m(M::KanalSayfasiAcik))) } else { cevap };
     if cevap.clicked() {
         app.takip_dugmesi();
+    }
+}
+
+#[cfg(test)]
+mod testler {
+    use super::*;
+
+    #[test]
+    fn gecikme_aciklamasi_olcume_uyar() {
+        assert_eq!(gecikme_metni(true, 3.6), M::GecikmeIpucuDusuk);
+        // Mod düşük olsa da yayın geride kaldıysa "eş zamanlı" denmez
+        assert_eq!(gecikme_metni(true, 11.0), M::GecikmeIpucuNormal);
+        assert_eq!(gecikme_metni(false, 4.0), M::GecikmeIpucuNormal);
+        assert_eq!((gecikme_sayisi(4.94, Dil::Turkce).as_str(), gecikme_sayisi(24.0, Dil::English).as_str()), ("4,9", "24.0"));
+        // Ölçülen değer her dilde yerine yazılır
+        for m in [M::GecikmeIpucuDusuk, M::GecikmeIpucuNormal] {
+            assert!(Dil::TUMU.iter().all(|d| *d == Dil::Arapca || crate::localization::t(*d, m).matches("{}").count() == 1), "{m:?}");
+        }
     }
 }

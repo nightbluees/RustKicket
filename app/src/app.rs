@@ -248,6 +248,8 @@ pub struct Uygulama {
     /// Yayının yalnızca-ses varyantı (ses modunda buna kilitlenir; görüntü indirilmez)
     ses_varyanti: Option<Varyant>,
     pub son_hareket: Instant,
+    /// Son klavye kısayolu
+    kisayol_ani: Option<Instant>,
     pub kalite_menusu: bool,
     istenen_genislik: Option<(u32, Instant)>,
     /// İzlenen yayının izleyici sayısı yoklaması (Kick web istemcisinin ucu ve hızı; `kick::izleyici`)
@@ -471,6 +473,7 @@ impl Uygulama {
             kaliteler: Vec::new(),
             ses_varyanti: None,
             son_hareket: Instant::now(),
+            kisayol_ani: None,
             kalite_menusu: false,
             istenen_genislik: None,
             izleyici_zaman: None,
@@ -1725,6 +1728,32 @@ impl Uygulama {
         self.izlemeyi_baslat();
     }
 
+    /// F5: yalnızca yayın bağlantısı yenilenir (taze yayın adresi, kalite listesi ve oynatıcı). Sohbet, yazılan mesaj ve izleyici
+    /// sayısı sürer; yeni görüntü gelene kadar son kare ekranda kalır. Zaten açılıyorsa yeniden istenmez.
+    pub fn yayin_baglantisini_yenile(&mut self) {
+        let Some(slug) = self.secili.as_ref().map(|k| k.slug.clone()) else { return };
+        if matches!(self.video_durumu, VideoDurumu::Hazirlaniyor | VideoDurumu::Yok) {
+            return;
+        }
+        tracing::info!("yayın bağlantısı elle yenilendi (F5)");
+        self.oynaticiyi_birak();
+        self.video_bekliyor = None;
+        self.yeniden_deneme = None;
+        self.video_deneme = 0;
+        self.kaliteler.clear();
+        self.ses_varyanti = None;
+        self.kalite_menusu = false;
+        self.canli_kademe = 0;
+        self.dusuk_gecici_kapali = false;
+        self.tampon_anlari.clear();
+        self.olculen_gecikme = None;
+        self.son_yetisme = None;
+        self.video_durumu = VideoDurumu::Hazirlaniyor;
+        self.izleme_istegi = Some(Instant::now());
+        self.acilis = Some(Acilis::yeni(Instant::now()));
+        self.isci.gonder(Komut::KanalAc { slug });
+    }
+
     pub fn izlemeyi_durdur(&mut self) {
         self.sohbet_askida = false;
         self.sohbet_gizlendi = None;
@@ -2441,6 +2470,16 @@ impl Uygulama {
             ctx.request_repaint_after(KONTROL_GIZLEME - gecen);
         }
         gorunur
+    }
+
+    /// Açık oynatıcı düşük gecikme modunda mı (ayar açıkken bağlantı yüzünden kararlı moda geçilmiş olabilir)
+    pub fn dusuk_gecikmede(&self) -> bool {
+        self.video.as_ref().is_some_and(|v| v.dusuk_gecikme())
+    }
+
+    /// Az önce klavye kısayolu kullanıldı: kontrol çubuğu fare videoda olmasa da görünür
+    pub fn kisayol_yeni(&self) -> bool {
+        self.kisayol_ani.is_some_and(|t| t.elapsed() < KONTROL_GIZLEME)
     }
 
     // ------------------------------------------------------------ Ayarlar
@@ -3238,9 +3277,8 @@ impl Uygulama {
     }
 
     fn kisayollar(&mut self, ctx: &egui::Context) {
-        let yazi_odakta = ctx.egui_wants_keyboard_input();
-        let (f11, esc, t_tusu) = ctx.input(|i| (i.key_pressed(egui::Key::F11), i.key_pressed(egui::Key::Escape), i.key_pressed(egui::Key::T)));
-        if f11 {
+        let esc = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        if ui::kisayol::yeni_basildi(ctx, egui::Key::F11) {
             let yeni = !self.tam_ekran;
             self.tam_ekran_ayarla(ctx, yeni);
         } else if esc && self.kalite_menusu {
@@ -3265,10 +3303,33 @@ impl Uygulama {
             // Tiyatroda üst çubuk ve kenar paneli gizli: Esc normal görünüme döndürür
             self.tiyatro = false;
         }
-        // Oynat/duraklat'ın kısayolu yoktur, yalnızca ekrandaki düğmesi vardır (canlı yayında devam etmek yayını yeniden açar)
-        if self.sayfa == Sayfa::Izle && !yazi_odakta && !self.ayarlar_acik && t_tusu {
-            self.tiyatro = !self.tiyatro;
+        // Oynatıcı kısayolları yalnızca izleme sayfasında ve üstünde ayarlar, kart ya da açılır menü yokken
+        let ustu_kapali = self.ayarlar_acik || self.takip_giris_karti || self.web_giris_karti || egui::Popup::is_any_open(ctx);
+        if self.sayfa == Sayfa::Izle && self.secili.is_some() && !ustu_kapali {
+            if let Some(k) = ui::kisayol::basilan(ctx) {
+                self.kisayolu_uygula(ctx, k);
+            }
         }
+    }
+
+    fn kisayolu_uygula(&mut self, ctx: &egui::Context, k: ui::kisayol::Kisayol) {
+        use ui::kisayol::Kisayol;
+        // Çevrimdışı kanalda oynatıcı yoktur: yalnızca yeniden denetlenebilir
+        if self.video_durumu == VideoDurumu::Cevrimdisi && k != Kisayol::YayiniYenile {
+            return;
+        }
+        match k {
+            Kisayol::OynatDuraklat => self.oynat_duraklat(ctx),
+            Kisayol::Ses => self.sesi_ac_kapat(),
+            Kisayol::TamEkran => self.tam_ekran_ayarla(ctx, !self.tam_ekran),
+            // Tam ekranda ve yayın mini oynatıcıdayken tiyatro düğmesi de yoktur
+            Kisayol::Tiyatro if self.tam_ekran || self.pip_acik() => return,
+            Kisayol::Tiyatro => self.tiyatro = !self.tiyatro,
+            Kisayol::YayiniYenile => self.yayin_baglantisini_yenile(),
+        }
+        // Fare videonun üstünde olmasa da sonucu (ör. sesin kapandığı) kontrol çubuğunda bir süre görünür
+        self.son_hareket = Instant::now();
+        self.kisayol_ani = Some(self.son_hareket);
     }
 
     fn alt_cubuk(&mut self, ui: &mut egui::Ui) {
@@ -3402,6 +3463,7 @@ impl eframe::App for Uygulama {
         if girdi.viewport_id == egui::ViewportId::ROOT {
             crate::test_senaryosu::kare(self, ctx, girdi);
         }
+        ui::kisayol::yanlis_cikisi_ayikla(&mut girdi.events);
         if self.pip.is_some() && girdi.viewport_id == ui::pip::kimlik() {
             self.video_isle(ctx);
             self.pip_isle(ctx);

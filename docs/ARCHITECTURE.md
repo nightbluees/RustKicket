@@ -41,7 +41,8 @@ app/src/
                        ayarlar panelinin grup/satır/seçenek/kaydırıcı parçaları ayar_parcalari.rs'te,
                        gömülü yazı tipinde olmayan harflerin yazı tipleri yazi_tipi.rs'te,
                        mini oynatıcı (hep üstte duran küçük pencere) pip.rs'te,
-                       görüntüye çift tıklama (menü ve düğmelerle karışmadan) cift_tik.rs'te
+                       görüntüye çift tıklama (menü ve düğmelerle karışmadan) cift_tik.rs'te,
+                       klavye kısayolları (tuş listesi ve ne zaman sayıldığı) kisayol.rs'te
   localization/        6 dil (eksik çeviri derleme hatasıdır)
 app/tests/gizlilik.rs  telemetri ve izinsiz sunucu denetimi
 ```

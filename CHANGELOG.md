@@ -10,6 +10,25 @@ New changes go under `## [Unreleased]`, in the matching section: **Added**, **Ch
 
 ## [Unreleased]
 
+### Added
+
+- Keyboard shortcuts while watching: F for full screen, M to mute or unmute, F5 to reload only the stream (chat stays
+  connected). Space, M and F5 also work in the mini player. They are ignored while you type and when a key is held down.
+- Settings > Shortcuts lists every keyboard shortcut and what it does.
+- "Support the developer" card in Settings > About, with a Buy Me a Coffee button that opens in your browser. RustKicket
+  contacts nothing until you click it and never handles payment details.
+
+### Changed
+
+- Space pauses and resumes the stream again.
+- Pointing at LIVE or the delay in the player now explains in plain words how far behind the live stream you are, using the
+  measured delay.
+- Player button tooltips show their shortcut key.
+
+### Fixed
+
+- Ctrl+Alt+Q no longer closes the app.
+
 ## [0.12.0] — 2026-12-29 — Chat replies, mentions and slow mode
 
 ### Added

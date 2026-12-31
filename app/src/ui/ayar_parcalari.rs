@@ -195,17 +195,47 @@ pub fn dugmeli(ui: &mut egui::Ui, bas: Bas, ad: &str, metin: &str, dugme: &str, 
     denetim(ui, yer, |ui| if birincil { tema::birincil(ui, dugme) } else { tema::ikincil(ui, dugme) }).clicked()
 }
 
+/// Klavye tuşu görünümü: kenarlı kutu, altında tuşun kalınlığı
+const TUS_H: f32 = 28.0;
+const TUS_ARASI: f32 = 6.0;
+
+/// Kısayol satırı: solda ne yaptığı, sağda tuşlar (birden çoksa hepsi aynı işi yapar)
+pub fn kisayol(ui: &mut egui::Ui, simge: Ikon, ad: &str, metin: &str, tuslar: &[&str]) {
+    let yazilar: Vec<_> = tuslar.iter().map(|t| ui.painter().layout_no_wrap((*t).to_owned(), FontId::new(12.5, yari()), METIN())).collect();
+    let en = |g: &std::sync::Arc<egui::Galley>| (g.size().x + 20.0).max(TUS_H + 4.0);
+    let toplam = yazilar.iter().map(en).sum::<f32>() + TUS_ARASI * (yazilar.len().max(1) - 1) as f32;
+    let (c, yer) = satir(ui, Bas::Simge(simge), ad, metin, toplam, false);
+    c.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{ad}: {}", tuslar.join(", "))));
+    if !ui.is_rect_visible(c.rect) {
+        return;
+    }
+    let p = ui.painter();
+    let mut x = yer.left();
+    for g in yazilar {
+        let r = Rect::from_min_size(pos2(x, yer.center().y - TUS_H / 2.0), vec2(en(&g), TUS_H));
+        p.rect_filled(r, 7.0, KONTROL_BASILI());
+        let ust = Rect::from_min_max(r.min, r.max - vec2(0.0, 2.5));
+        p.rect(ust, 7.0, KONTROL(), Stroke::new(1.0, KONTROL_UST()), egui::StrokeKind::Inside);
+        p.galley(ust.center() - g.size() / 2.0, g, METIN());
+        x = r.right() + TUS_ARASI;
+    }
+}
+
+/// Sağa yukarı bakan ok: tarayıcıda açılır
+pub fn dis_ok(p: &egui::Painter, m: egui::Pos2, renk: egui::Color32) {
+    let st = Stroke::new(1.4, renk);
+    let d = 3.6;
+    p.line_segment([m + vec2(-d, d), m + vec2(d, -d)], st);
+    p.add(egui::Shape::line(vec![m + vec2(-d * 0.7, -d), m + vec2(d, -d), m + vec2(d, d * 0.7)], st));
+}
+
 /// Tıklanan tek satır (bağlantı, kopyala). `dis`: tarayıcıda açılır → sağda çapraz ok
 pub fn eylem(ui: &mut egui::Ui, simge: Ikon, ad: &str, dis: bool) -> egui::Response {
     let (c, yer) = satir(ui, Bas::Simge(simge), ad, "", 0.0, true);
     c.widget_info(|| egui::WidgetInfo::labeled(if dis { egui::Role::Link } else { egui::Role::Button }, true, ad));
     if dis {
         let t = ui.ctx().animate_bool(c.id.with("satir_ust"), c.hovered());
-        let m = yer.right_center() - vec2(6.0, 0.0);
-        let st = Stroke::new(1.4, SOLUK().lerp_to_gamma(METIN(), t));
-        let d = 3.6;
-        ui.painter().line_segment([m + vec2(-d, d), m + vec2(d, -d)], st);
-        ui.painter().add(egui::Shape::line(vec![m + vec2(-d * 0.7, -d), m + vec2(d, -d), m + vec2(d, d * 0.7)], st));
+        dis_ok(ui.painter(), yer.right_center() - vec2(6.0, 0.0), SOLUK().lerp_to_gamma(METIN(), t));
     }
     c
 }

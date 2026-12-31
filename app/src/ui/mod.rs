@@ -5,6 +5,7 @@ pub mod cift_tik;
 pub mod guncelleme;
 pub mod ikon;
 pub mod kesfet;
+pub mod kisayol;
 pub mod pip;
 pub mod player;
 pub mod settings;
